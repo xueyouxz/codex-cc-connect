@@ -8,7 +8,7 @@
 
 文中“事实”来自链接中的 README、源码或官方文档；“判断”是基于这些事实对当前部署的推断。GitHub 活跃度数据是 2026-08-02 的快照，不代表代码质量。
 
-> 当前实施基线已改为“单 `aiagent` + gateway/runtime/PostgreSQL 三容器 Compose stack”。详见 [当前架构基线](../docs/ARCHITECTURE.md)。本文后续出现的 50 用户、固定并发、每用户 UID/worker、Model Proxy 和程序 allowlist 均是已放弃的旧路线，不是实施要求。
+> 当前实施基线是 `aiagent` 运行 Gateway/PostgreSQL Compose，由 Gateway 为每个 conversation 启动共享 npm Codex 的独立进程，项目位于 ScholarAIO 的 `projects/<user-id>/<project-id>/`。详见 [当前架构基线](../docs/ARCHITECTURE.md)。本文后续内容只用于解释调研过程。
 
 ## 结论
 

@@ -233,7 +233,7 @@ resolve_mentions = false
 image_batch_window_ms = 500
 ```
 
-`suggest` 模式是旧 cc-connect 的当前状态。新 Runtime 不沿用这个限制；它以同一 `aiagent` 身份允许用户完整读写删除已路由的个人项目目录。
+`suggest` 模式是旧 cc-connect 的当前状态。新 Gateway 启动 Codex 子进程时，工作目录为 conversation 绑定的 ScholarAIO 项目，该项目可完整读写删除。
 
 ## 9. 环境变量
 
@@ -256,7 +256,7 @@ CC_LOG_MAX_SIZE=10485760
 CC_LOG_MAX_BACKUPS=3
 ```
 
-这两个 `*` 是旧 cc-connect 的当前配置，不复制到新 gateway。用户范围改由飞书开放平台的应用可用范围控制，新 gateway 不保存 `open_id` allowlist。首期只配置私聊事件。
+这两个 `*` 是旧 cc-connect 的当前配置。新 Gateway 的用户范围由飞书开放平台的应用可用范围控制，首期只配置私聊事件。
 
 ## 10. systemd 服务
 
@@ -338,7 +338,7 @@ TasksMax=4096
 LimitNOFILE=65536
 ```
 
-实际 `MAX_CONCURRENT_JOBS` 只由阶段 4 的容量报告决定，超出时进入全局队列。
+实际 `MAX_CONCURRENT_CODEX_PROCESSES` 只由阶段 4 的容量报告决定，超出时进入全局队列。
 
 ## 11. 网络环境
 
@@ -378,7 +378,7 @@ LimitNOFILE=65536
 - 日志仅允许管理员读取。
 - 保持 `info` 或更高日志级别，并修复飞书 SDK Debug payload 输出。
 
-## 13. Scholaraio 项目与论文库
+## 13. ScholarAIO 项目与论文库
 
 ### 13.1 当前采集结果
 
@@ -396,23 +396,24 @@ LimitNOFILE=65536
 
 当前仅同步了部分论文库。完整项目在后续引入文献后预计约 50 GiB。
 
-论文数据只保存一份并以只读方式提供给各用户。个人项目的实际增长来自用户修改、缓存、构建产物和输出文件；不按预设用户数复制论文库或承诺容量。
+论文数据保存在 ScholarAIO `data/libraries/papers/`。个人项目的实际增长来自用户修改、缓存、构建产物和输出文件。
 
 建议目录结构：
 
 ```text
-/lv_home/ai-agent/papers
-/lv_home/ai-agent/users/u0001/project
-/lv_home/ai-agent/users/u0001/codex
-/lv_home/ai-agent/users/u0002/project
-/lv_home/ai-agent/users/u0002/codex
+/lv_home/ai-agent/scholaraio/data/libraries/papers
+/lv_home/ai-agent/scholaraio/projects/user-0001/project-0001
+/lv_home/ai-agent/scholaraio/projects/user-0001/project-0002
+/lv_home/ai-agent/scholaraio/projects/user-0002/project-0001
+/lv_home/ai-agent/codex-npm
+/lv_home/ai-agent/codex-home
 ```
 
-公共论文库只读挂载到 Runtime；用户写入路由到自己的 `users/<user_id>/project` 和 `codex` 目录。
+单个 `projects/<user-id>/<project-id>/` 对应 ScholarAIO 的一个自由 workspace，初始化 `refs/papers.json`，并作为 Codex 进程的 cwd。
 
 ### 13.3 实验目录
 
-历史容量测试创建过以下旧布局目录，新 stack 不复用：
+历史容量测试创建过以下目录：
 
 ```text
 /lv_home/ai-agent/workspaces/pilot/project-xx
@@ -422,26 +423,24 @@ LimitNOFILE=65536
 
 ## 14. 当前目标和差距
 
-新的目标不再承诺约 50 名用户或固定峰值并发。开发者只在飞书控制台把机器人开放给少量用户，系统在有限资源内按一个全局上限运行。
-
 | 项目 | 当前目标 |
 |---|---|
-| 服务账号 | 继续使用现有 `aiagent`，不创建额外运行账号 |
-| 用户管理 | 飞书应用可用范围控制，首次私聊自动建立，不维护 gateway allowlist |
-| 本地能力 | 搜索共享论文库，完整读写删除个人项目目录 |
-| 网络能力 | 允许公网搜索、网站访问和依赖下载 |
-| Codex 版本 | 可独立更新和回滚，不与 gateway 固定绑定 |
-| 部署 | rootless Compose 三容器，可迁移到其他服务器 |
-| 并发 | 一个可配置全局上限，由实测资源决定 |
-| 信任模型 | 少量可信内部用户，不提供强操作系统级租户隔离 |
+| 运行身份 | `aiagent` 运行 Gateway/PostgreSQL stack 和 Codex 子进程 |
+| 用户范围 | 飞书应用可用范围，首次私聊自动建立内部用户 |
+| 论文库 | ScholarAIO `data/libraries/papers/` |
+| 项目 | `scholaraio/projects/<user-id>/<project-id>/`，每用户可有多个独立项目 |
+| Conversation | 默认创建新项目，也可绑定已有项目 |
+| Codex | 共享 `@openai/codex` npm prefix，每 conversation 一个子进程 |
+| 能力 | 论文检索、公网搜索和当前项目文件操作 |
+| 并发 | 一个可配置的全局 Codex 进程上限，由实测决定 |
 
 当前 cc-connect 仍有以下差距：
 
-1. 用户共享同一个 `work_dir` 和 `CODEX_HOME`，目录路由容易串用。
-2. 没有持久化入站幂等、全局任务队列和全局并发上限。
-3. 用户首次使用、个人项目初始化和任务恢复没有统一数据模型。
-4. 现有部署不是 Compose stack，迁移和回滚依赖多处宿主配置。
-5. Codex 更新没有与消息 gateway 解耦。
+1. 所有用户共享同一 `work_dir`，没有 user/project/conversation 路由。
+2. 没有持久化入站幂等、全局任务队列和 Codex 进程上限。
+3. ScholarAIO 用户项目初始化和 conversation 绑定没有统一数据模型。
+4. Codex npm 更新没有契约测试和 conversation 进程重建流程。
+5. 现有部署的迁移、备份和回滚依赖多处宿主配置。
 6. 日志曾记录完整飞书 payload。
 
 ## 15. 已采用的目标架构
@@ -449,41 +448,40 @@ LimitNOFILE=65536
 ```text
 飞书私聊
   -> agent-gateway 容器
-  -> PostgreSQL 容器：身份、任务、conversation、outbox
-  -> codex-runtime 容器：Codex 子进程
-       -> 共享论文库只读
-       -> 个人项目和 CODEX_HOME 可读写删除
-       -> 公网和模型 Provider
+       -> PostgreSQL 容器：用户、项目、conversation、job、outbox
+       -> Codex 子进程 / conversation
+            cwd = scholaraio/projects/<user-id>/<project-id>
+            papers = scholaraio/data/libraries/papers
+            network = 公网和模型 Provider
 ```
-
-整个 stack 由 `aiagent` 使用 rootless Compose 运行。gateway 不维护用户 allowlist，Codex Runtime 不使用自建 ModelProxy，也不为每个任务动态创建容器。
 
 逻辑映射示例：
 
 ```text
-飞书用户 A -> u0001 -> users/u0001/project + users/u0001/codex
-飞书用户 B -> u0002 -> users/u0002/project + users/u0002/codex
+飞书用户 A -> user-0001 -> project-0001, project-0002
+conversation-0001 -> user-0001/project-0001 -> codex process 1
+conversation-0002 -> user-0001/project-0002 -> codex process 2
 ```
 
-这些目录用于正确路由，不宣称同一 `aiagent` UID 下有强恶意用户隔离。运行数只受全局 `MAX_CONCURRENT_JOBS` 控制。
+存活进程数受全局 `MAX_CONCURRENT_CODEX_PROCESSES` 控制。
 
 ## 16. 当前优先事项
 
-实施新 gateway 前：
+实施前：
 
-1. 在飞书开放平台确认旧应用可用范围只含目标用户，不再维护第二份程序 allowlist。
+1. 在飞书开放平台确认应用可用范围。
 2. 停止在 journald 中记录完整消息 payload。
 3. 备份旧 cc-connect 配置、状态、unit 和版本。
 4. 处理 `/home` 文件系统 98% 使用率和待重启安全更新。
-5. 验证 `aiagent` 的 rootless Podman Compose（包括 `podman compose version`）、`/lv_home` 数据路径和端口占用。
+5. 验证 rootless Podman Compose、Node/npm、Codex、ScholarAIO、`/lv_home` 路径和端口占用。
 
-新 gateway 实施时：
+实施时：
 
-1. 复用 `aiagent` 服务账号，但使用新的 `/lv_home/ai-agent` 数据根和 `/etc/agent-gateway` 配置。
-2. 建立 gateway、codex-runtime、PostgreSQL 三容器和持久化 volumes。
-3. 自动建立用户目录，论文库只读，个人项目可读写删除。
-4. 验证 Runtime 公网搜索和 Codex 独立更新。
-5. 通过真实任务测试确定全局并发上限。
+1. 准备 `/lv_home/ai-agent/scholaraio`、`codex-npm`、`codex-home`、`postgres` 和 `backups`。
+2. 建立 Gateway/PostgreSQL Compose stack。
+3. 实现 ScholarAIO 多用户多项目映射、默认项目创建和现有 `workspace/` 的受控迁移。
+4. 实现每 conversation 一个 Codex 进程和共享 npm 更新流程。
+5. 通过真实任务测试确定全局进程上限。
 
 ## 17. 任务 -1.3 的只读复核命令
 
@@ -512,9 +510,14 @@ df -ih /home/aiagent/projects /home /lv_home /
 
 ss -lnt
 python3 --version
+node --version
+npm --version
+command -v codex
+codex --version
 psql --version
 podman --version
 podman compose version
+git -C /lv_home/ai-agent/scholaraio rev-parse --short HEAD
 stat -fc '%T' /sys/fs/cgroup
 ```
 

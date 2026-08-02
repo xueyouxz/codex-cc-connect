@@ -3,10 +3,15 @@
 阶段 1 按以下布局建立源码：
 
 ```text
-src/agent_gateway/    飞书、RunManager、JobStore、Delivery、RuntimeClient
-src/codex_runtime/    CodexRuntime interface、CLI adapter、WorkspaceResolver
+src/agent_gateway/
+  feishu/            飞书事件和消息
+  runs/              RunManager、队列和状态机
+  projects/          ProjectResolver 和 ScholarAIO 项目初始化
+  processes/         ConversationProcessManager 和 Codex 事件解析
+  persistence/       PostgreSQL 迁移和 JobStore
+  delivery/          进度合并和 outbox
 ```
 
-Gateway 只通过 `CodexRuntime` interface 调用 Runtime。Codex CLI 版本判断、进程启动和事件解析不能进入 `agent_gateway`。
+`ProjectResolver` 集中处理 `projects/<user-id>/<project-id>` 路径和 ScholarAIO workspace 初始化。`ConversationProcessManager` 集中处理 Codex npm 版本、进程生命周期和 conversation 恢复。
 
-只有出现第二个真实 adapter 时才提取更通用的 seam，不预建插件框架或工作流 DSL。
+当第二种真实 Agent 执行方式出现后，再提取共用进程 interface。

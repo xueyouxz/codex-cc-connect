@@ -2,7 +2,7 @@
 
 日期：2026-08-02
 
-> 历史方案，不能作为实施规范。当前基线是单 `aiagent` 运行 gateway/runtime/PostgreSQL 三容器 Compose stack，不使用 runnerd、每用户 UID/worker、Model Proxy、固定用户数或每用户并发配额。请阅读 [当前架构基线](../../docs/ARCHITECTURE.md)。
+> 历史方案，不能作为实施规范。当前需求和运行模型见 [REQUIREMENTS.md](../../docs/REQUIREMENTS.md) 与 [ARCHITECTURE.md](../../docs/ARCHITECTURE.md)。
 
 ## 决策
 

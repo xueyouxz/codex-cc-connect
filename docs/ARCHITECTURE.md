@@ -4,95 +4,96 @@
 
 状态：当前实施基线
 
-> 产品约束见 [REQUIREMENTS.md](REQUIREMENTS.md)，服务器历史状态见 [CURRENT_STATE.md](CURRENT_STATE.md)，执行顺序见 [MVP 计划](../plans/feishu-multi-user-agent-mvp.md)。`research/` 和 `docs/legacy/` 不是实施规范。
+> 产品约束见 [REQUIREMENTS.md](REQUIREMENTS.md)，ScholarAIO 目录和 workspace 映射见 [SCHOLARAIO_INTEGRATION.md](SCHOLARAIO_INTEGRATION.md)，执行顺序见 [MVP 计划](../plans/feishu-multi-user-agent-mvp.md)。
 
-## 1. 架构结论
-
-首期采用 rootless Compose 三容器部署：
-
-- `agent-gateway`：飞书接入、用户映射、任务管理、队列、状态和消息发送。
-- `codex-runtime`：运行可独立更新的 Codex，访问公网、个人项目目录和共享论文库。
-- `postgres`：保存用户、conversation、任务、历史和 outbox。
-
-宿主只维护一个服务账号 `aiagent`。管理员 `zhangxueyou` 负责源码、配置和经确认的系统操作，但不作为服务运行身份。不创建 `agentgw` 或每用户 Linux 账号。
-
-当前用户由飞书应用可用范围控制。gateway 不维护 allowlist，第一次收到可用范围内用户的私聊时自动建立内部用户和个人目录。
-
-## 2. 运行视图
+## 1. 运行视图
 
 ```mermaid
 flowchart LR
     FS["飞书私聊"] --> GW["agent-gateway 容器"]
     GW <--> PG["PostgreSQL 容器"]
-    GW --> RT["codex-runtime 容器"]
-    RT --> CX["Codex 子进程"]
-    CX --> WEB["公网搜索、网站和依赖源"]
-    CX --> MODEL["配置的模型 Provider"]
-    USERS["个人项目与 CODEX_HOME，可读写删除"] --> RT
-    PAPERS["共享论文库，只读"] --> RT
+    GW --> PM["ConversationProcessManager"]
+    PM --> C1["Codex 进程 / conversation A"]
+    PM --> C2["Codex 进程 / conversation B"]
+    NPM["共享 @openai/codex npm prefix"] --> C1
+    NPM --> C2
+    C1 --> P1["scholaraio/projects/user-0001/project-0001"]
+    C2 --> P2["scholaraio/projects/user-0002/project-0001"]
+    SA["ScholarAIO 论文库与 CLI"] --> C1
+    SA --> C2
+    C1 --> WEB["公网"]
+    C2 --> WEB
 ```
 
-三个容器由 `aiagent` 使用 rootless Podman Compose 启动。兼容的 Docker Compose 可以作为迁移 adapter，但首个服务器实现优先使用已验证的 Podman。
+rootless Compose 运行 `agent-gateway` 和 `postgres`。Gateway 容器挂载共享 Codex npm prefix 和 ScholarAIO checkout，并在容器内为每个 conversation 启动一个 Codex 子进程。
 
-不把 Podman/Docker socket 挂入 gateway 或 runtime。Codex 任务作为 runtime 容器内的受控子进程运行，因此更新 Codex 不需要 gateway 具备动态创建宿主容器的权限。
+## 2. Gateway module
 
-## 3. Module 与 interface
+Gateway module 包含：
 
-### 3.1 Gateway module
+- `FeishuAdapter`：飞书长连接、事件解析、回复和卡片更新。
+- `RunManager`：入站幂等、用户、conversation、job、队列、取消和重试。
+- `ProjectResolver`：创建、解析和列出用户的 ScholarAIO 项目。
+- `ConversationProcessManager`：Codex npm 版本解析、子进程生命周期、流式事件、取消、超时和恢复。
+- `JobStore`：PostgreSQL 持久化。
+- `Delivery`：进度合并、最终回复和 durable outbox。
 
-Gateway module 对外只处理飞书事件和健康检查，内部包含：
+飞书 handler 和子进程事件解析器不直接改写 job 状态，状态转换集中在 `RunManager`。
 
-- `FeishuAdapter`：长连接、事件解析、回复和卡片更新。
-- `RunManager`：用户自动建立、幂等、conversation、任务状态、队列、取消和重试。
-- `JobStore`：PostgreSQL adapter。
-- `Delivery`：进度合并和 durable outbox。
-- `RuntimeClient`：调用 codex-runtime interface。
-
-飞书 handler 和 RuntimeClient 不能直接写任务状态，所有状态变化集中在 `RunManager`。
-
-### 3.2 CodexRuntime module
-
-Gateway 只需要以下 interface：
-
-```text
-run(RunRequest) -> RunAccepted
-cancel(JobId) -> CancelResult
-events(JobId) -> stream<RunEvent>
-version() -> RuntimeVersion
-health() -> RuntimeHealth
-```
-
-`RunRequest` 包含内部用户 ID、conversation ID、项目 key、prompt、固定 `RunPolicy` 快照和可选 Codex 配置快照，不包含宿主绝对路径或飞书密钥。首期 `RunPolicy` 只记录 workspace key、项目可读写删除、论文库只读、允许公网和超时；运行中不进行逐命令审批。
-
-CodexRuntime module 隐藏：
-
-- Codex CLI/app-server 的具体协议。
-- 当前 Codex 版本和兼容处理。
-- 子进程启动、流式解析、取消、超时和回收。
-- workspace、`CODEX_HOME` 和论文库路径解析。
-- 公网和模型 Provider 连接。
-
-首个 adapter 在长期运行的 `codex-runtime` 容器中启动子进程。以后需要更强隔离时，可以增加 per-job Podman 或 Kubernetes Job adapter，不改变 gateway 的 RunManager。
-
-### 3.3 WorkspaceResolver module
+## 3. ProjectResolver module
 
 Interface：
 
 ```text
-resolve(UserId, WorkspaceKey) -> WorkspaceMounts
+create(UserId, DisplayName?) -> Project
+resolve(UserId, ProjectId) -> Project
+list(UserId) -> list<Project>
 ```
 
-首期每个用户只有一个 `default` workspace：
+`Project` 包含内部 user ID、project ID、显示名和容器内项目路径。路径只由 Gateway 内部 ID 解析：
 
-- 个人项目目录：可读取、创建、修改、移动和删除。
-- 个人 `CODEX_HOME`：可读写，用于会话和 Codex 状态。
-- 共享论文库：只读。
+```text
+/srv/scholaraio/projects/<user-id>/<project-id>/
+```
 
-路径由内部用户 ID 解析，飞书 `open_id` 不作为目录名。后续增加多 workspace 时只替换或扩展这个 module。
+`create` 使用 ScholarAIO workspace 初始化逻辑创建 `refs/papers.json`。项目内部保持自由结构，可以包含源码、笔记、草稿、数据、图表、输出和自己的 Git 仓库。
 
-## 4. 身份与用户建立
+## 4. ConversationProcessManager module
 
-身份键固定为：
+Interface：
+
+```text
+open(Conversation, Project) -> ProcessHandle
+send(ProcessHandle, Prompt) -> stream<ProcessEvent>
+cancel(ProcessHandle) -> CancelResult
+close(ProcessHandle) -> CloseResult
+inspect(ProcessHandle) -> ProcessState
+```
+
+Interface 隐藏：
+
+- `@openai/codex` 的安装位置和实际版本。
+- Codex CLI/app-server 协议。
+- 子进程启动、标准输入输出、流式解析和异常回收。
+- conversation 与 Codex thread 的恢复。
+- 子进程环境变量和 ScholarAIO 用户项目根。
+
+启动参数的核心约束：
+
+```text
+executable = /opt/codex/bin/codex
+cwd = /srv/scholaraio/projects/<user-id>/<project-id>
+SCHOLARAIO_CONFIG = /srv/scholaraio/config.yaml
+SCHOLARAIO_WORKSPACE_DIR = /srv/scholaraio/projects/<user-id>
+```
+
+每个 conversation 最多只有一个存活 Codex 进程。一个项目可以有多个 conversation，每个 conversation 进程和 thread 状态独立。
+
+项目绑定决定进程 `cwd`、ScholarAIO workspace 根和数据库归属。首期面向少量可信用户，子进程共享 `aiagent` 的文件可见范围，项目绑定不是操作系统级租户隔离。
+
+## 5. 用户、项目与 conversation
+
+用户身份键：
 
 ```text
 (app_id, tenant_id, open_id)
@@ -100,62 +101,69 @@ resolve(UserId, WorkspaceKey) -> WorkspaceMounts
 
 处理流程：
 
-1. 开发者在飞书开放平台设置应用可用范围。
-2. gateway 只接受该应用实际投递的私聊事件，不再维护第二份 allowlist。
-3. 新身份首次出现时生成内部 `user_id`。
-4. 创建 `/lv_home/ai-agent/users/<user_id>/project` 和 `codex` 目录。
-5. 后续任务只使用内部 ID 和 workspace key。
+1. Gateway 收到飞书应用可用范围内的私聊事件。
+2. 首次出现的身份生成内部 `user-id` 和 `projects/<user-id>/`。
+3. `/new` 创建新 `project-id`，初始化 ScholarAIO workspace，然后创建 conversation。
+4. `/new <project-id>` 校验项目归属后，在已有项目中创建 conversation。
+5. conversation 保存 `user_id + project_id + codex_thread_id + codex_version`。
+6. 后续消息由 `ConversationProcessManager` 路由到对应进程。
 
-这个模型减少人工账号维护，但不是强租户隔离。少量可信用户共享 `aiagent` UID 和同一个 runtime 容器；目录分开主要防止错误路由和日常串用。
+## 6. Codex npm 版本
 
-## 5. Codex 能力与版本策略
+Codex 安装在宿主持久化 npm prefix：
 
-### 5.1 首期能力
+```text
+/lv_home/ai-agent/codex-npm/
+```
 
-Codex 运行时默认支持：
+Gateway 容器中挂载为：
 
-- 检索 `/data/papers` 中的共享论文库。
-- 访问公网进行搜索、读取网页和下载公开依赖。
-- 以 `/data/users/<user_id>/project` 为工作目录，完整读写和删除。
-- 使用每用户独立 `/data/users/<user_id>/codex` 作为 `CODEX_HOME`。
+```text
+/opt/codex/
+```
 
-不再设置“只能访问 ModelProxy”的网络策略，也不实现自建 ModelProxy。Runtime 直接使用当前 Codex 配置的模型 Provider。
+更新流程：
 
-### 5.2 自由更新
+1. 选择 `latest` 或明确 npm 版本。
+2. 使用 `npm install --global --prefix <test-prefix> @openai/codex@<version>` 安装测试版本，并记录 `codex --version`。
+3. 运行启动、流式事件、取消、thread 恢复、论文检索、公网搜索和项目文件契约测试。
+4. 暂停启动新 conversation，等待当前 job 结束并停止存活 Codex 进程。
+5. 使用同一条 npm 命令在当前 prefix 安装已验证的明确版本。
+6. 重建 conversation 进程并恢复入口，新进程统一使用新版本。
+7. 安装或重建失败时，在当前 prefix 重装上一明确版本并恢复进程。
 
-Codex 不与 gateway Python 依赖锁绑定。`codex-runtime` 镜像接受 `CODEX_VERSION` 构建参数：
+Codex 版本不与 Gateway Python 依赖绑定，更新 Codex 不构建 Gateway 镜像。
 
-- `latest`：解析构建时最新版本。
-- 明确版本号：安装指定版本。
-- 自定义镜像标签：使用已构建的 runtime。
+## 7. ScholarAIO 运行配置
 
-更新流程只重建和替换 runtime 容器：
+Gateway 容器中的挂载：
 
-1. 构建新 runtime 镜像。
-2. 记录实际 `codex --version` 和镜像 ID。
-3. 运行 start、stream、cancel、resume、本地检索、网络搜索和文件读写契约测试。
-4. 通过后切换 runtime；失败时恢复上一镜像。
+| 路径 | 用途 | 方式 |
+|---|---|---|
+| `/srv/scholaraio` | ScholarAIO checkout 和配置 | 只读基础挂载 |
+| `/srv/scholaraio/data` | 状态、缓存、日志和运行数据 | 持久化读写 |
+| `/srv/scholaraio/data/libraries/papers` | 共享论文库 | 嵌套只读挂载 |
+| `/srv/scholaraio/projects` | 用户项目 | 持久化读写 |
 
-这些检查用于发现协议变化，不限制开发者选择版本。
+ScholarAIO 扩展 `SCHOLARAIO_WORKSPACE_DIR` 后，每个 Codex 进程只把对应 `projects/<user-id>/` 视为 workspace 根。
 
-## 6. 数据模型
+## 8. 数据模型
 
-首期保留六张表：
+首期表：
 
 | 表 | 作用 |
 |---|---|
 | `inbound_events` | 飞书事件幂等和处理状态 |
-| `users` | 外部身份到内部用户和 workspace key 的映射 |
-| `conversations` | 用户 conversation 与 Codex thread 状态 |
-| `jobs` | prompt、状态、Runtime 配置快照、结果和时间 |
+| `users` | 外部身份到内部 user ID 的映射 |
+| `projects` | user ID、project ID、显示名、路径和初始化状态 |
+| `conversations` | 用户、项目、Codex thread、版本和进程恢复状态 |
+| `jobs` | prompt、状态、运行快照、结果和时间 |
 | `job_history` | 状态转换和错误记录 |
 | `outbox` | 最终消息和可恢复发送 |
 
-PostgreSQL 使用一个 `aiagent` 数据库角色，由同一个 Compose stack 管理 schema 和运行时访问。首期不拆 migrator/application 角色，不启用 RLS。
+PostgreSQL 使用 `aiagent` 数据库角色。
 
-消息正文和结果需要为任务恢复进入数据库，但不写入普通日志。保留期是可配置项，不作为首期上线阻断条件。
-
-## 7. 任务与并发
+## 9. 任务与并发
 
 状态机：
 
@@ -166,113 +174,62 @@ queued -> starting -> running -> completed
                   \-> uncertain
 ```
 
-- 只设置 `MAX_CONCURRENT_JOBS` 全局上限。
-- 默认值从较小数字开始，通过真实任务观察 CPU、内存、PID、磁盘和上游限制后调整。
-- 不承诺固定并发或用户数，也不设置每用户运行/排队配额。
-- 队列总长度使用 `MAX_QUEUED_JOBS` 防止无限增长。
-- queued 任务在重启后继续调度。
-- 已开始任务异常后标记 failed/uncertain，不自动从头重放；用户 `/retry` 会创建新 job。
+- `MAX_CONCURRENT_CODEX_PROCESSES` 限制全局存活 Codex 进程数。
+- `MAX_QUEUED_JOBS` 限制等待队列长度。
+- queued job 在 Gateway 重启后继续调度。
+- running job 异常中断后记录为 failed 或 uncertain，`/retry` 创建关联的新 job。
+- 实际上限由容量验证逐步调整。
 
-自动重放的后续条件见 [EXTENSIBILITY.md](EXTENSIBILITY.md)。
+## 10. Compose 与数据布局
 
-## 8. 网络与文件行为
-
-`codex-runtime` 使用普通 Compose bridge 网络并允许公网出站。首期不维护域名列表、仅 HTTPS 列表或仅模型端点策略。
-
-保留以下基础约束：
-
-- 不使用 `--network=host`。
-- 不使用 `--privileged`。
-- 不挂载容器管理 socket、管理员 Home 或 SSH Agent。
-- runtime 不获得飞书 App Secret。
-- 个人项目根目录可读写和删除；共享论文库只读。
-- PostgreSQL 仅位于 Compose 网络，不发布公网端口。
-
-这些约束不会阻止 Codex 使用网络、安装依赖或修改个人项目。
-
-## 9. 容器化部署
-
-### 9.1 Compose stack
+Compose stack：
 
 ```text
 agent-gateway
-  depends_on: postgres, codex-runtime
-  env: 飞书和数据库连接配置
-  mounts: users (rw，用于自动初始化)
-
-codex-runtime
-  env: Codex 版本和 Provider 配置
-  mounts: users (rw), papers (ro)
-  network: public outbound + compose internal network
+  env: 飞书、数据库、Codex 和 ScholarAIO 路径
+  mounts: codex-npm, codex-home, scholaraio
+  network: 飞书/模型/公网 + PostgreSQL 内部网络
 
 postgres
-  env: PostgreSQL 初始化配置
-  mounts: postgres data
-  network: compose internal only
+  mounts: PostgreSQL data
+  network: Compose 内部网络
 ```
 
-Compose 模板见 `deploy/compose.example.yaml`。生产配置从仓库外的受限 env 文件加载。测试与生产使用不同 `COMPOSE_PROJECT_NAME`。Compose 参数、Gateway、Runtime 和 PostgreSQL 分别使用独立文件；不把整套 secret 注入每个容器。
-
-### 9.2 数据布局
+宿主数据：
 
 ```text
-/lv_home/agent-gateway-dev/codex-cc-connect  zhangxueyou，源码 checkout
-/lv_home/ai-agent/users/<user_id>/project    个人项目，可读写删除
-/lv_home/ai-agent/users/<user_id>/codex      个人 CODEX_HOME
-/lv_home/ai-agent/papers                     共享论文库，只读挂载
-/lv_home/ai-agent/postgres                   PostgreSQL 数据
-/lv_home/ai-agent/backups                    备份
-/etc/agent-gateway                           仓库外配置和 secret
+/lv_home/agent-gateway-dev/codex-cc-connect      Gateway 源码 checkout
+/lv_home/ai-agent/scholaraio                     ScholarAIO checkout 和运行数据
+/lv_home/ai-agent/scholaraio/data/libraries/papers
+/lv_home/ai-agent/scholaraio/projects/<user-id>/<project-id>
+/lv_home/ai-agent/codex-npm                      共享 Codex npm prefix
+/lv_home/ai-agent/codex-home                     Codex 配置和会话状态
+/lv_home/ai-agent/postgres                       PostgreSQL 数据
+/lv_home/ai-agent/backups                        备份
+/etc/agent-gateway                               Gateway 和 PostgreSQL 配置
 ```
 
-### 9.3 可迁移性
+测试与生产使用不同 `COMPOSE_PROJECT_NAME`。
 
-迁移到另一台服务器需要：
+## 11. 迁移、恢复与切换
 
-1. 安装 Podman/Docker 与 Compose。
-2. 拉取同一 Git 提交。
-3. 恢复 `/lv_home/ai-agent` 数据和受限配置。
-4. 构建或拉取 gateway/runtime 镜像。
-5. 执行数据库迁移并 `compose up -d`。
-6. 运行 smoke test 后切换飞书连接。
+迁移到新服务器需要：
 
-不需要重新创建多个服务账号或手工导入用户 allowlist。
+1. 准备 rootless Compose、Node/npm 和容器镜像。
+2. 恢复 Gateway 源码、ScholarAIO checkout 及数据、Codex npm prefix、PostgreSQL 和受限配置。
+3. 按管理员确认的归属，把现有 `workspace/<name>/` 迁移到 `projects/<user-id>/<project-id>/`。
+4. 验证 ScholarAIO commit、数据布局、Codex 版本和数据库 revision。
+5. 启动 Compose，运行论文检索、项目创建和 Codex conversation smoke test。
+6. 停止旧飞书消费者后启动新 Gateway 生产连接。
 
-## 10. 运行与恢复
+回滚时停止新 Gateway，恢复旧消费者，保留新 PostgreSQL 和 ScholarAIO 数据供排查。
 
-- systemd 只负责启动和停止 Compose stack。
-- 健康检查覆盖 gateway、runtime、PostgreSQL 和飞书连接。
-- 备份覆盖 PostgreSQL、用户项目、`CODEX_HOME`、论文库索引和配置清单。
-- 更新 Codex 只替换 runtime 镜像；更新 gateway 时先迁移数据库，再滚动 Compose stack。
-- 切换生产 App 前停止旧 cc-connect；同一 App ID 任一时刻只运行一个消费者。
-- 回滚时先停止新 stack，再恢复旧 cc-connect；不删除旧状态。
+## 12. 首期验收
 
-## 11. 最小安全基线
-
-当前系统不是强隔离多租户平台。只保留以下直接有用的基线：
-
-- Git 中没有真实密钥、原始消息和服务器转储。
-- 日志默认不记录完整飞书 payload、prompt、模型正文和 token。
-- 飞书 App Secret 只在 gateway；Codex Runtime 不持有它。
-- 个人项目与论文库挂载方向正确。
-- Compose 非 privileged，PostgreSQL 不暴露公网。
-- 备份和回滚路径在切换前验证。
-
-不会因为首期安全设计而关闭公网搜索、禁止个人目录删除、固定 Codex 版本或增加额外 Linux 账号。
-
-## 12. 后续扩展
-
-用户切换 model/provider/workspace/权限模式、群聊、附件、OAuth、插件、多 Agent、交互审批、RLS、Redis、Celery、Kubernetes、多副本和无中断升级都可以在当前结构上扩展。
-
-具体实现前提、触发条件和不建议直接开启的自动重放语义见 [EXTENSIBILITY.md](EXTENSIBILITY.md)。
-
-## 13. 首期验收
-
-- 飞书可用范围内用户无需人工登记即可提交任务。
-- 每个用户自动获得个人项目和 `CODEX_HOME`。
-- Codex 可以检索共享论文库、访问公网并修改或删除个人项目文件。
-- 重复事件不会创建重复 job。
-- 全局并发不超过配置上限，超过时进入队列。
-- Codex 版本可独立更新和回滚。
-- 整个 stack 可以通过 Compose 在新服务器恢复启动。
-- 旧 cc-connect 与新 gateway 不会同时连接同一生产 App。
+- 飞书应用可用范围内的用户可以直接开启 conversation。
+- `/new` 为用户创建独立 ScholarAIO 项目，`/new <project-id>` 可使用已有项目。
+- 每个 conversation 只有一个 Codex 进程，进程 `cwd` 是绑定项目。
+- Codex 可以检索 `data/libraries/papers/`、访问公网并修改当前项目。
+- 一次 npm 更新后，重建的 Codex 进程统一使用新版本。
+- 存活 Codex 进程数不超过全局上限。
+- Gateway、PostgreSQL、ScholarAIO 数据和 Codex npm 目录可以在新服务器恢复。

@@ -1,6 +1,6 @@
 # 上传与服务器 Agent 接管
 
-本文用于把本仓库交给目标服务器上的 Agent。操作身份为管理员账号 `zhangxueyou`，新旧服务都使用现有运行账号 `aiagent`，但使用不同配置、数据目录和 unit。
+本文用于把本仓库交给目标服务器上的 Agent。`zhangxueyou` 负责上传、批准和管理员操作，Gateway 及其 Codex 子进程使用 `aiagent` 运行。
 
 ## 1. 本地交付门禁
 
@@ -25,11 +25,14 @@
 该目录由 `zhangxueyou` 维护，与下列路径分离：
 
 ```text
-/lv_home/ai-agent                    运行数据
-/etc/agent-gateway                   受限配置和密钥
-/lv_home/ai-agent/users              个人项目和 CODEX_HOME
-/lv_home/ai-agent/papers             共享论文库
-/lv_home/ai-agent/postgres           PostgreSQL volume
+/lv_home/ai-agent/scholaraio                     ScholarAIO checkout 和运行数据
+/lv_home/ai-agent/scholaraio/data/libraries/papers
+/lv_home/ai-agent/scholaraio/projects/<user-id>/<project-id>
+/lv_home/ai-agent/codex-npm                      共享 Codex npm prefix
+/lv_home/ai-agent/codex-home                     Codex 配置和会话状态
+/lv_home/ai-agent/postgres                       PostgreSQL 数据
+/lv_home/ai-agent/backups                        备份
+/etc/agent-gateway                               受限配置和密钥
 ```
 
 创建服务器目标目录属于管理员变更。先展示将创建的目录、所有者和权限，获得确认后再执行。
@@ -65,7 +68,7 @@ python3 tools/validate_handoff.py
 
 确认 execution/status.yaml 当前任务为 -1.3，且 execution/evidence/-1.2.md 已存在；条件不满足时停止。
 
-只执行任务 -1.3 的无 sudo 只读接管检查：核对仓库完整性、当前登录身份、磁盘与挂载、现有 ai-agent.service、端口、Python/PostgreSQL/Podman Compose/cgroup 前置条件和敏感信息风险。不得运行 sudo，不得安装软件，不得读取密钥值，不得修改或重启服务，不得连接生产飞书 App。
+只执行任务 -1.3 的无 sudo 只读接管检查：核对仓库完整性、当前登录身份、磁盘与挂载、现有 ai-agent.service、端口、Python、Node/npm、Codex、ScholarAIO、PostgreSQL、Podman Compose、cgroup 前置条件和敏感信息风险。记录现有 Codex 版本、npm prefix 和 ScholarAIO commit。不得运行 sudo，不得安装软件，不得读取密钥值，不得修改或重启服务，不得连接生产飞书 App。
 
 把脱敏结果写入 execution/evidence/-1.3.md，并更新 execution/status.yaml。发现差异时只给出待批准的变更清单，不执行变更。
 ```

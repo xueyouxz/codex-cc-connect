@@ -71,8 +71,8 @@ class HandoffValidationTests(unittest.TestCase):
             (
                 "FEISHU_APP_SECRET=replace-me",
                 "ZJUTVIS_API_KEY=<REDACTED>",
+                "LEGACY_SIGNING_KEY=replace-me",
                 "DATABASE_DSN=${DATABASE_DSN}",
-                "MODEL_PROXY_SIGNING_KEY=xxxxxxxx",
                 "IDENTITY_HASH_KEY=replace-me",
                 "FEISHU_APP_ID=cli_xxxxxxxxxxxxxxxx",
                 'app_secret = "${FEISHU_APP_SECRET}"',
@@ -84,6 +84,7 @@ class HandoffValidationTests(unittest.TestCase):
 
     def test_populated_secret_is_rejected_without_returning_the_value(self) -> None:
         self.assertTrue(has_populated_secret("FEISHU_APP_SECRET=actual-secret-value"))
+        self.assertTrue(has_populated_secret("LEGACY_SIGNING_KEY=actual-secret-value"))
         self.assertTrue(has_populated_secret('identity_hash_key = "actual-secret-value"'))
 
     def test_placeholder_external_identifier_is_allowed(self) -> None:
@@ -97,7 +98,7 @@ class HandoffValidationTests(unittest.TestCase):
         self.assertTrue(is_forbidden_sensitive_name("agent-gateway.env"))
         self.assertTrue(is_forbidden_sensitive_name("agent-gateway.env.local"))
         self.assertFalse(is_forbidden_sensitive_name("agent-gateway.env.example"))
-        self.assertFalse(is_forbidden_sensitive_name("codex-runtime.env.example"))
+        self.assertFalse(is_forbidden_sensitive_name("stack.env.example"))
         self.assertFalse(is_forbidden_sensitive_name("postgres.env.example"))
 
     def test_current_deployment_templates_match_required_architecture(self) -> None:

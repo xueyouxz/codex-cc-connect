@@ -1,223 +1,223 @@
 # 飞书多用户 Codex Gateway 实施计划
 
-> 权威需求见 [REQUIREMENTS.md](../docs/REQUIREMENTS.md)，目标架构见 [ARCHITECTURE.md](../docs/ARCHITECTURE.md)，后续扩展见 [EXTENSIBILITY.md](../docs/EXTENSIBILITY.md)。服务器历史状态只能作为复核输入。
+> 权威需求见 [REQUIREMENTS.md](../docs/REQUIREMENTS.md)，ScholarAIO 映射见 [SCHOLARAIO_INTEGRATION.md](../docs/SCHOLARAIO_INTEGRATION.md)，目标架构见 [ARCHITECTURE.md](../docs/ARCHITECTURE.md)，后续扩展见 [EXTENSIBILITY.md](../docs/EXTENSIBILITY.md)。
 
 ## 操作主体
 
-- **Agent 操作**：服务器上的实现 Agent 以 `zhangxueyou` 工作，修改仓库、生成脚本并执行无需管理员权限的验证。
+- **Agent 操作**：服务器实现 Agent 以 `zhangxueyou` 工作，修改仓库、生成脚本并执行无需管理员权限的验证。
 - **用户操作**：人工管理员完成飞书控制台、密钥输入、sudo、服务切换、数据恢复和阶段批准。
 
-## 身份基线
+## 运行基线
 
-| 身份 | 用途 | 约束 |
-|---|---|---|
-| `zhangxueyou` | 登录、源码维护和经批准的管理员操作 | 不作为服务运行用户 |
-| `aiagent` | 唯一服务账号，运行旧 cc-connect 或新 Compose stack | 不新增 `agentgw`，不恢复完整 sudo |
-| 飞书用户 | 由应用可用范围控制，首次私聊自动建立内部用户 | 不维护 gateway allowlist 或人工用户导入表 |
-| PostgreSQL `aiagent` | 当前 stack 的 schema owner 和运行角色 | 首期不拆迁移/运行双角色，不启用 RLS |
+| 身份/对象 | 用途 |
+|---|---|
+| `zhangxueyou` | 登录、源码维护和经确认的管理员操作 |
+| `aiagent` | 运行 Compose stack 和 Codex 子进程 |
+| 飞书用户 | 由应用可用范围控制，首次私聊时生成内部 user ID |
+| ScholarAIO | 共享论文库、检索 CLI/skills 和用户项目根 |
+| `@openai/codex` | 共享 npm 包，由 conversation 启动独立子进程 |
+| PostgreSQL `aiagent` | Gateway 的 schema 和运行角色 |
 
 ## 固定实现方向
 
-- rootless Podman Compose 三容器：`agent-gateway`、`codex-runtime`、`postgres`。
-- Codex Runtime 是独立 module，可单独更新版本和回滚。
-- Runtime 默认可以访问公网、检索共享只读论文库，并完整读写删除当前用户个人项目目录。
-- 每个用户自动获得独立项目目录和 `CODEX_HOME`；同一 `aiagent` UID 下的目录分开不是强租户隔离。
-- 不实现 ModelProxy、每任务容器、应用 allowlist、每用户 Linux 账号或每用户并发配额。
-- 只设置全局 `MAX_CONCURRENT_JOBS` 和 `MAX_QUEUED_JOBS`，通过实测确定数值。
+- rootless Compose 运行 `agent-gateway` 和 `postgres`。
+- ScholarAIO checkout 位于 `/lv_home/ai-agent/scholaraio`，论文库位于 `data/libraries/papers/`。
+- 用户项目位于 `scholaraio/projects/<user-id>/<project-id>/`，单个项目继承 ScholarAIO 自由 workspace 模型。
+- `/new` 默认创建新项目；`/new <project-id>` 可在已有项目启动 conversation。
+- 每个 conversation 最多一个 Codex 子进程，`cwd` 是绑定项目。
+- Codex 安装在共享 npm prefix，更新后重建 conversation 进程。
+- 只设置 `MAX_CONCURRENT_CODEX_PROCESSES` 和 `MAX_QUEUED_JOBS`，数值由实测确定。
 - 同一生产飞书 App ID 任一时刻只有一个消费者。
 
 ---
 
 ## 阶段 -1：交付、服务器接管与旧服务保护
 
-**阶段目标**：把新需求基线安全交给服务器 Agent，并在不改变主机的情况下重新确认现状。
+**阶段目标**：交付新基线，并在不改变主机的情况下重新确认服务器现状。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| -1.1 | Agent 操作 | 验证本地文档结构、计划同步、链接、敏感信息和配置模板 | 保证交付基线自洽 | 同步、校验、测试和 HTML 语法全部通过；原始服务器转储不在仓库 |
-| -1.2 | 用户操作 | 上传已提交的 Git checkout 到 `/lv_home/agent-gateway-dev/codex-cc-connect` | 建立可追溯服务器工作区 | 本地和服务器提交 ID 一致；ignore 内容未上传；证据和状态已更新 |
-| -1.3 | Agent 操作 | 以 `zhangxueyou` 执行无 sudo 只读服务器复核 | 验证历史快照是否仍成立 | 脱敏报告覆盖账号、磁盘、挂载、服务、端口、版本、Podman/Compose 和 PostgreSQL 前置条件 |
-| -1.4 | Agent 操作 | 比较真实服务器与 `docs/CURRENT_STATE.md` | 形成准确待办而不直接改主机 | 差异清单区分旧 cc-connect、Compose 前置条件、数据路径、更新和待重启状态 |
-| -1.5 | 用户操作 | 审核并执行旧 cc-connect 的可恢复备份和必要收紧 | 在开发期保护当前服务 | 旧配置、状态和 unit 有备份；飞书应用可用范围只含目标用户；完整 payload 日志已关闭 |
-| -1.6 | Agent 操作 | 更新状态和脱敏证据 | 建立后续唯一进度来源 | 每项完成任务都有证据；当前任务唯一；checkout clean |
-| -1.7 | 用户操作 | 审核阶段 -1 并决定是否进入阶段 0 | 建立实施门禁 | 只有交付、现状和旧服务回滚检查通过时批准继续 |
+| -1.1 | Agent 操作 | 验证本地文档结构、计划同步、链接、敏感信息和配置模板 | 保证交付基线自洽 | 同步、校验、测试和 HTML 语法全部通过 |
+| -1.2 | 用户操作 | 上传已提交的 Git checkout 到 `/lv_home/agent-gateway-dev/codex-cc-connect` | 建立可追溯服务器工作区 | 本地和服务器提交 ID 一致；证据和状态已更新 |
+| -1.3 | Agent 操作 | 以 `zhangxueyou` 执行无 sudo 只读服务器复核 | 验证历史快照 | 脱敏报告覆盖账号、磁盘、挂载、服务、端口、Node/npm/Codex、Podman/Compose、Python 和 PostgreSQL |
+| -1.4 | Agent 操作 | 比较真实服务器与 `docs/CURRENT_STATE.md` | 形成准确待办 | 差异清单区分旧服务、ScholarAIO、Codex npm、Compose 和数据路径 |
+| -1.5 | 用户操作 | 审核并执行旧 cc-connect 的可恢复备份 | 保护当前生产 | 旧配置、状态和 unit 有备份；飞书应用可用范围正确 |
+| -1.6 | Agent 操作 | 更新状态和脱敏证据 | 建立后续唯一进度来源 | 每项完成任务有证据；当前任务唯一；checkout clean |
+| -1.7 | 用户操作 | 审核阶段 -1 | 建立实施门禁 | 交付、现状和旧服务回滚检查通过后批准进入阶段 0 |
 
 ### 阶段验收
 
-- [ ] 新需求已替代旧的多账号、allowlist、固定 Codex 和仅 ModelProxy 网络假设。
-- [ ] 服务器只读复核没有执行 sudo 或修改服务。
-- [ ] 旧 cc-connect 可恢复，新系统尚未连接生产 App。
-- [ ] 状态和证据与真实 Git checkout 一致。
+- [ ] 服务器只读复核没有改变服务。
+- [ ] 旧 cc-connect 可恢复，新 Gateway 未连接生产 App。
+- [ ] 状态和证据与 Git checkout 一致。
 
 ---
 
-## 阶段 0：配置冻结与 Compose 技术闸门
+## 阶段 0：路径、版本与 Compose 技术闸门
 
-**阶段目标**：确认单账号、三容器、可更新 Codex、互联网访问和数据挂载在目标服务器可行。
+**阶段目标**：确认 ScholarAIO、共享 Codex npm 和两容器 stack 在目标服务器可行。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| 0.1 | 用户操作 | 确认 `docs/REQUIREMENTS.md` 的产品范围和可信用户模型 | 防止实现回到旧安全模型 | 单 `aiagent`、无 gateway allowlist、Codex 可更新、公网和个人目录完整读写得到确认 |
-| 0.2 | Agent 操作 | 解析服务器路径、Compose 命令、端口、镜像源和初始全局并发上限 | 生成可执行环境配置 | `deploy/inventory.example.toml` 的服务器实例副本无占位符，且不会覆盖旧状态 |
-| 0.3 | 用户操作 | 创建独立测试飞书应用并在控制台限制给少数测试用户 | 提供不依赖应用内 allowlist 的测试入口 | 测试 App 与生产 App 不同；只配置首期私聊事件；可用范围正确 |
-| 0.4 | 用户操作 | 在 `/etc/agent-gateway` 分别写入 Compose、Gateway、Runtime 和 PostgreSQL 配置 | 让密钥位于仓库外且按服务隔离 | 文件为 `0640 root:aiagent`；Runtime 配置不含飞书或数据库凭据；仓库和日志不存在真实值 |
-| 0.5 | Agent 操作 | 创建 Compose、网络、volume、healthcheck 和配置校验骨架 | 验证部署结构 | `podman compose config` 通过；三个服务使用独立 env；PostgreSQL 无公网端口；Runtime 有公网 bridge 网络和正确挂载声明 |
-| 0.6 | 用户操作 | 审核 dry-run 后运行最小 rootless Compose 技术验证 | 验证真实 `aiagent` 环境 | 三个最小容器可启动、互相健康检查、写入 `/lv_home` 并正常停止 |
-| 0.7 | Agent 操作 | 汇总技术闸门并记录 go/no-go | 关闭部署不确定性 | Compose engine、文件系统、网络、端口和回滚结果明确；失败时停止后续实现 |
+| 0.1 | 用户操作 | 确认 `docs/REQUIREMENTS.md` 和 ScholarAIO 项目模型 | 冻结实现范围 | `projects/<user-id>/<project-id>`、每 conversation 一进程、共享 npm 版本和公网能力得到确认 |
+| 0.2 | Agent 操作 | 解析 Gateway checkout、ScholarAIO root、Codex npm prefix、Compose 命令、端口和初始全局上限 | 生成可执行 inventory | 服务器实例配置无占位符，路径不覆盖旧数据 |
+| 0.3 | 用户操作 | 创建独立测试飞书应用并限定可用范围 | 提供测试入口 | 测试 App 与生产 App 不同；只配置首期私聊事件 |
+| 0.4 | 用户操作 | 写入 Gateway、PostgreSQL、ScholarAIO 和 Codex/Provider 配置 | 让真实配置位于仓库外 | 受限文件权限正确；仓库和日志不存在真实值 |
+| 0.5 | Agent 操作 | 校验 Compose、网络、挂载、healthcheck 和 npm 可执行文件 | 验证部署结构 | `podman compose config` 通过；PostgreSQL 只在内部网络；Gateway 可见 ScholarAIO、projects 和 Codex npm prefix |
+| 0.6 | 用户操作 | 审核 dry-run 后运行最小 rootless Compose 验证 | 验证真实 `aiagent` 环境 | Gateway/PostgreSQL 可启停；Gateway 可启动一个测试 Codex 进程并写入测试项目 |
+| 0.7 | Agent 操作 | 汇总技术闸门并记录 go/no-go | 关闭部署不确定性 | Compose、npm、ScholarAIO、文件系统、网络、端口和回滚结果明确 |
 
 ### 阶段验收
 
-- [ ] `aiagent` 可以运行 rootless Compose，不新增服务账号。
-- [ ] Runtime 可访问公网，PostgreSQL 不暴露公网。
-- [ ] users volume 可读写，papers volume 只读。
-- [ ] Gateway、Runtime 和 PostgreSQL 不会获得彼此不需要的凭据。
+- [ ] `aiagent` 可以运行 rootless Compose 和 Codex npm 子进程。
+- [ ] ScholarAIO `data/libraries/papers/` 和 `projects/` 挂载正确。
+- [ ] 测试与生产 Compose project 名分离。
 - [ ] 所有真实配置位于仓库外。
 
 ---
 
-## 阶段 1：Gateway、Runtime 与数据纵向骨架
+## 阶段 1：Gateway、ScholarAIO 项目与 Codex 进程骨架
 
-**阶段目标**：建立可运行的三容器工程，并证明 Codex 的本地、网络和文件能力。
+**阶段目标**：建立可运行的 Gateway/PostgreSQL 工程，证明项目创建、每 conversation 一进程和三类 Codex 能力。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| 1.1 | Agent 操作 | 创建 gateway、codex-runtime、PostgreSQL 工程骨架和健康检查 | 建立独立 module | 三个容器可构建；缺少配置时明确失败；条件满足时进入 healthy |
-| 1.2 | Agent 操作 | 创建六表 schema、迁移和单 `aiagent` 数据库角色初始化 | 建立持久化基线 | 空数据库可升级；gateway 可读写；重复迁移不破坏数据 |
-| 1.3 | Agent 操作 | 实现 `CodexRuntime` interface 和当前 Codex CLI adapter | 隔离 Codex 版本变化 | `run/cancel/events/version/health` 可测试；版本来自 runtime 配置而非 gateway 依赖锁 |
-| 1.4 | Agent 操作 | 实现自动用户目录和 `WorkspaceResolver` | 提供正确文件路由 | 新内部用户生成 project/CODEX_HOME；论文库只读；路径不使用外部标识 |
-| 1.5 | Agent 操作 | 编写 Runtime 契约测试：论文检索、网络搜索、项目创建修改删除 | 固化用户要求 | 测试证明三类能力均成功；操作目标只在测试个人目录和测试论文库 |
-| 1.6 | 用户操作 | 构建并启动阶段 1 测试 stack | 在真实服务器运行骨架 | 三个容器 healthy；版本、挂载、网络和数据库 revision 可见 |
-| 1.7 | 用户操作 | 使用当前选择的 Codex 运行本地检索、网络搜索和文件读写删除验收 | 验证真实 Runtime | 返回论文检索结果和网页结果；测试文件完整经历创建、修改、删除；其他目录未被改变 |
+| 1.1 | Agent 操作 | 创建 Gateway、PostgreSQL、容器和健康检查骨架 | 建立可运行工程 | Gateway 镜像可构建；两容器条件满足时 healthy |
+| 1.2 | Agent 操作 | 创建七表 schema、迁移和 `aiagent` 数据库角色初始化 | 建立持久化基线 | 空数据库可升级；Gateway 可读写；重复迁移不破坏数据 |
+| 1.3 | Agent 操作 | 实现 `ProjectResolver` 和 ScholarAIO `SCHOLARAIO_WORKSPACE_DIR` 扩展 | 建立多用户多项目模型 | 用户根下可创建多个独立项目；`refs/papers.json` 初始化；`ws` 只解析当前用户项目 |
+| 1.4 | Agent 操作 | 实现 `ConversationProcessManager` 和 Codex 事件解析 | 建立会话进程生命周期 | `open/send/cancel/close/inspect` 可测试；每 conversation 一进程；cwd 等于绑定项目 |
+| 1.5 | Agent 操作 | 编写 Codex 契约测试：论文检索、网络搜索、项目创建修改删除 | 固化核心能力 | 三类能力成功；文件变更只发生在测试项目 |
+| 1.6 | 用户操作 | 构建并启动阶段 1 测试 stack | 在真实服务器运行骨架 | Gateway/PostgreSQL healthy；ScholarAIO commit、Codex 实际版本和数据库 revision 可见 |
+| 1.7 | 用户操作 | 运行论文检索、公网搜索和项目文件验收 | 验证真实 Codex 进程 | 返回论文与网页结果；测试文件完整经历创建、修改和删除 |
 
 ### 阶段验收
 
-- [ ] Codex 版本未硬编码到 gateway。
-- [ ] Runtime 公网访问和项目目录完整读写可用。
-- [ ] 共享论文库保持只读。
-- [ ] 容器重启后 PostgreSQL 和用户目录保留。
+- [ ] 用户目录下可以创建多个相互独立的 ScholarAIO 项目。
+- [ ] 每 conversation 的 Codex 进程和 cwd 映射正确。
+- [ ] 论文检索、公网访问和项目文件操作可用。
+- [ ] 容器重启后 PostgreSQL、ScholarAIO 和项目数据保留。
 
 ---
 
 ## 阶段 2：飞书到 Codex 的完整闭环
 
-**阶段目标**：让飞书可用范围内用户无需人工登记即可创建、执行和接收任务结果。
+**阶段目标**：让飞书应用可用范围内的用户创建项目、conversation 和 Codex 任务。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| 2.1 | Agent 操作 | 实现飞书长连接、私聊事件解析、3 秒内持久化和响应 | 建立可靠入口 | 事件先进入 `inbound_events`；数据库失败可重试；日志无完整 payload |
-| 2.2 | Agent 操作 | 实现基于 `app_id + tenant_id + open_id` 的自动用户建立 | 取消人工账号和 allowlist 维护 | 可用范围内新用户首次私聊后自动获得内部 ID 和目录；重复事件不重复创建 |
-| 2.3 | Agent 操作 | 实现 RunManager、固定 `RunPolicy` 快照、全局队列和 `MAX_CONCURRENT_JOBS` | 控制有限资源 | 任务保存 workspace/权限/网络/超时快照；同时运行数不超过全局上限；其余任务排队；不设每用户配额 |
-| 2.4 | Agent 操作 | 接通 Runtime 事件、进度、取消、超时和终态 | 完成执行链路 | job 状态与 Runtime 一致；取消回收子进程；超时有明确结果 |
-| 2.5 | Agent 操作 | 实现消息进度合并、最终回复和 durable outbox | 保证结果可恢复发送 | 最终消息失败后可重试；重复事件和发送不会创建重复 job |
-| 2.6 | 用户操作 | 使用测试 App 可用范围内的 2 至 3 个账号执行真实闭环 | 验证无需维护 allowlist | 新用户自动建立；每人可以执行任务、查询状态、取消并收到最终结果 |
+| 2.1 | Agent 操作 | 实现飞书长连接、私聊事件解析、3 秒内持久化和响应 | 建立可靠入口 | 事件先进入 `inbound_events`；重试不产生重复 job |
+| 2.2 | Agent 操作 | 实现用户自动建立和默认项目创建 | 完成首次使用 | 新用户首次 `/new` 获得内部 user ID、project ID、conversation 和 Codex 进程 |
+| 2.3 | Agent 操作 | 实现 RunManager、全局队列和 `MAX_CONCURRENT_CODEX_PROCESSES` | 控制有限资源 | 存活 Codex 进程不超过全局上限；其余 job 排队 |
+| 2.4 | Agent 操作 | 接通 Codex 子进程事件、进度、取消、超时和终态 | 完成执行链路 | job 状态与子进程一致；取消回收进程；超时有明确结果 |
+| 2.5 | Agent 操作 | 实现消息进度合并、最终回复和 durable outbox | 保证结果可恢复发送 | 最终消息失败后可重试；发送幂等 |
+| 2.6 | 用户操作 | 使用测试 App 范围内的 2 至 3 个用户执行闭环验收 | 验证多用户路由 | 新用户自动建立；每人有自己的项目和 conversation；可执行、取消并收到结果 |
 
 ### 阶段验收
 
-- [ ] gateway 配置中不存在用户 allowlist 或导入文件。
-- [ ] 可用范围内用户自动建立，范围外由飞书平台阻止访问。
-- [ ] 全局并发和队列上限生效。
-- [ ] 飞书、数据库和 Runtime 可以用同一 job ID 关联。
+- [ ] 可用范围内用户自动建立。
+- [ ] user/project/conversation/job/process 可以用内部 ID 关联。
+- [ ] 全局 Codex 进程上限和队列上限生效。
+- [ ] 飞书消息和 Codex 输出不写入普通日志。
 
 ---
 
-## 阶段 3：会话、个人项目和恢复
+## 阶段 3：多项目、会话恢复与备份
 
-**阶段目标**：补齐日常命令、用户状态、项目初始化和备份恢复。
+**阶段目标**：补齐项目管理、对话命令、Codex thread 恢复和数据备份。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| 3.1 | Agent 操作 | 实现 `/new`、`/status`、`/cancel`、`/retry` 幂等命令 | 提供最小控制面 | 重复命令事件不产生第二次副作用；`/retry` 创建关联的新 job |
-| 3.2 | Agent 操作 | 实现每用户 conversation 和独立 `CODEX_HOME` 恢复 | 保持用户上下文 | 用户重启后可继续自己的 conversation；不会路由到其他用户目录 |
-| 3.3 | Agent 操作 | 实现个人项目首次初始化和共享论文库索引入口 | 减少人工准备 | 新用户目录可重复初始化；论文数据只有一份；索引可更新 |
-| 3.4 | Agent 操作 | 实现长结果截断、结果文件和错误展示 | 适配飞书消息限制 | 长结果可下载或保存到个人项目；错误不泄漏密钥和完整环境 |
-| 3.5 | Agent 操作 | 实现 PostgreSQL、users、papers 索引和配置清单的备份恢复脚本 | 支持迁移和回滚 | 备份有校验和；可以恢复到空目录和空数据库；不覆盖现有目标 |
-| 3.6 | 用户操作 | 使用多个测试用户执行会话、项目、论文库和恢复验收 | 验证真实使用 | 每个用户访问自己的项目；论文库可共同检索；恢复后任务与目录一致 |
+| 3.1 | Agent 操作 | 实现 `/new`、`/new <project-id>`、`/projects`、`/status`、`/cancel`、`/retry` | 提供项目和会话控制面 | 新项目和已有项目路径正确；重复命令不产生第二次副作用 |
+| 3.2 | Agent 操作 | 实现 conversation、project 和 Codex thread 恢复 | 保持上下文 | Gateway 重启后下一条消息可重建进程；cwd 和 thread 与数据库一致 |
+| 3.3 | Agent 操作 | 完善项目元数据，并实现现有 `workspace/<name>` 到用户项目的受控迁移 | 对齐上游项目模型并保留现有内容 | 管理员确认归属；迁移保持 `refs/papers.json` 和用户文件；重复执行不覆盖新文件 |
+| 3.4 | Agent 操作 | 实现长结果截断、项目结果文件和错误展示 | 适配飞书消息限制 | 长结果保存在当前项目；错误不泄漏配置和环境 |
+| 3.5 | Agent 操作 | 实现 PostgreSQL、ScholarAIO、Codex 状态和配置清单的备份恢复 | 支持迁移和回滚 | 备份有校验和；可恢复到空数据目录；不覆盖已有目标 |
+| 3.6 | 用户操作 | 使用多个测试用户执行多项目、恢复和备份验收 | 验证真实使用 | 每个用户可有多个独立项目；恢复后 conversation 继续使用原项目 |
 
 ### 阶段验收
 
-- [ ] 四个命令和重复事件行为可预测。
-- [ ] 用户项目、Codex 状态和 conversation 路由正确。
-- [ ] 个人项目允许删除，共享论文库不可写。
-- [ ] 备份可以恢复到新的 Compose 数据目录。
+- [ ] 项目创建、列表和 conversation 绑定行为可预期。
+- [ ] 每个项目是独立的 ScholarAIO 自由项目树。
+- [ ] Codex 进程恢复后的 cwd、thread 和版本正确。
+- [ ] 备份可以恢复 PostgreSQL、论文库、项目和 Codex 状态。
 
 ---
 
-## 阶段 4：Codex 更新、容量和运维
+## 阶段 4：Codex npm 更新、容量与运维
 
-**阶段目标**：让 Codex 可以独立更新，并根据实际服务器资源设置运行上限。
+**阶段目标**：让共享 Codex npm 包可以独立更新，并根据服务器资源设置进程上限。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| 4.1 | Agent 操作 | 实现 `update-codex` 的 build/check/apply/rollback 流程 | 允许自由更新 Runtime | 可指定 `latest`、明确版本或自定义镜像；只替换 runtime；保留上一镜像 |
-| 4.2 | 用户操作 | 选择一个不同 Codex 版本执行更新和回滚演练 | 验证版本解耦 | 新旧版本都能运行契约测试；切换不要求修改 gateway 代码或数据库 |
-| 4.3 | Agent 操作 | 增加队列、运行数、CPU、内存、PID、磁盘、Runtime 和上游指标 | 提供容量依据 | 指标可以解释资源瓶颈，不记录 prompt、正文或外部身份明文 |
-| 4.4 | Agent 操作 | 编写逐级提高并发的容量验证脚本 | 找到服务器可用上限 | 脚本从低并发开始，记录成功率、排队时间和资源，不承诺固定人数 |
-| 4.5 | 用户操作 | 执行真实任务容量验证并设置 `MAX_CONCURRENT_JOBS` | 冻结当前服务器上限 | 配置值来自报告；达到资源阈值后任务排队而不是继续启动 |
-| 4.6 | Agent 操作 | 实现 systemd Compose wrapper、日志轮转、健康检查和定时备份 | 建立日常运维入口 | 启停、重启、状态、备份和恢复命令可重复运行 |
-| 4.7 | 用户操作 | 执行宿主重启、stack 重启、Codex 更新失败和备份恢复演练 | 验证运行恢复 | queued 保留；running 进入明确失败/uncertain；stack 和上一 Runtime 可恢复 |
+| 4.1 | Agent 操作 | 实现 `update-codex` 的 check/install/test/apply/rollback 流程 | 允许自由更新共享 npm 包 | 可指定 `latest` 或明确版本；apply 按停止旧进程、安装新版本、重建进程执行；失败时恢复上一版本 |
+| 4.2 | 用户操作 | 选择一个不同 Codex 版本执行更新和回退演练 | 验证共享版本更新 | 存活进程已重建；新 conversation 版本统一；Gateway 镜像未重建 |
+| 4.3 | Agent 操作 | 增加队列、Codex 进程数、CPU、内存、PID、磁盘和上游指标 | 提供容量依据 | 指标可以解释资源瓶颈，不记录 prompt、正文或外部身份明文 |
+| 4.4 | Agent 操作 | 编写逐级增加 Codex 进程数的容量验证脚本 | 找到服务器可用上限 | 从低数量开始，记录成功率、排队时间和资源使用 |
+| 4.5 | 用户操作 | 执行真实任务容量验证并设置全局上限 | 冻结当前服务器参数 | 配置值来自报告；达到阈值后 job 排队 |
+| 4.6 | Agent 操作 | 实现 systemd Compose wrapper、日志轮转、健康检查和定时备份 | 建立日常运维入口 | 启停、状态、备份和恢复命令可重复运行 |
+| 4.7 | 用户操作 | 执行宿主重启、stack 重启、Codex 更新失败和备份恢复演练 | 验证运行恢复 | queued 保留；running 进入明确状态；conversation 在下一条消息时重建进程 |
 
 ### 阶段验收
 
-- [ ] Codex 可独立更新和回滚。
-- [ ] 全局并发上限来自实测，可随资源变化调整。
-- [ ] 不存在每用户并发或固定支持人数承诺。
-- [ ] Compose stack 能在重启和恢复后正常工作。
+- [ ] Codex npm 版本可独立更新和回退。
+- [ ] 更新后的 conversation 进程统一使用记录版本。
+- [ ] 全局 Codex 进程上限来自容量报告。
+- [ ] 备份和运维命令可重复执行。
 
 ---
 
-## 阶段 5：验收与生产切换
+## 阶段 5：统一验收、生产切换与回滚
 
-**阶段目标**：验证首期功能并从旧 cc-connect 切换到新 Compose stack。
+**阶段目标**：在独立测试 App 完成验收，然后单次切换生产飞书消费者。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| 5.1 | Agent 操作 | 编写统一验收套件和报告 | 把完成条件自动化 | 覆盖自动用户、本地论文、网络搜索、项目读写删除、幂等、并发、更新、备份和回滚 |
-| 5.2 | 用户操作 | 在测试 App 上运行统一验收和一段真实使用观察 | 验证端到端体验 | 少量用户无需登记即可使用；无任务丢失、错误路由或 stack 崩溃 |
-| 5.3 | Agent 操作 | 审查报告并生成生产配置与切换建议 | 给出可追溯判断 | 所有失败项有证据；生产配置不含占位符；旧服务回滚入口明确 |
-| 5.4 | 用户操作 | drain 测试任务并创建旧 cc-connect 和新 stack 的切换前备份 | 建立恢复点 | 数据、配置、unit、版本和校验和完整；备份失败时停止切换 |
-| 5.5 | 用户操作 | 在批准窗口停止旧 cc-connect 并设置临时 runtime mask | 防止同一 App 双消费者 | 旧进程和连接退出；状态未删除；可解除 mask 回滚 |
-| 5.6 | 用户操作 | 使用生产配置启动新 Compose stack | 完成入口切换 | gateway、runtime、PostgreSQL 和飞书连接 healthy；旧服务保持停止 |
-| 5.7 | 用户操作 | 执行生产 smoke test 并决定保持或回滚 | 验证最小生产闭环 | 论文、网络、项目修改、状态和回复通过；失败时先停新 stack 再恢复旧服务 |
-| 5.8 | Agent 操作 | 生成 as-built 文档并更新最终状态和证据 | 固化真实部署 | 记录实际提交、镜像、Codex 版本、路径、并发上限、备份和回滚命令 |
+| 5.1 | 用户操作 | 冻结待发布 Gateway commit、ScholarAIO commit、Codex npm 版本、配置和备份 | 建立可回滚发布点 | 提交、版本、数据库 revision、校验和和备份位置已记录 |
+| 5.2 | Agent 操作 | 运行完整测试、类型/格式检查、Compose 校验和契约测试 | 生成统一验收报告 | 每项首期验收标准映射到命令和结果 |
+| 5.3 | 用户操作 | 使用测试 App 执行多用户、多项目、重启、更新和恢复验收 | 验证真实场景 | 验收记录与自动化报告一致；数据和路由正确 |
+| 5.4 | Agent 操作 | 生成生产切换和回滚的精确命令清单 | 让变更可审核 | 清单包含执行身份、影响、预期输出、验收和回滚条件 |
+| 5.5 | 用户操作 | 批准并执行生产切换 | 启用新 Gateway | 先停止旧消费者，再启动新 Gateway；健康检查和飞书 smoke test 通过 |
+| 5.6 | Agent 操作 | 观察切换后指标并生成脱敏报告 | 确认生产稳定 | 入站、队列、Codex 进程、错误、资源和磁盘符合基线 |
+| 5.7 | 用户操作 | 审核生产结果并决定继续运行或回滚 | 关闭发布风险 | 结果和决定已记录；回滚时旧消费者恢复且新数据保留 |
 
 ### 阶段验收
 
-- [ ] 同一生产 App 只有一个消费者。
-- [ ] 生产 smoke test 全部通过，或已成功回滚。
-- [ ] 实际 Codex 版本、Compose 镜像和并发上限已记录。
-- [ ] 旧 cc-connect 状态仍可恢复。
+- [ ] 统一验收报告全部通过。
+- [ ] 生产切换全程只有一个飞书消费者。
+- [ ] 回滚路径已演练且不删除新数据。
+- [ ] 生产状态和证据可追溯到冻结版本。
 
 ---
 
-## 阶段 6：扩展入口与首期关闭
+## 阶段 6：扩展 backlog 与项目收尾
 
-**阶段目标**：确认后续功能可以沿现有 seam 扩展，并关闭首期实施。
+**阶段目标**：确认当前 module 可维护，并把已分析扩展转换为按需实施的 backlog。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| 6.1 | Agent 操作 | 对照 `docs/EXTENSIBILITY.md` 验证 Runtime、JobStore 和 WorkspaceResolver seam | 避免后续功能重写核心流程 | 当前实现没有把 Codex 版本、单 workspace 或单实例判断散落到调用方 |
-| 6.2 | Agent 操作 | 为 model/provider/workspace、群聊、附件、OAuth、插件、多 Agent、审批和扩容生成独立 backlog | 让扩展按需实施 | 每项有触发条件、依赖、数据变更和验收标准；不混入首期关闭项 |
-| 6.3 | 用户操作 | 选择下一批真正需要的扩展能力 | 避免同时扩张全部范围 | 只批准有明确用户和场景的条目；自动重放仅限可证明幂等任务 |
-| 6.4 | Agent 操作 | 关闭首期状态并保存最终证据索引 | 建立后续起点 | 首期完成定义全部通过；下一任务指向已批准 backlog |
+| 6.1 | Agent 操作 | 复核 `ProjectResolver`、`ConversationProcessManager`、`RunManager` 和 `JobStore` 的 interface | 保持修改局部化 | 项目路径、Codex 进程和任务状态逻辑集中在对应 module |
+| 6.2 | Agent 操作 | 为 model/provider/权限、群聊、附件、OAuth、插件、多 Agent、审批和扩容生成 backlog | 让扩展按需实施 | 每项有触发条件、依赖、数据变更和验收标准 |
+| 6.3 | 用户操作 | 选择需要进入下一版本的扩展 | 控制后续范围 | 只对存在真实需求和资源的项目排期 |
+| 6.4 | Agent 操作 | 更新最终运维文档、数据字典、备份清单和故障处理入口 | 完成可维护交付 | 新管理员可使用文档完成启停、Codex 更新、ScholarAIO 升级、备份和回滚 |
+| 6.5 | 用户操作 | 确认项目收尾和后续责任 | 关闭 MVP | 验收证据、运维责任、当前版本和 backlog 已确认 |
 
 ### 阶段验收
 
-- [ ] 当前实现保留真实变化点的 seam，没有建立空泛插件框架。
-- [ ] 后续能力的可实现性、前提和风险已记录。
-- [ ] 自动重放没有被作为通用默认行为。
-- [ ] 首期状态、证据和 as-built 文档完整。
+- [ ] 当前 module 的路径、进程和状态责任清晰。
+- [ ] 扩展 backlog 包含触发条件和验收标准。
+- [ ] 运维文档覆盖 Codex npm、ScholarAIO、PostgreSQL 和 Gateway。
+- [ ] MVP 完成状态有完整证据。
 
 ---
 
-## 最终完成定义
+## 最终验收标准
 
-- [ ] 只维护 `aiagent` 一个服务账号。
-- [ ] 飞书应用可用范围内用户无需 gateway allowlist 或人工注册即可使用。
-- [ ] Codex 可以检索共享论文库、访问公网并完整读写删除个人项目文件。
-- [ ] Codex Runtime 可独立更新到其他版本并回滚。
-- [ ] Compose 三容器可以在目标服务器启动、停止、备份、恢复和迁移。
-- [ ] 重复事件不创建重复 job，queued 任务可恢复，已开始任务不被通用自动重放。
-- [ ] 全局并发不超过实测配置上限，超出任务进入队列。
-- [ ] 日志和 Git 不包含真实密钥、完整 payload、prompt 或模型正文。
-- [ ] 旧 cc-connect 与新 gateway 不会同时连接生产 App。
-- [ ] 后续扩展能力有清晰的实现入口和触发条件。
+- [ ] 飞书应用可用范围内用户可以直接使用 Gateway。
+- [ ] 用户可以在 `scholaraio/projects/<user-id>/` 下拥有多个独立项目。
+- [ ] `/new` 默认创建新项目，`/new <project-id>` 可使用已有项目。
+- [ ] 每个 conversation 只有一个 Codex 进程，其 cwd 为绑定项目。
+- [ ] Codex 可以检索 ScholarAIO 论文库、访问公网和完整操作当前项目文件。
+- [ ] 共享 Codex npm 包可更新到新版本，重建后的 conversation 进程统一使用该版本。
+- [ ] 全局 Codex 进程数和队列数不超过配置上限。
+- [ ] Gateway/PostgreSQL Compose、ScholarAIO checkout 及数据、Codex npm 和受限配置可以备份、恢复和迁移。
+- [ ] 生产切换和回滚时任一时刻只有一个飞书消费者。
