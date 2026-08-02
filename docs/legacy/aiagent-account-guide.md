@@ -1,6 +1,6 @@
 # 历史文档：aiagent Linux 账号配置说明
 
-> 本文只描述当前 cc-connect 的旧运行账号。新 gateway 使用独立 `agentgw`，不得复用本文的 Home、Codex 状态、配置目录或 systemd unit。实施规范见 [../../AGENTS.md](../../AGENTS.md) 和 [../ARCHITECTURE.md](../ARCHITECTURE.md)。
+> 本文只描述当前 cc-connect 的旧运行方式。新 gateway 继续使用 `aiagent` 宿主账号，但不得复用本文的 Home 安装、Codex 状态、配置目录或 systemd unit。实施规范见 [../../AGENTS.md](../../AGENTS.md) 和 [../ARCHITECTURE.md](../ARCHITECTURE.md)。
 
 ## 1. 账号信息
 

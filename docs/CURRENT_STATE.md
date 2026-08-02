@@ -233,7 +233,7 @@ resolve_mentions = false
 image_batch_window_ms = 500
 ```
 
-`suggest` 模式当前提供只读执行能力。要允许用户修改其私有工作区，需要在完成用户级文件和进程隔离后，为对应 Worker 使用可写模式。
+`suggest` 模式是旧 cc-connect 的当前状态。新 Runtime 不沿用这个限制；它以同一 `aiagent` 身份允许用户完整读写删除已路由的个人项目目录。
 
 ## 9. 环境变量
 
@@ -256,7 +256,7 @@ CC_LOG_MAX_SIZE=10485760
 CC_LOG_MAX_BACKUPS=3
 ```
 
-当前 `FEISHU_ALLOWED_USER=*` 和 `FEISHU_ALLOWED_CHAT=*` 允许范围过宽。正式开放多人使用前，应改为明确的飞书用户 `open_id` 白名单。若仅使用私聊，不应将机器人加入群聊。
+这两个 `*` 是旧 cc-connect 的当前配置，不复制到新 gateway。用户范围改由飞书开放平台的应用可用范围控制，新 gateway 不保存 `open_id` allowlist。首期只配置私聊事件。
 
 ## 10. systemd 服务
 
@@ -323,11 +323,11 @@ WantedBy=multi-user.target
 | 内存上限 | 4 GiB |
 | CPU 上限 | 约 2 个 CPU 核心 |
 
-当前 `CPUQuota=200%` 和 `MemoryMax=4G` 适合单用户或低并发，不适合目标峰值 20 个请求。调整前应执行 8、12、20 并发的分阶段压测。
+当前 `CPUQuota=200%` 和 `MemoryMax=4G` 只能说明旧服务的限制，不能据此承诺新 stack 的用户数或并发数。新方案从低并发开始逐级验证，根据 CPU、内存、PID、磁盘和上游失败率确定一个全局上限。
 
-### 10.3 建议的首轮压测资源限制
+### 10.3 历史资源建议
 
-以下配置属于规划建议，不是当前已生效配置：
+以下配置是旧方案留下的估算，不是当前已生效配置，也不直接复制到 Compose：
 
 ```ini
 CPUQuota=800%
@@ -338,7 +338,7 @@ TasksMax=4096
 LimitNOFILE=65536
 ```
 
-首轮建议最多运行 8 个 Agent 任务，其余请求排队。根据内存峰值、CPU、响应时间和失败率，再逐步提高至 12 或 20。
+实际 `MAX_CONCURRENT_JOBS` 只由阶段 4 的容量报告决定，超出时进入全局队列。
 
 ## 11. 网络环境
 
@@ -396,24 +396,23 @@ LimitNOFILE=65536
 
 当前仅同步了部分论文库。完整项目在后续引入文献后预计约 50 GiB。
 
-论文数据应只保存一份并以只读方式提供给各用户，不应为 50 个用户复制 50 份。代码试验 clone 的实际占用约为 40 MiB，其中 `.git` 约 21 MiB，因此 50 个初始代码工作区约占 2 GiB，额外空间主要来自用户修改、缓存、构建产物和输出文件。
+论文数据只保存一份并以只读方式提供给各用户。个人项目的实际增长来自用户修改、缓存、构建产物和输出文件；不按预设用户数复制论文库或承诺容量。
 
 建议目录结构：
 
 ```text
-/lv_home/ai-agent/base/scholaraio
-/lv_home/ai-agent/shared-data/libraries
-/lv_home/ai-agent/workspaces/u0001/project-xx
-/lv_home/ai-agent/workspaces/u0002/project-xx
-/lv_home/ai-agent/codex/u0001
-/lv_home/ai-agent/codex/u0002
+/lv_home/ai-agent/papers
+/lv_home/ai-agent/users/u0001/project
+/lv_home/ai-agent/users/u0001/codex
+/lv_home/ai-agent/users/u0002/project
+/lv_home/ai-agent/users/u0002/codex
 ```
 
-公共论文库只读挂载到用户工作区；用户写入仅允许发生在自己的 `workspace/<user>/project-xx` 中。
+公共论文库只读挂载到 Runtime；用户写入路由到自己的 `users/<user_id>/project` 和 `codex` 目录。
 
 ### 13.3 实验目录
 
-容量测试创建过以下实验目录：
+历史容量测试创建过以下旧布局目录，新 stack 不复用：
 
 ```text
 /lv_home/ai-agent/workspaces/pilot/project-xx
@@ -421,74 +420,70 @@ LimitNOFILE=65536
 
 已提供删除命令，但尚未收到删除成功的回传，因此当前状态记为“待确认”。
 
-## 14. 多用户目标和当前差距
+## 14. 当前目标和差距
 
-已确定的目标：
+新的目标不再承诺约 50 名用户或固定峰值并发。开发者只在飞书控制台把机器人开放给少量用户，系统在有限资源内按一个全局上限运行。
 
-| 项目 | 目标 |
+| 项目 | 当前目标 |
 |---|---|
-| 飞书用户数 | 约 50 |
-| 峰值请求数 | 约 20 |
-| 单次任务最长时间 | 1 小时 |
-| 使用方式 | 用户与机器人私聊 |
-| 公共数据 | 所有用户可以读取同一项目基线和论文库 |
-| 用户写入 | 仅允许写入自己的项目子目录 |
-| 隐私 | 用户不能看到其他用户的对话和代码修改 |
-| 可用性 | 单机运行；网络恢复或进程失败后支持部分自动恢复 |
-| 必须纳入验收 | 上游 RPM/TPM、每用户速率、每任务 token/时长上限和 429/5xx 处理 |
-| 暂不考虑 | 双机高可用、网络自身的自动修复 |
+| 服务账号 | 继续使用现有 `aiagent`，不创建额外运行账号 |
+| 用户管理 | 飞书应用可用范围控制，首次私聊自动建立，不维护 gateway allowlist |
+| 本地能力 | 搜索共享论文库，完整读写删除个人项目目录 |
+| 网络能力 | 允许公网搜索、网站访问和依赖下载 |
+| Codex 版本 | 可独立更新和回滚，不与 gateway 固定绑定 |
+| 部署 | rootless Compose 三容器，可迁移到其他服务器 |
+| 并发 | 一个可配置全局上限，由实测资源决定 |
+| 信任模型 | 少量可信内部用户，不提供强操作系统级租户隔离 |
 
-当前部署不能完全满足上述目标：
+当前 cc-connect 仍有以下差距：
 
-1. 所有 Codex 进程使用同一个 `aiagent` UID。
-2. 所有用户共享同一个 `work_dir` 和 `CODEX_HOME`。
-3. `/list`、`/switch`、`/search`、`/delete` 等命令缺少严格的用户级会话过滤。
-4. `/mode`、`/model` 和 `/provider` 属于项目级状态，可能相互影响。
-5. cc-connect 1.4.1 的 `run_as_user` 尚未支持 Codex。
-6. 当前只有每会话消息队列，没有全局 Agent 并发上限和公平调度。
+1. 用户共享同一个 `work_dir` 和 `CODEX_HOME`，目录路由容易串用。
+2. 没有持久化入站幂等、全局任务队列和全局并发上限。
+3. 用户首次使用、个人项目初始化和任务恢复没有统一数据模型。
+4. 现有部署不是 Compose stack，迁移和回滚依赖多处宿主配置。
+5. Codex 更新没有与消息 gateway 解耦。
+6. 日志曾记录完整飞书 payload。
 
 ## 15. 已采用的目标架构
 
 ```text
 飞书私聊
-  -> agent-gateway（agentgw）
-  -> app_id + tenant + open_id 身份映射、allowlist、限流、审计
-  -> PostgreSQL inbound_events/jobs/outbox 和公平调度
-  -> 每任务一个短生命周期 rootless Podman worker
-  -> 每用户独立 CODEX_HOME 和私有工作区
-  -> 公共项目基线及论文库只读挂载
-  -> 仅可访问内部 ModelProxy 的受限网络
+  -> agent-gateway 容器
+  -> PostgreSQL 容器：身份、任务、conversation、outbox
+  -> codex-runtime 容器：Codex 子进程
+       -> 共享论文库只读
+       -> 个人项目和 CODEX_HOME 可读写删除
+       -> 公网和模型 Provider
 ```
 
-首期所有 rootless 容器由同一个宿主 `agentgw` UID 管理，用户隔离依赖固定挂载、路径解析、Codex sandbox 和容器边界，不是独立 Linux UID 隔离。该边界只适用于 allowlist 内部可信用户。外部或互不信任用户必须改用独立 UID、VM 或 root-owned runner。
+整个 stack 由 `aiagent` 使用 rootless Compose 运行。gateway 不维护用户 allowlist，Codex Runtime 不使用自建 ModelProxy，也不为每个任务动态创建容器。
 
 逻辑映射示例：
 
 ```text
-飞书用户 A -> u0001 -> worker/job-A -> workspace/u0001
-飞书用户 B -> u0002 -> worker/job-B -> workspace/u0002
+飞书用户 A -> u0001 -> users/u0001/project + users/u0001/codex
+飞书用户 B -> u0002 -> users/u0002/project + users/u0002/codex
 ```
 
-每用户最多运行 1 个任务、排队 2 个。全局并发从 1 个技术验证任务开始，灰度为 4；完成容量和上游限额验收后才允许提高到 8。
+这些目录用于正确路由，不宣称同一 `aiagent` UID 下有强恶意用户隔离。运行数只受全局 `MAX_CONCURRENT_JOBS` 控制。
 
 ## 16. 当前优先事项
 
-实施新 gateway 前立即处理：
+实施新 gateway 前：
 
-1. 将 `FEISHU_ALLOWED_USER=*` 改为明确用户白名单。
+1. 在飞书开放平台确认旧应用可用范围只含目标用户，不再维护第二份程序 allowlist。
 2. 停止在 journald 中记录完整消息 payload。
-3. 禁止群聊并确认当前飞书应用可用范围。
-4. 增加旧项目挂载启动检查，防止误写 `/home`。
-5. 处理 `/home` 文件系统 98% 使用率问题。
-6. 在维护窗口安装安全更新并重启系统。
+3. 备份旧 cc-connect 配置、状态、unit 和版本。
+4. 处理 `/home` 文件系统 98% 使用率和待重启安全更新。
+5. 验证 `aiagent` 的 rootless Podman Compose（包括 `podman compose version`）、`/lv_home` 数据路径和端口占用。
 
-新 gateway 实施时处理：
+新 gateway 实施时：
 
-1. 创建独立 `agentgw` 运行账号，不复用 `aiagent`、`zhangxueyou` 的 Home 或凭据。
-2. 配置独立 `CODEX_HOME`、workspace、rootless Podman storage 和只读公共论文库。
-3. 增加持久化入站去重、公平队列、每用户与全局并发限制。
-4. 验证 worker 只能访问 ModelProxy，不能访问公网或其他内网服务。
-5. 取得或实测上游限额，完成并发 4 的 24 小时 soak 后再评估并发 8。
+1. 复用 `aiagent` 服务账号，但使用新的 `/lv_home/ai-agent` 数据根和 `/etc/agent-gateway` 配置。
+2. 建立 gateway、codex-runtime、PostgreSQL 三容器和持久化 volumes。
+3. 自动建立用户目录，论文库只读，个人项目可读写删除。
+4. 验证 Runtime 公网搜索和 Codex 独立更新。
+5. 通过真实任务测试确定全局并发上限。
 
 ## 17. 任务 -1.3 的只读复核命令
 
@@ -519,6 +514,7 @@ ss -lnt
 python3 --version
 psql --version
 podman --version
+podman compose version
 stat -fc '%T' /sys/fs/cgroup
 ```
 

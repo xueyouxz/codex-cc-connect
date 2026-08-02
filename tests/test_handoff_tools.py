@@ -4,6 +4,9 @@ import unittest
 
 from tools.sync_plan_html import expected_html, user_guide_mismatches
 from tools.validate_handoff import (
+    CONFIG_REQUIRED_SNIPPETS,
+    ROOT,
+    configuration_errors,
     has_populated_secret,
     has_real_external_identifier,
     is_forbidden_sensitive_name,
@@ -94,6 +97,13 @@ class HandoffValidationTests(unittest.TestCase):
         self.assertTrue(is_forbidden_sensitive_name("agent-gateway.env"))
         self.assertTrue(is_forbidden_sensitive_name("agent-gateway.env.local"))
         self.assertFalse(is_forbidden_sensitive_name("agent-gateway.env.example"))
+        self.assertFalse(is_forbidden_sensitive_name("codex-runtime.env.example"))
+        self.assertFalse(is_forbidden_sensitive_name("postgres.env.example"))
+
+    def test_current_deployment_templates_match_required_architecture(self) -> None:
+        for relative in CONFIG_REQUIRED_SNIPPETS:
+            text = (ROOT / relative).read_text(encoding="utf-8")
+            self.assertEqual(configuration_errors(relative, text), [], relative)
 
 
 if __name__ == "__main__":

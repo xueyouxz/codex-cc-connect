@@ -1,2051 +1,745 @@
 <!doctype html>
-<!-- Generated plan source: plans/feishu-multi-user-agent-mvp.md. Progress evidence remains in execution/. -->
+<!-- Canonical source: feishu-multi-user-agent-mvp.md. Browser progress is not evidence. -->
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%237a513d'/%3E%3Cpath d='M9 8.5h9.5a4.5 4.5 0 0 1 4.5 4.5v10.5H13.5A4.5 4.5 0 0 1 9 19V8.5Z' fill='%23fffdf8'/%3E%3Cpath d='M13 12h6M13 16h6M13 20h4' stroke='%237a513d' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E">
-  <title>飞书多用户 Agent · MVP 执行计划</title>
+  <title>飞书多用户 Codex Gateway · 实施计划</title>
   <style>
     :root {
-      --page: #f3eee4;
+      --page: #f3eee5;
       --paper: #fffdf8;
-      --paper-muted: #f7f1e7;
-      --ink: #25231f;
-      --ink-soft: #686259;
-      --line: #d9d0c3;
-      --line-soft: #e9e1d6;
-      --accent: #7a513d;
-      --accent-soft: #eee0d3;
-      --agent: #355f4d;
-      --agent-soft: #dfeae3;
-      --user: #85543a;
-      --user-soft: #f0e0d3;
-      --done: #476548;
-      --focus: #214f3d;
-      --danger: #8b302a;
-      --radius-sm: 8px;
-      --radius-md: 12px;
-      --header-h: 84px;
-      --sidebar-w: 410px;
-      --motion: 180ms ease-out;
+      --ink: #27241f;
+      --muted: #6b645a;
+      --line: #ddd3c6;
+      --soft: #f3eadf;
+      --accent: #714936;
+      --agent: #315f4b;
+      --user: #875036;
       color: var(--ink);
       background: var(--page);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      font-synthesis: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
     }
 
     * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--page); }
+    button { font: inherit; color: inherit; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #4d8069; outline-offset: 2px; }
 
-    html { min-width: 320px; background: var(--page); }
-
-    body {
-      min-width: 320px;
-      min-height: 100dvh;
-      margin: 0;
-      overflow: hidden;
-      background: var(--page);
-      color: var(--ink);
-      font-size: 15px;
-      line-height: 1.55;
-    }
-
-    button,
-    textarea,
-    input { font: inherit; }
-
-    button { color: inherit; }
-
-    button,
-    input[type="checkbox"] { touch-action: manipulation; }
-
-    button:focus-visible,
-    input:focus-visible,
-    textarea:focus-visible {
-      outline: 3px solid color-mix(in srgb, var(--focus) 45%, transparent);
-      outline-offset: 2px;
-    }
-
-    .skip-link {
-      position: fixed;
-      z-index: 50;
-      top: 8px;
-      left: 8px;
-      padding: 10px 14px;
-      border-radius: var(--radius-sm);
-      background: var(--ink);
-      color: #fff;
-      transform: translateY(-140%);
-      transition: transform var(--motion);
-    }
-
-    .skip-link:focus { transform: translateY(0); }
-
-    .app-shell {
+    .app {
       display: grid;
       grid-template-rows: auto minmax(0, 1fr);
-      height: 100dvh;
-      min-height: 100dvh;
-      max-width: 1680px;
+      width: min(1500px, 100%);
+      height: 100vh;
       margin: 0 auto;
       background: var(--paper);
     }
 
-    .topbar {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(260px, 420px);
-      align-items: center;
-      gap: 24px;
-      min-height: var(--header-h);
-      padding: 12px 22px;
-      border-bottom: 1px solid var(--line);
-      background: var(--paper);
-    }
-
-    .title-row {
-      display: flex;
-      align-items: baseline;
-      gap: 12px;
-      min-width: 0;
-    }
-
-    h1,
-    h2,
-    h3,
-    p { margin: 0; }
-
-    .topbar h1 {
-      overflow: hidden;
-      font-family: "Songti SC", "STSong", ui-serif, Georgia, serif;
-      font-size: clamp(20px, 2vw, 27px);
-      font-weight: 600;
-      letter-spacing: .01em;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .validation-note {
-      flex: 0 0 auto;
-      color: var(--ink-soft);
-      font-size: 12px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .source-note {
-      flex: 0 0 auto;
-      color: var(--focus);
-      font-size: 12px;
-      text-decoration: none;
-    }
-
-    .source-note:hover { text-decoration: underline; }
-
-    .progress-summary {
-      display: grid;
-      grid-template-columns: auto minmax(120px, 1fr);
-      align-items: center;
-      gap: 12px;
-    }
-
-    .progress-text {
-      color: var(--ink-soft);
-      font-size: 13px;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-
-    .progress-track {
-      position: relative;
-      height: 7px;
-      overflow: hidden;
-      border-radius: 999px;
-      background: var(--line-soft);
-    }
-
-    .progress-bar {
-      width: 0;
-      height: 100%;
-      border-radius: inherit;
-      background: var(--done);
-      transition: width 240ms ease-out;
-    }
-
-    .workspace {
-      display: grid;
-      grid-template-columns: minmax(340px, var(--sidebar-w)) minmax(0, 1fr);
-      min-height: 0;
-    }
-
-    .sidebar,
-    .detail-pane {
-      min-height: 0;
-      overflow: auto;
-      scrollbar-color: var(--line) transparent;
-    }
-
-    .sidebar {
-      border-right: 1px solid var(--line);
-      background: var(--paper-muted);
-      overscroll-behavior: contain;
-    }
-
-    .phase-list { padding: 8px 0 18px; }
-
-    .phase {
-      border-bottom: 1px solid var(--line-soft);
-    }
-
-    .phase-toggle {
-      display: grid;
-      grid-template-columns: 34px minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 10px;
-      width: 100%;
-      min-height: 52px;
-      padding: 6px 14px 6px 12px;
-      border: 0;
-      background: transparent;
-      text-align: left;
-      cursor: pointer;
-      transition: background var(--motion);
-    }
-
-    .phase-toggle:hover { background: #eee6da; }
-    .phase-toggle:active { background: #e8ded1; }
-
-    .phase-number {
-      font-family: "Songti SC", "STSong", ui-serif, Georgia, serif;
-      font-size: 21px;
-      font-variant-numeric: tabular-nums;
-      font-weight: 600;
-      color: var(--accent);
-      text-align: center;
-    }
-
-    .phase-name {
-      min-width: 0;
-      font-size: 14px;
-      font-weight: 650;
-      line-height: 1.35;
-    }
-
-    .phase-meta {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--ink-soft);
-      font-size: 11px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .chevron {
-      width: 14px;
-      height: 14px;
-      transition: transform var(--motion);
-    }
-
-    .phase-toggle[aria-expanded="false"] .chevron { transform: rotate(-90deg); }
-    .phase-toggle[aria-expanded="false"] + .task-list { display: none; }
-
-    .task-list {
-      margin: 0;
-      padding: 0 8px 8px;
-      list-style: none;
-    }
-
-    .task-row {
-      display: grid;
-      grid-template-columns: 44px minmax(0, 1fr);
-      align-items: stretch;
-      min-height: 48px;
-      border-radius: var(--radius-sm);
-      transition: background var(--motion);
-    }
-
-    .task-row:hover { background: #ebe2d5; }
-    .task-row[data-active="true"] { background: var(--paper); }
-    .done-control {
-      display: grid;
-      place-items: center;
-      min-width: 44px;
-      min-height: 44px;
-      cursor: pointer;
-    }
-
-    .done-control input {
-      width: 18px;
-      height: 18px;
-      margin: 0;
-      accent-color: var(--done);
-      cursor: pointer;
-    }
-
-    .task-select {
-      display: grid;
-      grid-template-columns: 38px minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 7px;
-      min-width: 0;
-      min-height: 48px;
-      padding: 5px 8px 5px 0;
-      border: 0;
-      background: transparent;
-      text-align: left;
-      cursor: pointer;
-    }
-
-    .task-id {
-      color: var(--ink-soft);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 11px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .task-title {
-      min-width: 0;
-      display: -webkit-box;
-      overflow: hidden;
-      font-size: 13px;
-      font-weight: 520;
-      line-height: 1.38;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-    }
-
-    .task-row[data-done="true"] .task-title {
-      color: var(--ink-soft);
-      text-decoration: line-through;
-      text-decoration-thickness: 1px;
-    }
-
-    .actor-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 42px;
-      min-height: 23px;
-      padding: 2px 7px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 650;
-      white-space: nowrap;
-    }
-
-    .actor-agent { background: var(--agent-soft); color: var(--agent); }
-    .actor-user { background: var(--user-soft); color: var(--user); }
-
-    .detail-pane {
-      background: var(--paper);
-      scroll-behavior: smooth;
-    }
-
-    .detail-inner {
-      width: min(100%, 920px);
-      padding: 20px clamp(20px, 4vw, 56px) 48px;
-    }
-
-    .detail-head {
-      padding-bottom: 18px;
-    }
-
-    .detail-kicker {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 8px;
-      color: var(--ink-soft);
-      font-size: 12px;
-    }
-
-    .detail-title-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: start;
-      gap: 16px;
-    }
-
-    .detail-title {
-      font-family: "Songti SC", "STSong", ui-serif, Georgia, serif;
-      font-size: clamp(23px, 3vw, 34px);
-      font-weight: 600;
-      line-height: 1.28;
-      letter-spacing: .01em;
-    }
-
-    .done-button {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 44px;
-      padding: 8px 14px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-sm);
-      background: transparent;
-      font-size: 13px;
-      font-weight: 650;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: background var(--motion), border-color var(--motion), color var(--motion);
-    }
-
-    .done-button:hover { background: var(--paper-muted); }
-    .done-button[aria-pressed="true"] {
-      border-color: var(--done);
-      background: var(--agent-soft);
-      color: var(--done);
-    }
-
-    .detail-section {
-      padding: 18px 0 20px;
-      border-top: 1px solid var(--line-soft);
-    }
-
-    .section-title {
-      margin-bottom: 10px;
-      color: var(--accent);
-      font-size: 12px;
-      font-weight: 750;
-      letter-spacing: .08em;
-    }
-
-    .read-only-block + .read-only-block { margin-top: 10px; }
-
-    .block-label-row {
+    header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      min-height: 44px;
-      margin-bottom: 3px;
+      gap: 20px;
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--line);
     }
 
-    .block-label {
-      color: var(--ink-soft);
-      font-size: 12px;
-      font-weight: 650;
-    }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(20px, 2vw, 28px); font-family: ui-serif, Georgia, serif; }
+    .meta { color: var(--muted); font-size: 13px; }
+    .meta a { color: var(--accent); }
+    .progress { min-width: 180px; text-align: right; }
+    .progress-track { height: 7px; margin-top: 6px; border-radius: 9px; background: var(--soft); overflow: hidden; }
+    .progress-bar { height: 100%; width: 0; background: var(--agent); }
 
-    .block-actions { display: flex; gap: 4px; }
-
-    .text-button {
-      min-width: 44px;
-      min-height: 44px;
-      padding: 7px 8px;
-      border: 0;
-      border-radius: 6px;
-      background: transparent;
-      color: var(--ink-soft);
-      font-size: 12px;
-      cursor: pointer;
-      transition: background var(--motion), color var(--motion);
-    }
-
-    .text-button:hover { background: var(--paper-muted); color: var(--ink); }
-    .text-button:active { background: var(--line-soft); }
-
-    .read-only {
-      display: block;
-      width: 100%;
-      min-height: 52px;
-      resize: none;
-      overflow: hidden;
-      padding: 9px 10px;
-      border: 1px solid transparent;
-      border-radius: var(--radius-sm);
-      background: transparent;
-      color: var(--ink);
-      font-size: 15px;
-      line-height: 1.65;
-      transition: background var(--motion), border-color var(--motion), box-shadow var(--motion);
-    }
-
-    .read-only:hover { background: #fbf7f0; }
-    .read-only:focus {
-      border-color: var(--line);
-      outline: 0;
-      background: #fffefb;
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent);
-    }
-
-    .read-only.code {
-      min-height: 76px;
-      padding: 12px 14px;
-      border-color: #ded3c5;
-      background: #f3eadf;
-      color: #332d27;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    main { display: grid; grid-template-columns: 420px minmax(0, 1fr); min-height: 0; }
+    nav { min-height: 0; overflow: auto; border-right: 1px solid var(--line); background: #fbf7f0; }
+    .phase { border-bottom: 1px solid var(--line); }
+    .phase-title {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding: 12px 16px;
+      background: #f7f0e7;
+      color: var(--accent);
       font-size: 13px;
-      line-height: 1.6;
-      tab-size: 2;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
+      font-weight: 750;
     }
 
-    .read-only.code:hover,
-    .read-only.code:focus { background: #f7efe5; }
+    .task-row { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: stretch; }
+    .task-row + .task-row { border-top: 1px solid #ebe3d8; }
+    .task-check { display: grid; place-items: center; }
+    .task-open { padding: 11px 12px 12px 4px; border: 0; background: transparent; text-align: left; cursor: pointer; }
+    .task-open:hover, .task-row[data-active="true"] .task-open { background: #efe5d8; }
+    .task-id { display: block; color: var(--muted); font: 12px ui-monospace, monospace; }
+    .task-name { display: block; margin-top: 3px; line-height: 1.45; }
+    .badge { display: inline-block; margin-top: 7px; padding: 2px 7px; border-radius: 12px; color: white; font-size: 11px; }
+    .badge-agent { background: var(--agent); }
+    .badge-user { background: var(--user); }
 
-    .evidence-field .read-only {
-      min-height: 92px;
-      background: #fbf7ef;
-    }
+    article { min-height: 0; overflow: auto; padding: 28px clamp(20px, 4vw, 56px) 80px; }
+    .detail { width: min(850px, 100%); margin: 0 auto; }
+    .kicker { color: var(--accent); font-size: 13px; font-weight: 700; }
+    h2 { margin-top: 8px; font-size: clamp(24px, 3vw, 35px); line-height: 1.2; }
+    .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+    .section h3 { margin-bottom: 10px; color: var(--accent); font-size: 13px; letter-spacing: .05em; }
+    .card { padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .prompt { background: #f3eadf; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+    .steps { margin: 0; padding-left: 22px; }
+    .steps li + li { margin-top: 8px; }
+    .actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+    .copy { min-height: 40px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: white; cursor: pointer; }
+    .copy:hover { background: var(--soft); }
+    .warning { color: #7d312a; }
+    .empty { padding: 40px; color: var(--muted); }
 
-    .toast {
-      position: fixed;
-      z-index: 40;
-      right: 18px;
-      bottom: 18px;
-      max-width: min(360px, calc(100vw - 36px));
-      padding: 9px 13px;
-      border-radius: var(--radius-sm);
-      background: var(--ink);
-      color: #fff;
-      font-size: 13px;
-      opacity: 0;
-      pointer-events: none;
-      transform: translateY(8px);
-      transition: opacity var(--motion), transform var(--motion);
-    }
-
-    .toast[data-visible="true"] {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    .noscript {
-      margin: 24px;
-      padding: 16px;
-      border-left: 4px solid var(--danger);
-      background: #fff;
-    }
-
-    @media (max-width: 920px) {
-      :root { --header-h: auto; }
-
-      body { overflow: auto; }
-
-      .app-shell { display: block; height: auto; }
-
-      .topbar {
-        position: relative;
-        grid-template-columns: 1fr;
-        gap: 8px;
-        min-height: 0;
-        padding: 12px 16px;
-      }
-
-      .title-row { align-items: center; justify-content: space-between; }
-      .validation-note { font-size: 11px; }
-      .progress-summary { grid-template-columns: auto 1fr; }
-
-      .workspace { display: block; }
-
-      .sidebar {
-        max-height: 42dvh;
-        border-right: 0;
-        border-bottom: 1px solid var(--line);
-      }
-
-      .detail-pane { overflow: visible; }
-      .detail-inner { padding: 18px 16px 40px; }
-    }
-
-    @media (max-width: 560px) {
-      body { font-size: 16px; }
-      .topbar h1 { font-size: 20px; }
-      .title-row { display: block; }
-      .validation-note { display: block; margin-top: 2px; }
-      .progress-summary { gap: 8px; }
-      .detail-title-row { grid-template-columns: 1fr; gap: 12px; }
-      .done-button { width: 100%; }
-      .read-only { font-size: 16px; }
-      .task-title { font-size: 14px; }
-      .detail-inner { padding-inline: 14px; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        scroll-behavior: auto !important;
-        transition-duration: .01ms !important;
-      }
-    }
-
-    @media print {
-      body { overflow: visible; background: #fff; }
-      .app-shell { display: block; height: auto; min-height: 0; max-width: none; }
-      .topbar { position: static; }
-      .workspace { display: block; }
-      .sidebar { display: none; }
-      .detail-pane { overflow: visible; }
-      .detail-inner { width: 100%; max-width: none; padding: 20px; }
-      .block-actions, .done-button, .toast { display: none; }
-      .read-only { overflow: visible; border: 0; }
+    @media (max-width: 850px) {
+      .app { height: auto; min-height: 100vh; }
+      header { align-items: flex-start; flex-direction: column; }
+      .progress { width: 100%; text-align: left; }
+      main { grid-template-columns: 1fr; }
+      nav { max-height: 46vh; border-right: 0; border-bottom: 1px solid var(--line); }
+      article { overflow: visible; }
     }
   </style>
 </head>
 <body>
-  <a class="skip-link" href="#task-detail">跳到任务详情</a>
-
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="title-row">
-        <h1>飞书多用户 Agent · MVP 执行计划</h1>
-        <span class="validation-note" id="validation-note">正在校验计划…</span>
-        <a class="source-note" href="../execution/status.yaml">权威状态：execution/status.yaml</a>
+  <div class="app">
+    <header>
+      <div>
+        <h1>飞书多用户 Codex Gateway</h1>
+        <p class="meta"><span id="validation">正在校验计划</span> · <a href="../execution/status.yaml">权威执行状态</a></p>
       </div>
-      <div class="progress-summary">
-        <span class="progress-text" id="progress-text">0 / 0 已完成</span>
-        <div class="progress-track" id="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="任务完成进度">
-          <div class="progress-bar" id="progress-bar"></div>
+      <div class="progress">
+        <div id="progress-text" class="meta">0 / 0 已完成</div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="progress-bar" class="progress-bar"></div>
         </div>
       </div>
     </header>
-
-    <div class="workspace">
-      <nav class="sidebar" aria-label="计划阶段和任务">
-        <div class="phase-list" id="phase-list"></div>
-      </nav>
-
-      <main class="detail-pane" id="task-detail" tabindex="-1">
-        <article class="detail-inner" id="detail-content"></article>
-      </main>
-    </div>
+    <main>
+      <nav id="task-list" aria-label="实施任务"></nav>
+      <article><div id="detail" class="detail empty">请选择任务</div></article>
+    </main>
   </div>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <noscript><p class="noscript">此页面需要 JavaScript 才能显示任务并保存进度。</p></noscript>
-
   <script id="plan-source" type="text/plain">
-# Plan: 飞书多用户 Agent 收敛版 MVP
+# 飞书多用户 Codex Gateway 实施计划
 
-> 来源：[当前架构基线](../docs/ARCHITECTURE.md)、[服务器环境快照](../docs/CURRENT_STATE.md)、[开源工具调研](../research/feishu-agent-tools-research.md)
+> 权威需求见 [REQUIREMENTS.md](../docs/REQUIREMENTS.md)，目标架构见 [ARCHITECTURE.md](../docs/ARCHITECTURE.md)，后续扩展见 [EXTENSIBILITY.md](../docs/EXTENSIBILITY.md)。服务器历史状态只能作为复核输入。
 
-## 计划使用方式
+## 操作主体
 
-- 本计划按开发和实现依赖排序；上一阶段未通过验收，不进入下一阶段。
-- `用户操作`：由人工管理员负责范围决定、飞书控制台、密钥输入、特权变更批准、生产准入和切换决定。批准后可在新的服务器 Agent 步骤中执行已经审查的准确命令。
-- `Agent 操作`：服务器 Agent 以 `zhangxueyou` 进行源码修改、只读检查、测试、脚本生成和经批准的变更；不得把管理员身份作为生产运行身份。
-- 每个任务只指定一种操作主体；同时需要代码和服务器执行的工作被拆成两个任务。
-- 本计划不包含日期、工期、人员分工和迭代排期。
-- `execution/status.yaml` 和 `execution/evidence/` 是进度与验收的权威记录；HTML localStorage 仅供当前浏览器使用。
+- **Agent 操作**：服务器上的实现 Agent 以 `zhangxueyou` 工作，修改仓库、生成脚本并执行无需管理员权限的验证。
+- **用户操作**：人工管理员完成飞书控制台、密钥输入、sudo、服务切换、数据恢复和阶段批准。
 
-## 身份与授权边界
+## 身份基线
 
 | 身份 | 用途 | 约束 |
 |---|---|---|
-| `zhangxueyou` | 服务器实现和经批准的管理员操作 | 不作为 gateway 或 worker 运行身份；个人 Codex/SSH/环境不得传入服务 |
-| `agentgw` | 新 gateway 和 rootless Podman 运行账号 | 锁定登录、无 sudo、不能修改 root 所有的发布物 |
-| `aiagent` | 当前 cc-connect 运行账号 | 仅保留到切换或回滚，不承载新系统，不恢复完整 sudo |
-| `agentgw_migrator` | Alembic DDL | 只在迁移步骤使用 |
-| `agentgw_app` | gateway 运行时 DML | 无 DDL、建库、建角色和超级用户权限 |
+| `zhangxueyou` | 登录、源码维护和经批准的管理员操作 | 不作为服务运行用户 |
+| `aiagent` | 唯一服务账号，运行旧 cc-connect 或新 Compose stack | 不新增 `agentgw`，不恢复完整 sudo |
+| 飞书用户 | 由应用可用范围控制，首次私聊自动建立内部用户 | 不维护 gateway allowlist 或人工用户导入表 |
+| PostgreSQL `aiagent` | 当前 stack 的 schema owner 和运行角色 | 首期不拆迁移/运行双角色，不启用 RLS |
 
-任何 `sudo`、包安装、账号、挂载、systemd、数据库角色、生产 App、生产密钥或数据覆盖操作，必须先记录准确命令、影响和回滚方法并获得人工确认。故障注入只能作用于隔离测试资源。
+## 固定实现方向
 
-## 固定架构决策
-
-- **部署形态**：一个 Python `agent-gateway` 常驻进程、一个 PostgreSQL 实例、每个运行任务一个短生命周期 rootless Podman worker。
-- **实现栈**：Python 3.12、`asyncio`、`lark-channel-sdk`、`aiohttp`、SQLAlchemy Core、Alembic、`openai-codex`。
-- **核心模块**：`RunManager`、`Execution`、`FeishuAdapter`、`Delivery`、内部 `ModelProxy`。
-- **任务状态**：`queued -> starting -> running -> completed/failed/canceled/uncertain`。
-- **隔离方式**：每用户独立 workspace 和 `CODEX_HOME`；公共论文库只读；worker 不获得飞书和上游模型主密钥。
-- **运行身份**：实现 Agent 使用 `zhangxueyou`；生产 gateway 使用独立 `agentgw`；旧 `aiagent` 仅供 cc-connect 回滚。
-- **网络边界**：worker 只允许访问内部 ModelProxy；公网、其他内网和宿主非授权服务必须在技术闸门中证明不可达。
-- **并发规则**：每用户同时运行 1 个、排队 2 个；技术闭环全局 1，灰度全局 4，容量验收后才评估 8。
-- **失败语义**：queued job 可以恢复；已经开始的任务异常后标记 `uncertain`，禁止自动重放。
-- **首期范围**：一个飞书应用、私聊、Codex、一个项目模板、文本消息、`/new`、`/status`、`/cancel`、`/retry`。
-- **首期排除**：群聊、附件、多项目、多 Agent、逐命令审批、RLS、Redis、Celery、Kubernetes、多副本和 Web 管理台。
-- **迁移约束**：同一个飞书 App ID 不并行运行 cc-connect 和新 gateway；灰度使用独立测试应用。
-
-## 技术闸门与降级规则
-
-| 验证项 | 首选实现 | 验证失败后的处理 |
-|---|---|---|
-| 飞书 Channel | `lark-channel-sdk==1.2.0` | 改用官方 `lark-oapi` 低层 WebSocket handler |
-| Codex Runtime | `openai-codex==0.144.4` | `Execution` 改用固定版本 `codex exec --json` |
-| 执行隔离 | rootless Podman，固定 graphroot/runroot 和 cgroup v2 | 任一挂载、资源、storage 或网络隔离失败时停止；重新评审固定 Linux UID/systemd、root-owned runner 或其他实现 |
-| 模型连接 | gateway 内部 ModelProxy 只转发 ZJUTVIS `/v1/responses` | 不允许把上游主密钥直接交给生产 worker；无法限制 worker 其他出站时停止 |
+- rootless Podman Compose 三容器：`agent-gateway`、`codex-runtime`、`postgres`。
+- Codex Runtime 是独立 module，可单独更新版本和回滚。
+- Runtime 默认可以访问公网、检索共享只读论文库，并完整读写删除当前用户个人项目目录。
+- 每个用户自动获得独立项目目录和 `CODEX_HOME`；同一 `aiagent` UID 下的目录分开不是强租户隔离。
+- 不实现 ModelProxy、每任务容器、应用 allowlist、每用户 Linux 账号或每用户并发配额。
+- 只设置全局 `MAX_CONCURRENT_JOBS` 和 `MAX_QUEUED_JOBS`，通过实测确定数值。
+- 同一生产飞书 App ID 任一时刻只有一个消费者。
 
 ---
 
-## 阶段 -1：交付包、服务器接管与现状收紧
+## 阶段 -1：交付、服务器接管与旧服务保护
 
-**阶段目标**：保证上传内容可追溯且不含原始敏感数据，以 `zhangxueyou` 完成只读接管，并在新开发开始前收紧仍在运行的 cc-connect。
+**阶段目标**：把新需求基线安全交给服务器 Agent，并在不改变主机的情况下重新确认现状。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| -1.1 | Agent 操作 | 验证本地交付结构、计划同步、链接和敏感信息扫描 | 防止把原始日志、密钥或不可执行计划交给服务器 | `tools/sync_plan_html.py --check` 和 `tools/validate_handoff.py` 通过；原始服务器转储不在仓库 |
-| -1.2 | 用户操作 | 使用 Git 跟踪内容上传到 `/lv_home/agent-gateway-dev/codex-cc-connect` | 建立不写入 `/home` 的可追溯服务器 checkout | 服务器提交 ID 与本地一致；目录由 `zhangxueyou` 维护；未上传 ignore 内容 |
-| -1.3 | Agent 操作 | 以 `zhangxueyou` 执行无 sudo 的服务器只读接管检查 | 重新验证历史快照而不改变主机 | 脱敏报告覆盖身份、磁盘、挂载、服务、端口、版本、cgroup、PostgreSQL 和 Podman 前置条件 |
-| -1.4 | Agent 操作 | 比较真实服务器与 `docs/CURRENT_STATE.md` 并生成现状收紧清单 | 将陈旧或高风险状态转换为待批准变更 | 清单覆盖当前 allowlist、群聊、payload 日志、挂载检查、备份、安全更新和待重启状态；不读取密钥值 |
-| -1.5 | 用户操作 | 审核并执行当前 cc-connect 的最小风险收紧和可恢复备份 | 在新系统开发期间保护现有服务 | 明确用户白名单和私聊限制生效；完整 payload 不再进入日志；旧服务可回滚；操作未恢复 `aiagent` 完整 sudo |
-| -1.6 | Agent 操作 | 核对 Git 基线、`execution/status.yaml` 和阶段证据 | 建立跨 Agent 回合的唯一任务状态 | checkout clean；当前任务唯一；证据只含脱敏输出；浏览器状态未被当作完成依据 |
-| -1.7 | 用户操作 | 审核接管和现状收紧证据，决定进入阶段 0 或停止 | 建立实施前人工门禁 | 只有交付、现状、安全和回滚检查全部通过时批准阶段 0 |
+| -1.1 | Agent 操作 | 验证本地文档结构、计划同步、链接、敏感信息和配置模板 | 保证交付基线自洽 | 同步、校验、测试和 HTML 语法全部通过；原始服务器转储不在仓库 |
+| -1.2 | 用户操作 | 上传已提交的 Git checkout 到 `/lv_home/agent-gateway-dev/codex-cc-connect` | 建立可追溯服务器工作区 | 本地和服务器提交 ID 一致；ignore 内容未上传；证据和状态已更新 |
+| -1.3 | Agent 操作 | 以 `zhangxueyou` 执行无 sudo 只读服务器复核 | 验证历史快照是否仍成立 | 脱敏报告覆盖账号、磁盘、挂载、服务、端口、版本、Podman/Compose 和 PostgreSQL 前置条件 |
+| -1.4 | Agent 操作 | 比较真实服务器与 `docs/CURRENT_STATE.md` | 形成准确待办而不直接改主机 | 差异清单区分旧 cc-connect、Compose 前置条件、数据路径、更新和待重启状态 |
+| -1.5 | 用户操作 | 审核并执行旧 cc-connect 的可恢复备份和必要收紧 | 在开发期保护当前服务 | 旧配置、状态和 unit 有备份；飞书应用可用范围只含目标用户；完整 payload 日志已关闭 |
+| -1.6 | Agent 操作 | 更新状态和脱敏证据 | 建立后续唯一进度来源 | 每项完成任务都有证据；当前任务唯一；checkout clean |
+| -1.7 | 用户操作 | 审核阶段 -1 并决定是否进入阶段 0 | 建立实施门禁 | 只有交付、现状和旧服务回滚检查通过时批准继续 |
 
 ### 阶段验收
 
-- [ ] 交付仓库不含原始服务器转储、消息正文、真实飞书标识或密钥。
-- [ ] 服务器 checkout 位于 `/lv_home` 且与本地提交一致。
-- [ ] 当前 cc-connect 已使用明确白名单、私聊限制和不记录正文的日志配置。
-- [ ] `zhangxueyou`、`agentgw` 和 `aiagent` 的职责没有混用。
-- [ ] 所有差异和操作均有脱敏证据及回滚入口。
+- [ ] 新需求已替代旧的多账号、allowlist、固定 Codex 和仅 ModelProxy 网络假设。
+- [ ] 服务器只读复核没有执行 sudo 或修改服务。
+- [ ] 旧 cc-connect 可恢复，新系统尚未连接生产 App。
+- [ ] 状态和证据与真实 Git checkout 一致。
 
 ---
 
-## 阶段 0：范围、身份和配置基线
+## 阶段 0：配置冻结与 Compose 技术闸门
 
-**阶段目标**：冻结首期功能、安全前提、外部身份和配置来源，避免在开发中扩展范围。
+**阶段目标**：确认单账号、三容器、可更新 Codex、互联网访问和数据挂载在目标服务器可行。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| 0.1 | 用户操作 | 确认首期只面向 allowlist 内部用户、只支持私聊、单项目和 Codex | 固定威胁模型和产品范围 | 形成书面确认；群聊、外部用户、多项目和多 Agent 被列为非首期能力 |
-| 0.2 | Agent 操作 | 将固定范围转换为配置项、拒绝项、身份键、配额、保留期和验收矩阵 | 让范围可被配置和测试检查 | 清单覆盖飞书、数据库角色、目录、端口、并发、RPM/TPM、任务预算、消息大小、模型、日志和备份；非目标有明确拒绝行为 |
-| 0.3 | 用户操作 | 创建独立飞书测试应用并只配置机器人、私聊消息事件和最小权限 | 提供不会影响现有 cc-connect 的入口 | 测试 App ID 与生产不同；只订阅私聊所需事件，不申请群聊读取能力；可用范围仅含测试账号 |
-| 0.4 | 用户操作 | 在 `/etc/agent-gateway` 的受限测试配置中保存应用密钥、ZJUTVIS 主密钥和数据库凭证 | 确保密钥不进入源码、管理员环境和命令历史 | 目录 `0750 root:agentgw`、secret `0640 root:agentgw`；仓库、Agent 输出和日志中不存在值；生产与测试 secret 分开 |
-| 0.5 | Agent 操作 | 解析并锁定 Python、SDK、PostgreSQL、Podman、OCI runtime 和 worker 镜像版本 | 建立可复现构建基线 | `deploy/versions.lock.toml` 无 `replace-me`，包有锁定哈希，镜像有 digest；不使用浮动 latest 标签 |
+| 0.1 | 用户操作 | 确认 `docs/REQUIREMENTS.md` 的产品范围和可信用户模型 | 防止实现回到旧安全模型 | 单 `aiagent`、无 gateway allowlist、Codex 可更新、公网和个人目录完整读写得到确认 |
+| 0.2 | Agent 操作 | 解析服务器路径、Compose 命令、端口、镜像源和初始全局并发上限 | 生成可执行环境配置 | `deploy/inventory.example.toml` 的服务器实例副本无占位符，且不会覆盖旧状态 |
+| 0.3 | 用户操作 | 创建独立测试飞书应用并在控制台限制给少数测试用户 | 提供不依赖应用内 allowlist 的测试入口 | 测试 App 与生产 App 不同；只配置首期私聊事件；可用范围正确 |
+| 0.4 | 用户操作 | 在 `/etc/agent-gateway` 分别写入 Compose、Gateway、Runtime 和 PostgreSQL 配置 | 让密钥位于仓库外且按服务隔离 | 文件为 `0640 root:aiagent`；Runtime 配置不含飞书或数据库凭据；仓库和日志不存在真实值 |
+| 0.5 | Agent 操作 | 创建 Compose、网络、volume、healthcheck 和配置校验骨架 | 验证部署结构 | `podman compose config` 通过；三个服务使用独立 env；PostgreSQL 无公网端口；Runtime 有公网 bridge 网络和正确挂载声明 |
+| 0.6 | 用户操作 | 审核 dry-run 后运行最小 rootless Compose 技术验证 | 验证真实 `aiagent` 环境 | 三个最小容器可启动、互相健康检查、写入 `/lv_home` 并正常停止 |
+| 0.7 | Agent 操作 | 汇总技术闸门并记录 go/no-go | 关闭部署不确定性 | Compose engine、文件系统、网络、端口和回滚结果明确；失败时停止后续实现 |
 
 ### 阶段验收
 
-- [ ] 测试飞书应用与生产 cc-connect 使用不同 App ID。
-- [ ] 首期范围和明确排除项已固定。
-- [ ] 所有密钥只存在于服务器受限配置中。
-- [ ] 版本矩阵、包哈希、镜像 digest、配额和降级规则已记录。
-- [ ] 生产和测试 App、数据库、unit、端口和 secret 文件没有复用。
+- [ ] `aiagent` 可以运行 rootless Compose，不新增服务账号。
+- [ ] Runtime 可访问公网，PostgreSQL 不暴露公网。
+- [ ] users volume 可读写，papers volume 只读。
+- [ ] Gateway、Runtime 和 PostgreSQL 不会获得彼此不需要的凭据。
+- [ ] 所有真实配置位于仓库外。
 
 ---
 
-## 阶段 1：服务器基础环境与可重复初始化
+## 阶段 1：Gateway、Runtime 与数据纵向骨架
 
-**阶段目标**：建立可以重复执行、可以验证、不会继续写入已接近满载 `/home` 的运行环境。
+**阶段目标**：建立可运行的三容器工程，并证明 Codex 的本地、网络和文件能力。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| 1.1 | Agent 操作 | 编写按账号、目录、Python、PostgreSQL、Podman 分步的 `plan/check/apply` 初始化脚本 | 让每类主机变更可单独审查和回滚 | 默认只输出计划；`--apply` 需明确批准标记；重复执行不破坏已有状态；不会修改 `aiagent` 或旧服务 |
-| 1.2 | Agent 操作 | 编写只读环境验证脚本 | 统一检查磁盘、挂载、端口、版本、权限、subuid/subgid、cgroup v2、数据库和 rootless Podman | PASS/FAIL 覆盖 `HOME/XDG_RUNTIME_DIR/graphroot/runroot`，且不输出密钥、正文和完整环境 |
-| 1.3 | 用户操作 | 创建当前 cc-connect 的完整回滚备份和独立副本 | 保留可验证的旧系统恢复点 | 清单覆盖配置、状态、unit、启用状态、`/home/aiagent/.local`、`.codex`、挂载配置和版本；`/lv_home` 快速副本之外还有加密独立副本 |
-| 1.4 | 用户操作 | 审核更新清单后完成安全更新、失败更新处理和必要重启 | 消除已知系统补丁和待重启风险 | 更新前后差异和回滚入口已记录；重启后旧 cc-connect、挂载和网络检查通过；系统无待处理重启 |
-| 1.5 | 用户操作 | 审核 dry-run 后执行已批准的分步主机初始化 | 准备 PostgreSQL、Python、`agentgw`、rootless Podman 和 `/lv_home/ai-agent` | 每步准确目标和回滚已批准；软件、账号和目录符合锁定矩阵；没有写入 `/home` 或覆盖旧状态 |
-| 1.6 | 用户操作 | 以目标 systemd 环境执行环境验证脚本和最小容器 | 确认真实服务环境满足前提 | `agentgw` 使用指定 HOME/XDG/graphroot/runroot；PostgreSQL 可连接；最小容器运行；挂载、空间和 cgroup 检查通过 |
-| 1.7 | Agent 操作 | 审查验证输出并修正初始化脚本中的非预期差异 | 让环境初始化可重复，而不是依赖手工修补 | 修正后重新执行验证脚本全部通过；差异被写入环境说明 |
+| 1.1 | Agent 操作 | 创建 gateway、codex-runtime、PostgreSQL 工程骨架和健康检查 | 建立独立 module | 三个容器可构建；缺少配置时明确失败；条件满足时进入 healthy |
+| 1.2 | Agent 操作 | 创建六表 schema、迁移和单 `aiagent` 数据库角色初始化 | 建立持久化基线 | 空数据库可升级；gateway 可读写；重复迁移不破坏数据 |
+| 1.3 | Agent 操作 | 实现 `CodexRuntime` interface 和当前 Codex CLI adapter | 隔离 Codex 版本变化 | `run/cancel/events/version/health` 可测试；版本来自 runtime 配置而非 gateway 依赖锁 |
+| 1.4 | Agent 操作 | 实现自动用户目录和 `WorkspaceResolver` | 提供正确文件路由 | 新内部用户生成 project/CODEX_HOME；论文库只读；路径不使用外部标识 |
+| 1.5 | Agent 操作 | 编写 Runtime 契约测试：论文检索、网络搜索、项目创建修改删除 | 固化用户要求 | 测试证明三类能力均成功；操作目标只在测试个人目录和测试论文库 |
+| 1.6 | 用户操作 | 构建并启动阶段 1 测试 stack | 在真实服务器运行骨架 | 三个容器 healthy；版本、挂载、网络和数据库 revision 可见 |
+| 1.7 | 用户操作 | 使用当前选择的 Codex 运行本地检索、网络搜索和文件读写删除验收 | 验证真实 Runtime | 返回论文检索结果和网页结果；测试文件完整经历创建、修改、删除；其他目录未被改变 |
 
 ### 阶段验收
 
-- [ ] `/home` 不再承载新增 workspace、Codex 状态或论文数据。
-- [ ] `/lv_home/ai-agent` 挂载、目录和权限符合设计。
-- [ ] PostgreSQL、Python 和 rootless Podman 可以由目标运行账号使用。
-- [ ] `agentgw` 锁定登录、无 sudo，且 rootless Podman storage 不在 `/home`。
-- [ ] 当前 cc-connect 仍可按原方式回滚启动。
+- [ ] Codex 版本未硬编码到 gateway。
+- [ ] Runtime 公网访问和项目目录完整读写可用。
+- [ ] 共享论文库保持只读。
+- [ ] 容器重启后 PostgreSQL 和用户目录保留。
 
 ---
 
-## 阶段 2：三项技术可行性闸门
+## 阶段 2：飞书到 Codex 的完整闭环
 
-**阶段目标**：在编写正式业务代码前，验证飞书、Codex 和 Podman/ModelProxy 三条关键链路。
+**阶段目标**：让飞书可用范围内用户无需人工登记即可创建、执行和接收任务结果。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| 2.1 | Agent 操作 | 编写最小飞书 Channel 与持久化事件重放验证程序 | 验证私聊、3 秒处理预算、`app_id/tenant/event_id/open_id/chat_id`、事务提交后返回、回复和重连 | 只输出内部 ID 和哈希；同一 fixture 重放 10 次只产生一个逻辑输入；数据库失败会触发可恢复重试 |
-| 2.2 | 用户操作 | 使用测试账号运行真实飞书验证，并通过测试代理模拟连接中断 | 验证真实租户和重连而不影响宿主网络 | 消息收发、重连和事件标识通过；只中断测试进程链路，未断开宿主网络或当前 cc-connect；日志无 payload 和正文 |
-| 2.3 | Agent 操作 | 编写最小 Codex Runtime 验证程序和环境 allowlist | 验证固定 `openai-codex`/CLI 与 ZJUTVIS provider 的 start、stream、resume、interrupt | 独立 `CODEX_HOME`/workspace 完成全部操作；子进程环境只含允许项，不继承管理员或 gateway secret |
-| 2.4 | 用户操作 | 在服务器以受限测试账号执行 Codex Runtime 验证 | 验证真实上游、DNS、TLS、配置和文件权限 | ZJUTVIS `/v1/responses` 成功返回；resume 和 interrupt 行为符合预期 |
-| 2.5 | Agent 操作 | 编写最小 Podman worker、ModelProxy 和网络边界验证程序 | 验证固定 storage、三个挂载、短期 token、stdout JSONL、资源限制、出站拒绝和回收 | worker 只能写自己的 workspace/CODEX_HOME、只读论文库；ModelProxy 可达，公网/其他内网/宿主服务不可达；主密钥不在 worker |
-| 2.6 | 用户操作 | 在服务器以 `agentgw` 的 systemd 环境运行 Podman/ModelProxy 闸门 | 验证实际内核、cgroup、rootless 网络和存储驱动 | graphroot/runroot 位于批准路径；资源和只读挂载生效；网络拒绝测试通过；停止后无容器、子进程和临时 token |
-| 2.7 | Agent 操作 | 根据三项结果记录最终 adapter 选择和版本 | 关闭技术不确定性，避免正式代码依赖未验证路径 | 架构决策记录明确选择首选或降级实现；Podman 不通过时计划停止在本阶段 |
+| 2.1 | Agent 操作 | 实现飞书长连接、私聊事件解析、3 秒内持久化和响应 | 建立可靠入口 | 事件先进入 `inbound_events`；数据库失败可重试；日志无完整 payload |
+| 2.2 | Agent 操作 | 实现基于 `app_id + tenant_id + open_id` 的自动用户建立 | 取消人工账号和 allowlist 维护 | 可用范围内新用户首次私聊后自动获得内部 ID 和目录；重复事件不重复创建 |
+| 2.3 | Agent 操作 | 实现 RunManager、固定 `RunPolicy` 快照、全局队列和 `MAX_CONCURRENT_JOBS` | 控制有限资源 | 任务保存 workspace/权限/网络/超时快照；同时运行数不超过全局上限；其余任务排队；不设每用户配额 |
+| 2.4 | Agent 操作 | 接通 Runtime 事件、进度、取消、超时和终态 | 完成执行链路 | job 状态与 Runtime 一致；取消回收子进程；超时有明确结果 |
+| 2.5 | Agent 操作 | 实现消息进度合并、最终回复和 durable outbox | 保证结果可恢复发送 | 最终消息失败后可重试；重复事件和发送不会创建重复 job |
+| 2.6 | 用户操作 | 使用测试 App 可用范围内的 2 至 3 个账号执行真实闭环 | 验证无需维护 allowlist | 新用户自动建立；每人可以执行任务、查询状态、取消并收到最终结果 |
 
 ### 阶段验收
 
-- [ ] 飞书链路验证通过或已切换到低层官方 handler。
-- [ ] Codex 链路验证通过或已切换到 `codex exec --json`。
-- [ ] rootless Podman 固定 storage、挂载、资源、仅 ModelProxy 出站和回收全部通过。
-- [ ] worker 中不存在飞书 App Secret 和 ZJUTVIS 主密钥。
+- [ ] gateway 配置中不存在用户 allowlist 或导入文件。
+- [ ] 可用范围内用户自动建立，范围外由飞书平台阻止访问。
+- [ ] 全局并发和队列上限生效。
+- [ ] 飞书、数据库和 Runtime 可以用同一 job ID 关联。
 
 ---
 
-## 阶段 3：单用户纵向闭环
+## 阶段 3：会话、个人项目和恢复
 
-**阶段目标**：实现一条完整、可演示、可持久化的“飞书消息 → job → 隔离 Codex → 最终回复”路径。
+**阶段目标**：补齐日常命令、用户状态、项目初始化和备份恢复。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| 3.1 | Agent 操作 | 创建正式 gateway 工程骨架、依赖锁定、配置加载和启动检查 | 建立后续模块共享的可运行入口 | gateway 能在缺少配置、数据库或挂载时明确失败，在条件满足时进入 ready 状态 |
-| 3.2 | Agent 操作 | 定义 `inbound_events`、`users`、`conversations`、`jobs`、`job_history`、`outbox` schema 和迁移 | 建立稳定的持久化模型 | 外部身份以 `app_id + tenant_id + open_id` 唯一；入站事件复合幂等；空数据库可升级并在测试中重建 |
-| 3.3 | 用户操作 | 创建 migrator/application 双数据库角色并执行迁移 | 分离 DDL 和常驻运行权限 | `agentgw_migrator` 可迁移但不常驻；`agentgw_app` 只能访问指定库/schema 的必要 DML；revision 与代码一致 |
-| 3.4 | Agent 操作 | 实现 `RunManager.accept/submit/status`、固定 allowlist、状态转换和入站事件事务幂等 | 让消息和命令可靠转换为唯一逻辑结果 | 同一事件重复提交只产生一个 job/command result；非 allowlist 和非私聊不会创建资源 |
-| 3.5 | Agent 操作 | 实现只允许 `/v1/responses` 的 ModelProxy 和每任务短期 token | 隔离上游主密钥并控制用量 | token 绑定 owner/job/expiry/请求数/token budget；错误、过期、撤销、超额或其他路径全部拒绝 |
-| 3.6 | Agent 操作 | 实现 `Execution.execute`、最小 worker 镜像和固定网络策略 | 在 Podman 中运行 Codex 并返回标准化结果 | job 从 starting 进入 running 和终态；仅 ModelProxy 出站；容器结束后被回收；发布镜像固定 digest |
-| 3.7 | Agent 操作 | 实现 FeishuAdapter 私聊输入和带稳定 UUID 的 Delivery 最终回复 | 完成可靠入口和结果出口 | 单条私聊触发一个 job；结果按飞书大小限制分段或截断；重试复用 UUID；收到最终结果或明确错误 |
-| 3.8 | Agent 操作 | 为单用户闭环编写数据库、Runtime、ModelProxy 和飞书适配集成测试 | 固化纵向行为 | 测试覆盖成功、重复事件、未授权用户、上游失败和容器失败 |
-| 3.9 | 用户操作 | 部署测试 gateway 并完成真实私聊闭环验证 | 验证代码在目标服务器和飞书租户中工作 | 飞书消息、数据库 job、Podman 容器和最终回复能用同一个 job ID 关联 |
+| 3.1 | Agent 操作 | 实现 `/new`、`/status`、`/cancel`、`/retry` 幂等命令 | 提供最小控制面 | 重复命令事件不产生第二次副作用；`/retry` 创建关联的新 job |
+| 3.2 | Agent 操作 | 实现每用户 conversation 和独立 `CODEX_HOME` 恢复 | 保持用户上下文 | 用户重启后可继续自己的 conversation；不会路由到其他用户目录 |
+| 3.3 | Agent 操作 | 实现个人项目首次初始化和共享论文库索引入口 | 减少人工准备 | 新用户目录可重复初始化；论文数据只有一份；索引可更新 |
+| 3.4 | Agent 操作 | 实现长结果截断、结果文件和错误展示 | 适配飞书消息限制 | 长结果可下载或保存到个人项目；错误不泄漏密钥和完整环境 |
+| 3.5 | Agent 操作 | 实现 PostgreSQL、users、papers 索引和配置清单的备份恢复脚本 | 支持迁移和回滚 | 备份有校验和；可以恢复到空目录和空数据库；不覆盖现有目标 |
+| 3.6 | 用户操作 | 使用多个测试用户执行会话、项目、论文库和恢复验收 | 验证真实使用 | 每个用户访问自己的项目；论文库可共同检索；恢复后任务与目录一致 |
 
 ### 阶段验收
 
-- [ ] 一条真实私聊消息只创建一个持久化 job。
-- [ ] job 在独立 Podman worker 中完成并返回飞书。
-- [ ] worker 只获得短期 ModelProxy token。
-- [ ] 数据库运行角色没有 DDL，入站与出站均有持久化幂等键。
-- [ ] 失败能够以确定状态和错误码结束，不产生僵尸容器。
+- [ ] 四个命令和重复事件行为可预测。
+- [ ] 用户项目、Codex 状态和 conversation 路由正确。
+- [ ] 个人项目允许删除，共享论文库不可写。
+- [ ] 备份可以恢复到新的 Compose 数据目录。
 
 ---
 
-## 阶段 4：用户身份、conversation 和工作区隔离
+## 阶段 4：Codex 更新、容量和运维
 
-**阶段目标**：让两个以上用户可以使用各自的 Codex 状态和代码目录，互相不可见。
+**阶段目标**：让 Codex 可以独立更新，并根据实际服务器资源设置运行上限。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| 4.1 | Agent 操作 | 实现 `app_id/tenant_id/open_id` 到内部 `user_id` 的映射和 workspace key | 解除业务数据和应用作用域外部标识的耦合 | 数据库、路径和日志使用内部 ID；open_id 不直接作为目录名；测试/生产 App 身份不会碰撞 |
-| 4.2 | Agent 操作 | 编写幂等的用户 workspace/CODEX_HOME 初始化脚本 | 标准化每用户目录、项目基线和只读公共数据入口 | 重复执行不覆盖修改；宿主目录阻止其他 OS 用户访问；容器只挂载当前用户目录 |
-| 4.3 | 用户操作 | 为至少两个测试用户注册内部身份并执行目录初始化脚本 | 创建真实隔离测试对象 | 两个用户分别拥有独立 workspace/CODEX_HOME，共享论文库只有一个只读副本 |
-| 4.4 | Agent 操作 | 实现 conversation 创建、当前 conversation 绑定和幂等 `/new` | 支持用户主动开始新会话 | `/new` 由 inbound event 去重并只创建一个 conversation；旧 conversation 不会被其他用户列出 |
-| 4.5 | Agent 操作 | 将 `RunSpec` 限制为 workspace key、dataset key 和固定策略，由 Execution 解析真实路径 | 防止用户或消息提交任意宿主路径 | 任意路径、`..`、符号链接逃逸和未登记 workspace 请求均被拒绝 |
-| 4.6 | Agent 操作 | 实现 `/status`、`/cancel`、`/retry` 的 owner 和入站事件校验 | 提供最小任务控制能力 | 用户只能操作自己的 job；同一命令事件重复 10 次不产生第二次取消、conversation 或 retry job |
-| 4.7 | Agent 操作 | 编写跨用户数据库、文件、conversation 和命令测试 | 证明租户作用域没有遗漏 | 用户 A 对用户 B 的 job/session/path 操作全部失败且留下脱敏审计记录 |
-| 4.8 | 用户操作 | 使用两个真实飞书账号执行交叉访问和并行使用验证 | 验证真实身份、目录和会话隔离 | 两个用户看到的状态、结果和文件修改互不串扰；公共论文均可只读访问 |
+| 4.1 | Agent 操作 | 实现 `update-codex` 的 build/check/apply/rollback 流程 | 允许自由更新 Runtime | 可指定 `latest`、明确版本或自定义镜像；只替换 runtime；保留上一镜像 |
+| 4.2 | 用户操作 | 选择一个不同 Codex 版本执行更新和回滚演练 | 验证版本解耦 | 新旧版本都能运行契约测试；切换不要求修改 gateway 代码或数据库 |
+| 4.3 | Agent 操作 | 增加队列、运行数、CPU、内存、PID、磁盘、Runtime 和上游指标 | 提供容量依据 | 指标可以解释资源瓶颈，不记录 prompt、正文或外部身份明文 |
+| 4.4 | Agent 操作 | 编写逐级提高并发的容量验证脚本 | 找到服务器可用上限 | 脚本从低并发开始，记录成功率、排队时间和资源，不承诺固定人数 |
+| 4.5 | 用户操作 | 执行真实任务容量验证并设置 `MAX_CONCURRENT_JOBS` | 冻结当前服务器上限 | 配置值来自报告；达到资源阈值后任务排队而不是继续启动 |
+| 4.6 | Agent 操作 | 实现 systemd Compose wrapper、日志轮转、健康检查和定时备份 | 建立日常运维入口 | 启停、重启、状态、备份和恢复命令可重复运行 |
+| 4.7 | 用户操作 | 执行宿主重启、stack 重启、Codex 更新失败和备份恢复演练 | 验证运行恢复 | queued 保留；running 进入明确失败/uncertain；stack 和上一 Runtime 可恢复 |
 
 ### 阶段验收
 
-- [ ] 在 allowlist 内部用户威胁模型下，两个用户的挂载、Codex 状态、conversation 和 job 不可互访。
-- [ ] 用户无法通过命令、路径或会话 ID 访问其他用户数据。
-- [ ] 公共论文库只保存一份且只能读取。
-- [ ] `/new`、`/status`、`/cancel`、`/retry` 均验证 owner。
+- [ ] Codex 可独立更新和回滚。
+- [ ] 全局并发上限来自实测，可随资源变化调整。
+- [ ] 不存在每用户并发或固定支持人数承诺。
+- [ ] Compose stack 能在重启和恢复后正常工作。
 
 ---
 
-## 阶段 5：持久化排队和公平并发
+## 阶段 5：验收与生产切换
 
-**阶段目标**：在多用户同时请求时限制资源、保持公平，并向用户展示明确排队状态。
+**阶段目标**：验证首期功能并从旧 cc-connect 切换到新 Compose stack。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| 5.1 | Agent 操作 | 在 RunManager 中实现每用户 `starting+running`/queued 原子数据库约束 | 防止并发认领和单用户绕过上限 | 每用户最多 1 个 starting/running、2 个 queued；并发提交和认领不能突破；超限不创建无效执行 |
-| 5.2 | Agent 操作 | 实现只比较各用户队头的公平调度 | 避免单用户长队列占满全局执行槽 | 多用户排队时，各用户队头按入队顺序获得执行机会；单用户后续任务不能插队 |
-| 5.3 | Agent 操作 | 实现全局运行上限、每用户速率、任务预算和动态配置检查 | 保护 CPU、内存、进程、飞书和上游配额 | starting+running 和容器数不超过上限；RPM/TPM、任务时长/请求/token 限制生效；配置变更不破坏已有 job |
-| 5.4 | Agent 操作 | 实现排队位置、开始、进度和完成状态通知 | 让用户理解任务当前状态 | 用户能看到 queued/running/final 状态；通知中包含内部短 job ID，不暴露其他用户信息 |
-| 5.5 | Agent 操作 | 实现高频进度内存合并、飞书限流和消息大小策略 | 避免流式事件触发限流或超出大小 | 高频事件被合并；最终结果不被覆盖；发送频率和分段/截断符合配置；不因长结果无限生成消息 |
-| 5.6 | Agent 操作 | 编写多用户公平性、上限和排队集成测试 | 固化调度规则 | 测试覆盖单用户满队列、多用户同时提交、取消队头和执行槽释放 |
-| 5.7 | 用户操作 | 在服务器执行多账号并发验证并观察系统资源 | 验证真实进程、cgroup 和上游行为 | 运行任务不超过全局上限；排队顺序符合规则；服务器资源未超过配置限制 |
+| 5.1 | Agent 操作 | 编写统一验收套件和报告 | 把完成条件自动化 | 覆盖自动用户、本地论文、网络搜索、项目读写删除、幂等、并发、更新、备份和回滚 |
+| 5.2 | 用户操作 | 在测试 App 上运行统一验收和一段真实使用观察 | 验证端到端体验 | 少量用户无需登记即可使用；无任务丢失、错误路由或 stack 崩溃 |
+| 5.3 | Agent 操作 | 审查报告并生成生产配置与切换建议 | 给出可追溯判断 | 所有失败项有证据；生产配置不含占位符；旧服务回滚入口明确 |
+| 5.4 | 用户操作 | drain 测试任务并创建旧 cc-connect 和新 stack 的切换前备份 | 建立恢复点 | 数据、配置、unit、版本和校验和完整；备份失败时停止切换 |
+| 5.5 | 用户操作 | 在批准窗口停止旧 cc-connect 并设置临时 runtime mask | 防止同一 App 双消费者 | 旧进程和连接退出；状态未删除；可解除 mask 回滚 |
+| 5.6 | 用户操作 | 使用生产配置启动新 Compose stack | 完成入口切换 | gateway、runtime、PostgreSQL 和飞书连接 healthy；旧服务保持停止 |
+| 5.7 | 用户操作 | 执行生产 smoke test 并决定保持或回滚 | 验证最小生产闭环 | 论文、网络、项目修改、状态和回复通过；失败时先停新 stack 再恢复旧服务 |
+| 5.8 | Agent 操作 | 生成 as-built 文档并更新最终状态和证据 | 固化真实部署 | 记录实际提交、镜像、Codex 版本、路径、并发上限、备份和回滚命令 |
 
 ### 阶段验收
 
-- [ ] 每用户运行和排队上限无法被并发请求突破。
-- [ ] 多用户任务按用户队头公平执行。
-- [ ] 全局并发限制在数据库状态和实际 Podman 容器数上保持一致。
-- [ ] 每用户速率、任务预算和上游限制不能被并发请求绕过。
-- [ ] 进度更新不触发明显飞书限流，最终消息能够正常发送。
+- [ ] 同一生产 App 只有一个消费者。
+- [ ] 生产 smoke test 全部通过，或已成功回滚。
+- [ ] 实际 Codex 版本、Compose 镜像和并发上限已记录。
+- [ ] 旧 cc-connect 状态仍可恢复。
 
 ---
 
-## 阶段 6：故障恢复、幂等和消息可靠性
+## 阶段 6：扩展入口与首期关闭
 
-**阶段目标**：明确处理 gateway、worker、数据库、飞书和上游异常，不丢 queued job，不重复执行有副作用任务。
-
-| 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
-|---:|---|---|---|---|
-| 6.1 | Agent 操作 | 实现 gateway 启动时的 job/container 对账 | 处理重启后的队列和孤儿状态 | queued job 保留；starting/running job 被标记 uncertain；未知容器被停止并记录 |
-| 6.2 | Agent 操作 | 实现任务超时、取消升级和整个容器回收 | 确保最长运行时间和取消行为可控 | 先请求中断，再停止/强制终止；最终无遗留容器或子进程 |
-| 6.3 | Agent 操作 | 实现 durable outbox、稳定飞书 UUID、退避和人工确认状态 | 让必须送达的通知可恢复且减少重复 | 飞书暂时失败时保留；一小时内重试复用 UUID；超过去重窗口仍不确定时停止自动发送并等待人工确认 |
-| 6.4 | Agent 操作 | 实现 uncertain 到 `/retry` 新 job 的显式关联 | 避免自动重放文件副作用 | uncertain job 不会自动运行；用户 retry 创建新 ID 并保存 `retry_of` |
-| 6.5 | Agent 操作 | 编写基于测试进程、代理、测试数据库和受限文件系统的故障测试 | 验证故障语义且不危害宿主 | 覆盖 gateway/worker kill、数据库断开、上游超时、飞书失败；默认目标不是测试资源时拒绝执行 |
-| 6.6 | 用户操作 | 审核目标后执行隔离故障注入套件 | 验证真实 systemd/Podman 恢复而不影响旧服务 | queued 不丢、running 不重放、无孤儿；未断开宿主网络、填满真实磁盘、卸载真实 `/lv_home` 或修改生产数据库 |
-
-### 阶段验收
-
-- [ ] gateway 重启不会丢失 queued job。
-- [ ] 已运行任务异常后进入 uncertain，且不会自动重放。
-- [ ] 最终消息可通过 outbox 和稳定 UUID 恢复；发送结果不确定时不会无限重试。
-- [ ] 任务超时、取消和异常退出后没有遗留容器或进程。
-
----
-
-## 阶段 7：生产安全收紧
-
-**阶段目标**：移除技术验证阶段的临时放宽项，建立可审查的固定策略、容器限制、密钥隔离和日志隐私。
+**阶段目标**：确认后续功能可以沿现有 seam 扩展，并关闭首期实施。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| 7.1 | Agent 操作 | 实现不可变 `RunPolicy` snapshot 和策略版本 | 防止运行中的任务被用户命令或全局配置改变 | 每个 job 保存策略版本；用户无法切换 model/provider/workspace/权限模式 |
-| 7.2 | Agent 操作 | 固定 Podman storage、非 root、capability、文件系统、PID/IPC/tmp、挂载、网络和资源限制 | 缩小 worker 可访问范围 | 只允许预期挂载/资源/ModelProxy；看不到 Podman socket、SSH agent、宿主 `/home`、其他用户目录和非授权网络 |
-| 7.3 | Agent 操作 | 完成 ModelProxy token 的 owner/job/expiry/预算校验、撤销和路径限制 | 防止跨任务、跨用户、超额或通用代理滥用 | 错误 owner/job、过期、撤销、超额和非 `/v1/responses` 全失败；主密钥只存在于 gateway |
-| 7.4 | Agent 操作 | 实现日志脱敏、正文禁止、标识哈希和数据库/备份保留清理 | 满足多人隐私要求 | 日志无 payload/prompt/模型正文/外部 ID/密钥；30 天清理覆盖数据库、outbox、入站临时正文和恢复副本 |
-| 7.5 | Agent 操作 | 编写 test/prod 分离的 systemd hardening、挂载依赖和只读发布配置 | 限制 gateway 宿主权限并防止误写 `/home` | unit 显式 HOME/XDG/Podman storage、挂载检查、环境 allowlist、资源限制和最小 ReadWritePaths；test/prod 不复用配置 |
-| 7.6 | 用户操作 | 将飞书用户/会话配置改为明确 allowlist，禁用群聊，并将 Channel 从 audit 切换到 strict | 收紧真实飞书入口 | 非 allowlist 和群消息不创建 job；strict 模式审计无未处理阻断项 |
-| 7.7 | 用户操作 | 安装并启用测试 systemd 配置、受限测试密钥和只读发布目录 | 在测试 App 上应用真实宿主安全策略 | `agent-gateway-test.service` 检查通过；生产 unit 保持未启用；运行账号不能修改发布物或读取无关密钥 |
-| 7.8 | Agent 操作 | 编写密钥泄漏、路径逃逸、跨用户、token 重放和配置越权测试 | 自动验证关键安全不变量 | 安全测试全部通过，并输出不含敏感正文的结果报告 |
-| 7.9 | 用户操作 | 在服务器执行安全验证脚本 | 验证真实权限和容器环境 | worker 的环境、进程、挂载和日志中不存在主密钥；路径和跨用户攻击被拒绝 |
+| 6.1 | Agent 操作 | 对照 `docs/EXTENSIBILITY.md` 验证 Runtime、JobStore 和 WorkspaceResolver seam | 避免后续功能重写核心流程 | 当前实现没有把 Codex 版本、单 workspace 或单实例判断散落到调用方 |
+| 6.2 | Agent 操作 | 为 model/provider/workspace、群聊、附件、OAuth、插件、多 Agent、审批和扩容生成独立 backlog | 让扩展按需实施 | 每项有触发条件、依赖、数据变更和验收标准；不混入首期关闭项 |
+| 6.3 | 用户操作 | 选择下一批真正需要的扩展能力 | 避免同时扩张全部范围 | 只批准有明确用户和场景的条目；自动重放仅限可证明幂等任务 |
+| 6.4 | Agent 操作 | 关闭首期状态并保存最终证据索引 | 建立后续起点 | 首期完成定义全部通过；下一任务指向已批准 backlog |
 
 ### 阶段验收
 
-- [ ] 飞书入口仅接受明确 allowlist 私聊。
-- [ ] 用户无法改变固定模型、provider、workspace 和权限模式。
-- [ ] worker 不包含主密钥、宿主敏感挂载或容器管理接口。
-- [ ] worker 只允许 ModelProxy 出站，且 gateway/worker 环境不继承管理员变量。
-- [ ] 日志和保留数据符合隐私策略。
-- [ ] `/lv_home` 未挂载时 gateway 拒绝启动。
-
----
-
-## 阶段 8：可观测性、备份和运行手册
-
-**阶段目标**：让运行状态可判断、故障可定位、数据可恢复、维护和回滚可执行。
-
-| 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
-|---:|---|---|---|---|
-| 8.1 | Agent 操作 | 实现 `/healthz`、`/readyz` 和任务/队列/发送/容器/上游/配额 metrics | 提供机器可读的健康与容量状态 | 能区分进程、数据库、挂载、飞书、调度和 ModelProxy；metrics 不使用外部身份高基数标签 |
-| 8.2 | Agent 操作 | 实现结构化日志、correlation ID 和错误码目录 | 关联飞书事件、job、容器和发送结果 | 一次任务可用内部 ID 追踪，但日志不包含用户正文和外部身份明文 |
-| 8.3 | Agent 操作 | 编写 drain 后的一致性 PostgreSQL/workspace/Codex/config 备份恢复脚本 | 建立可关联且完整的恢复路径 | 备份包含 schema/version/清单/权限/校验和；支持空目标恢复；拒绝覆盖；密钥单独处理且独立副本加密 |
-| 8.4 | Agent 操作 | 编写 drain、维护、升级、切换和回滚脚本 | 减少手工操作和顺序错误 | 脚本能停止接收新任务、等待/取消运行任务、切换 unit 并执行 smoke check |
-| 8.5 | Agent 操作 | 编写管理员运行手册和故障处理表 | 让常见故障有确定处理步骤 | 手册覆盖飞书断连、数据库失败、上游超时、磁盘、挂载、孤儿容器和回滚 |
-| 8.6 | 用户操作 | 配置 journald 保留、metrics 采集和关键告警 | 接入服务器现有运维体系 | gateway 不健康、队列积压、任务失败、磁盘不足和容器残留能够触发可见告警 |
-| 8.7 | 用户操作 | 执行快速副本和加密独立副本的完整恢复演练 | 验证备份不是仅能生成、不能恢复 | 在空数据库和新目录恢复成功；版本、行数、文件、权限和保留策略一致；独立副本可读取 |
-| 8.8 | 用户操作 | 在 mount namespace 和测试 unit 中验证挂载缺失、drain 和回滚 | 验证真实运维逻辑且不卸载宿主卷 | 测试挂载缺失阻止 ready；drain 后无新任务；回滚演练恢复旧服务流程但不同时连接生产 App |
-
-### 阶段验收
-
-- [ ] 健康、队列、运行任务、失败和磁盘状态可监控。
-- [ ] 任务可通过内部 ID 跨日志、数据库和容器关联。
-- [ ] 备份从加密独立位置向空目标完成一次恢复。
-- [ ] drain、升级和回滚脚本在测试环境执行成功。
-
----
-
-## 阶段 9：系统验收与灰度准入
-
-**阶段目标**：用自动化和真实账号验证幂等、隔离、并发、故障、恢复和隐私，决定是否允许生产切换。
-
-| 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
-|---:|---|---|---|---|
-| 9.1 | Agent 操作 | 编写带环境守卫的统一验收脚本和报告格式 | 将上线门槛转换成可重复检查 | 覆盖功能、消息/命令幂等、并发、公平、跨用户、网络、故障、密钥、挂载、备份、配额和回滚；生产目标默认拒绝 |
-| 9.2 | 用户操作 | 将测试飞书应用 allowlist 扩展到 5 个灰度账号并初始化其 workspace | 建立真实多用户验收样本 | 5 个账号均能私聊机器人，各自目录和内部 user ID 正确 |
-| 9.3 | 用户操作 | 执行不少于 100 个任务、3 天灰度和并发 4 的 24 小时 soak | 验证真实稳定性和容量 | 无丢失、重复、串扰或 gateway 崩溃；成功率、p95 排队时间、CPU/RAM/PID/IO、429/5xx 和容器残留满足预先冻结阈值 |
-| 9.4 | 用户操作 | 在隔离资源中执行重复事件/命令、进程 kill、上游/飞书失败和磁盘/挂载异常 | 验证全部故障路径 | 每种结果符合状态机/outbox/清理/告警；宿主网络、真实磁盘、真实 `/lv_home`、生产数据库和旧服务未被故障注入影响 |
-| 9.5 | Agent 操作 | 汇总自动化结果、日志、数据库状态和资源指标，生成验收报告 | 给出可追溯的上线判断 | 报告逐项标记通过/失败；失败项有对应 job ID、错误码和修复要求，不含敏感正文 |
-| 9.6 | 用户操作 | 审核验收报告并决定通过、退回修复或保持测试状态 | 建立明确的生产准入闸门 | 只有全部 P0 验收项通过时才进入生产切换阶段 |
-
-### 阶段验收
-
-- [ ] 同一事件重复投递 10 次只创建一个 job。
-- [ ] 同一 `/new`、`/cancel`、`/retry` 事件重复 10 次没有第二次副作用。
-- [ ] 不少于 100 个多用户任务无丢失、重复执行和串扰。
-- [ ] 3 天灰度和并发 4 的 24 小时 soak 达到冻结的容量阈值。
-- [ ] 用户 A 无法访问用户 B 的任务、会话和文件。
-- [ ] gateway/worker 异常符合 uncertain 和清理语义。
-- [ ] worker、日志和备份检查未发现主密钥泄漏。
-
----
-
-## 阶段 10：生产迁移、切换和回滚验证
-
-**阶段目标**：在不并行消费同一飞书 App 的前提下切换生产入口，并保持可执行回滚。
-
-| 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
-|---:|---|---|---|---|
-| 10.1 | Agent 操作 | 生成生产配置、用户导入、workspace 初始化和切换检查表 | 把灰度基线转换为可审查的生产输入 | 不含密钥；App、数据库、unit、端口、路径、版本/digest、配额、allowlist 和回滚均有检查项；生产 unit 保持 disabled |
-| 10.2 | Agent 操作 | 编写生产切换 smoke test 和自动回滚条件检查 | 在切换后快速验证入口、执行和回复 | smoke test 覆盖飞书收发、数据库、Podman、ModelProxy、最终回复和健康指标 |
-| 10.3 | 用户操作 | drain 并执行生产数据库、旧状态、配置和 workspace 的切换前一致性备份 | 保留切换前恢复点 | 快速和独立备份校验通过；schema、版本、恢复目标和权限明确；备份失败即停止 |
-| 10.4 | 用户操作 | 初始化生产用户身份、workspace 和 `CODEX_HOME` | 准备生产多用户目录 | 每个 `(app_id,tenant,open_id)` 只有一个内部 ID；目录独立；公共论文库单份只读；不覆盖已有数据 |
-| 10.5 | 用户操作 | 停止 cc-connect 并设置可恢复的临时 runtime mask | 防止旧服务被误启动和同 App 随机分配 | 旧 unit 停止、runtime masked；无旧进程和连接；未永久 disable，回滚材料完整 |
-| 10.6 | 用户操作 | 启动使用生产飞书 App ID 的新 gateway | 完成生产入口切换 | gateway ready；飞书连接、数据库、挂载和调度健康检查通过 |
-| 10.7 | 用户操作 | 执行生产 smoke test | 验证最小生产闭环 | allowlist 账号能提交、执行、取消并收到最终结果；非 allowlist 账号被拒绝 |
-| 10.8 | Agent 操作 | 审查 smoke test 输出、状态、日志和资源指标 | 判断切换结果是否符合验收基线 | 所有检查项通过，且没有重复消费、密钥泄漏、孤儿容器和跨用户状态 |
-| 10.9 | 用户操作 | 失败时停止新 gateway、解除旧 runtime mask 并回滚；通过时保持新 gateway 观察 | 保证失败可恢复、成功仍保留短期回滚 | 回滚恢复 cc-connect；成功路径只有新消费者，旧服务仍仅临时阻止启动，未删除或覆盖状态 |
-
-### 阶段验收
-
-- [ ] 生产 App ID 任一时刻只有一个 active consumer。
-- [ ] 生产 smoke test 全部通过，或已成功回滚到 cc-connect。
-- [ ] 生产用户目录和 allowlist 与审核清单一致。
-- [ ] 切换前备份可用，旧 cc-connect 状态未被删除。
-- [ ] 旧服务只在上线后基线固化时永久 disable，切换窗口内可按顺序恢复。
-
----
-
-## 阶段 11：上线后基线固化
-
-**阶段目标**：记录真实部署状态、固定升级路径，并移除会造成双实例或配置漂移的临时项。
-
-| 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
-|---:|---|---|---|---|
-| 11.1 | Agent 操作 | 根据生产实际版本、路径、unit、schema 和配置生成 as-built 文档 | 让文档反映实际部署而不是设计假设 | 文档中的版本、路径、资源限制、表结构和健康检查与服务器一致 |
-| 11.2 | Agent 操作 | 固化依赖升级、数据库迁移、worker 镜像升级和回滚检查表 | 防止后续直接升级 SDK/CLI 破坏协议 | 每次升级必须先经过测试应用、契约测试、备份和回滚检查 |
-| 11.3 | 用户操作 | 在观察和生产基线通过后永久禁用 cc-connect 自动启动 | 防止重启后双消费者，同时保留人工回滚 | runtime mask 清理；旧 unit disabled、新 unit enabled；二进制、配置、状态和恢复手册保留 |
-| 11.4 | 用户操作 | 验证生产备份、告警、日志权限、磁盘和挂载检查均处于启用状态 | 固化运行安全基线 | 所有检查有可见结果；备份和告警不是测试环境临时配置 |
-| 11.5 | 用户操作 | 确认首期验收完成，并将新增需求放入后续架构评审 | 防止上线后绕过固定范围直接增加高风险能力 | 群聊、外部用户、多项目、多 Agent、RLS 和 HA 均保持禁用，直到独立评审通过 |
-
-### 阶段验收
-
-- [ ] as-built 文档与生产环境一致。
-- [ ] 系统重启不会同时启动 cc-connect 和新 gateway。
-- [ ] 升级、备份、恢复和回滚路径均有固定检查表。
-- [ ] 非首期能力没有通过临时配置进入生产。
+- [ ] 当前实现保留真实变化点的 seam，没有建立空泛插件框架。
+- [ ] 后续能力的可实现性、前提和风险已记录。
+- [ ] 自动重放没有被作为通用默认行为。
+- [ ] 首期状态、证据和 as-built 文档完整。
 
 ---
 
 ## 最终完成定义
 
-- [ ] 约 50 名 allowlist 内部用户可以通过飞书私聊提交 Codex 任务。
-- [ ] 在内部可信用户威胁模型下，每用户挂载、Codex 状态、conversation 和 job 不可互访。
-- [ ] 公共论文库只保留一份并以只读方式提供。
-- [ ] 每用户运行 1 个、排队 2 个；全局并发受配置控制并通过验收。
-- [ ] 重复飞书消息和 `/new`、`/cancel`、`/retry` 事件不会产生重复副作用。
-- [ ] gateway/worker 故障不会自动重放已开始任务。
-- [ ] 最终消息可通过 outbox、稳定 UUID 和人工确认状态恢复处理。
-- [ ] worker 不持有飞书 App Secret 和 ZJUTVIS 主密钥。
-- [ ] worker 只允许访问 ModelProxy，不继承管理员或 gateway 完整环境。
-- [ ] 日志不记录飞书 payload、prompt、模型正文、外部用户标识明文和密钥。
-- [ ] 3 天灰度、并发 4 的 24 小时 soak、上游配额和容量阈值均通过。
-- [ ] 加密独立备份、恢复、监控、维护、切换和回滚流程均在真实服务器验证。
+- [ ] 只维护 `aiagent` 一个服务账号。
+- [ ] 飞书应用可用范围内用户无需 gateway allowlist 或人工注册即可使用。
+- [ ] Codex 可以检索共享论文库、访问公网并完整读写删除个人项目文件。
+- [ ] Codex Runtime 可独立更新到其他版本并回滚。
+- [ ] Compose 三容器可以在目标服务器启动、停止、备份、恢复和迁移。
+- [ ] 重复事件不创建重复 job，queued 任务可恢复，已开始任务不被通用自动重放。
+- [ ] 全局并发不超过实测配置上限，超出任务进入队列。
+- [ ] 日志和 Git 不包含真实密钥、完整 payload、prompt 或模型正文。
+- [ ] 旧 cc-connect 与新 gateway 不会同时连接生产 App。
+- [ ] 后续扩展能力有清晰的实现入口和触发条件。
   </script>
 
   <script>
     "use strict";
 
-    const STORAGE_PREFIX = "feishu-agent-mvp-plan:v2";
-    const PLAN_COUNTS = Object.freeze({ phases: 13, tasks: 93, agent: 55, user: 38 });
-
-    const ICON_CHEVRON = `
-      <svg class="chevron" viewBox="0 0 20 20" aria-hidden="true">
-        <path d="m5.8 7.5 4.2 4.2 4.2-4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>`;
+    const STORAGE_PREFIX = "feishu-agent-compose-plan:v1";
+    const PLAN_COUNTS = Object.freeze({ phases: 8, tasks: 52, agent: 32, user: 20 });
 
     const USER_GUIDES = {
       "-1.2": {
         steps: [
-          "确认本地交付检查通过，并使用 Git 跟踪内容而不是包含 ignore 文件的普通目录压缩包。",
-          "以 zhangxueyou 将 checkout 上传到 /lv_home/agent-gateway-dev/codex-cc-connect；目录创建和权限变更先单独审核。",
-          "在服务器核对提交 ID、文件清单和仓库状态，不把管理员 Home、密钥或本地私有文件复制进去。",
-          "保存脱敏上传校验结果，不进入主机初始化。"
+          "按 docs/UPLOAD_AND_HANDOFF.md 上传已提交的 Git checkout。",
+          "在服务器核对提交 ID、计划同步和交付校验。",
+          "记录 -1.2 证据并把当前任务推进到 -1.3。"
         ]
       },
       "-1.5": {
         steps: [
-          "审核 Agent 生成的当前 cc-connect 收紧清单、准确命令、影响和回滚方法。",
-          "先创建完整旧系统回滚备份，再将用户范围改为明确 allowlist、禁止群聊并关闭完整 payload/正文日志。",
-          "验证 ai-agent.service、飞书私聊和回滚入口；禁止恢复 aiagent 的完整 sudo。",
-          "把脱敏结果写入阶段 -1 证据，密钥值和外部身份不得进入报告。"
+          "审核旧 cc-connect 备份目标、命令、影响和回滚方法。",
+          "备份旧配置、状态、unit 和版本，并验证校验和。",
+          "在飞书控制台限制应用可用范围，关闭完整 payload 日志后验证旧服务。"
         ]
       },
       "-1.7": {
         steps: [
-          "审核交付扫描、服务器只读基线、当前服务收紧和回滚证据。",
-          "确认 zhangxueyou、agentgw、aiagent 的职责明确，现有服务未因接管受到非预期影响。",
-          "记录唯一结论：批准进入阶段 0、退回修复或停止；未通过时不得安装依赖或创建新运行账号。"
+          "审核交付、服务器复核、旧服务备份和回滚证据。",
+          "记录批准进入阶段 0、退回修复或停止。"
         ]
       },
       "0.1": {
         steps: [
-          "逐项确认首期支持范围：allowlist 内部用户、飞书私聊、单项目、Codex、文本消息和四个基础命令。",
-          "逐项确认首期排除范围：群聊、外部用户、附件、多项目、多 Agent、逐命令审批、RLS、Redis、Celery、Kubernetes、多副本和 Web 管理台。",
-          "把确认结果写入项目决策记录，由范围负责人签字或在受控文档中留下可追溯确认。"
+          "逐项确认 docs/REQUIREMENTS.md。",
+          "确认只维护 aiagent、由飞书应用控制用户范围、允许公网和个人目录删除、Codex 可独立更新。"
         ]
       },
       "0.3": {
         steps: [
-          "在飞书开放平台创建独立测试应用，确认 App ID 与生产 cc-connect 使用的 App ID 不同。",
-          "启用机器人，只配置私聊文本消息所需的最小权限和消息事件；不要启用群聊入口。",
-          "将应用可用范围限制为指定测试账号，发布测试版本后用其中一个账号打开机器人私聊。",
-          "记录测试 App ID、事件订阅方式、权限清单和发布版本；不要把 App Secret 写入计划或仓库。"
+          "创建与生产不同的测试飞书应用。",
+          "只配置首期私聊事件，并在飞书控制台把可用范围设为少数测试用户。",
+          "记录 App ID、权限和发布版本，不记录 App Secret。"
         ]
       },
       "0.4": {
         steps: [
-          "在服务器建立 root 所有、agentgw 组只读的测试配置目录。",
-          "使用交互式编辑器写入飞书 App Secret、ZJUTVIS 主密钥和数据库凭证，禁止把密钥放进命令参数或 shell history。",
-          "检查目录和文件权限，再用只返回 PASS/FAIL 的扫描器检查仓库与近期服务日志，禁止把匹配行写入证据。"
-        ],
-        commands: [
-          { label: "创建受限配置", body: `sudo install -d -o root -g agentgw -m 0750 /etc/agent-gateway
-sudo install -o root -g agentgw -m 0640 /dev/null /etc/agent-gateway/test.env
-sudoedit /etc/agent-gateway/test.env
-sudo stat -c '%U %G %a %n' /etc/agent-gateway /etc/agent-gateway/test.env` },
-          { label: "检查泄漏（只输出结论）", body: `python3 tools/validate_handoff.py
-sudo ./scripts/scan-secret-leaks.sh --unit ai-agent.service --since today --result-only` }
+          "创建 /etc/agent-gateway，所有者为 root:aiagent。",
+          "从四个 example 分别创建 stack、gateway、runtime 和 postgres 配置，不共用 secret env。",
+          "确认文件为 0640，Runtime 不含飞书或数据库凭据，校验只输出 PASS/FAIL。"
         ]
       },
-      "1.3": {
+      "0.6": {
         steps: [
-          "确认阶段 0 已通过，并选择位于 /lv_home 的受限备份目录。",
-          "审核备份计划，确认覆盖配置、状态、unit、启用状态、aiagent 的程序与 Codex 状态、挂载配置和版本。",
-          "创建 /lv_home 快速副本和加密独立副本，生成清单与校验和；验证过程不得展示密钥内容。"
-        ],
-        commands: [
-          { label: "先检查备份计划", body: `sudo ./scripts/backup-legacy.sh --check --config deploy/host.test.toml` },
-          { label: "审批后创建并验证双副本", body: `sudo ./scripts/backup-legacy.sh --apply --config deploy/host.test.toml --require-independent-copy
-sudo ./scripts/verify-backup.sh --latest --result-only` }
-        ]
-      },
-      "1.4": {
-        steps: [
-          "安排维护窗口并再次确认 1.3 的备份校验通过。",
-          "检查待更新软件和重启原因，完成安全更新；出现失败包时先修复包管理状态再继续。",
-          "重启服务器后检查内核、待重启标志、cc-connect 回滚能力和关键挂载。"
-        ],
-        commands: [
-          { label: "只读生成更新清单", body: `sudo apt update
-apt list --upgradable
-sudo apt-get -s full-upgrade
-test -f /var/run/reboot-required && cat /var/run/reboot-required.pkgs || true
-systemctl is-system-running` },
-          { label: "审批准确清单后执行", body: `sudo apt-get full-upgrade` },
-          { label: "重启后检查", body: `uname -a
-test ! -e /var/run/reboot-required
-findmnt /lv_home
-systemctl status ai-agent.service --no-pager` }
-        ]
-      },
-      "1.5": {
-        steps: [
-          "审核 Agent 生成的初始化脚本、配置模板、目标账号、目标路径和软件版本。",
-          "先执行 dry-run；确认不会写入 /home，也不会覆盖现有 cc-connect 状态后再执行正式初始化。",
-          "保存脚本版本、退出码和变更清单，供 1.6 与 1.7 对照。"
-        ],
-        commands: [
-          { label: "执行初始化", body: `sudo ./scripts/host-init.sh --config deploy/host.test.toml --check
-sudo ./scripts/host-init.sh --config deploy/host.test.toml
-echo $?` }
+          "先审核 Compose dry-run、volume 目标和旧服务影响。",
+          "批准后以 aiagent 运行最小 stack 验证，再正常停止。",
+          "记录容器、网络、挂载和健康检查结果。"
         ]
       },
       "1.6": {
         steps: [
-          "通过一次性 systemd test unit 以目标 gateway 运行账号及其真实服务环境执行只读验证。",
-          "核对 PostgreSQL、Python 3.12、rootless Podman、subuid/subgid、/lv_home 挂载、目录权限和剩余空间。",
-          "保存完整的脱敏 PASS/FAIL 输出；任一关键项失败时停止进入阶段 2。"
-        ],
-        commands: [
-          { label: "运行一次性环境验证 unit", body: `sudo systemctl start agent-gateway-host-check.service
-systemctl show agent-gateway-host-check.service -p User -p Group -p EnvironmentFiles -p ExecMainStatus
-sudo ./scripts/summarize-unit-result.sh --unit agent-gateway-host-check.service --result-only
-findmnt /lv_home
-df -hT /home /lv_home /` }
+          "审核镜像、Compose 配置、数据目录和数据库迁移。",
+          "构建并启动阶段 1 测试 stack。",
+          "确认 gateway、runtime、postgres healthy，并记录 Codex 实际版本。"
         ]
       },
-      "2.2": {
+      "1.7": {
         steps: [
-          "确认使用测试飞书应用和 allowlist 测试账号，启动最小 Channel 验证程序。",
-          "发送一条私聊文本，记录脱敏 event_id/open_id/chat_id、数据库提交、确认和固定回复的关联结果。",
-          "重复投递同一测试 fixture，再只中断测试代理链路并恢复，检查去重和自动重连；不得断开宿主网络。",
-          "导出脱敏结果；日志不得包含完整 payload、消息正文或 App Secret。"
-        ],
-        commands: [
-          { label: "启动飞书技术验证", body: `sudo systemctl start agent-gateway-feishu-gate.service
-sudo ./scripts/inject-test-proxy-disconnect.sh --unit agent-gateway-feishu-gate.service --check
-sudo ./scripts/inject-test-proxy-disconnect.sh --unit agent-gateway-feishu-gate.service --apply` },
-          { label: "检查脱敏结果", body: `sudo ./scripts/summarize-gate-result.sh --unit agent-gateway-feishu-gate.service --redact
-sudo ./scripts/scan-secret-leaks.sh --unit agent-gateway-feishu-gate.service --since today --result-only` }
-        ]
-      },
-      "2.4": {
-        steps: [
-          "使用独立测试 workspace 与 CODEX_HOME，确认目录中没有生产会话状态。",
-          "运行 Runtime 验证程序，依次验证 start、stream、resume 和 interrupt。",
-          "核对 ZJUTVIS /v1/responses 的 DNS、TLS、HTTP 和事件协议；保存标准化事件与退出码。",
-          "若固定 SDK 在技术闸门时间内失败，记录失败证据并按计划切换 codex exec --json 方案。"
-        ],
-        commands: [
-          { label: "运行 Codex Runtime 验证", body: `sudo -u agentgw ./scripts/verify-codex-runtime.sh \
-  --workspace /lv_home/ai-agent/workspaces/pilot \
-  --codex-home /lv_home/ai-agent/codex/pilot \
-  --provider zjutvis` }
+          "在测试个人目录准备可删除的测试文件和小型论文样本。",
+          "依次运行论文检索、网络搜索、文件创建、修改和删除任务。",
+          "核对结果及目标目录，禁止用真实项目做首次删除测试。"
         ]
       },
       "2.6": {
         steps: [
-          "启动 ModelProxy 技术验证端点，再运行固定版本的 rootless Podman worker。",
-          "验证 workspace 和 CODEX_HOME 可写、共享论文库只读、其他宿主路径不可见。",
-          "检查短期 token 的 job/owner/expiry 约束、stdout JSONL、CPU/RAM/PID 限制和取消行为。",
-          "确认 worker 只可访问 ModelProxy，公网、其他内网地址和宿主服务均不可达。",
-          "停止任务后确认容器、子进程和临时 token 均已回收；任一隔离项失败时停止后续开发。"
-        ],
-        commands: [
-          { label: "运行 Podman / ModelProxy 闸门", body: `sudo systemctl start agent-gateway-worker-gate.service
-sudo ./scripts/verify-worker-network.sh --unit agent-gateway-worker-gate.service --allow model-proxy --deny public,internal,host
-systemctl show agent-gateway-worker-gate.service -p ExecMainStatus
-pgrep -a -u agentgw 'codex|conmon|crun' || true` }
+          "使用测试 App 可用范围内的 2 至 3 个账号首次私聊机器人。",
+          "确认用户自动建立，无需 gateway allowlist 或导入文件。",
+          "分别运行、查询、取消任务并接收最终结果。"
         ]
       },
-      "3.3": {
+      "3.6": {
         steps: [
-          "审核数据库角色 SQL，确认角色只连接目标数据库并只访问指定 schema。",
-          "以 PostgreSQL 管理账号创建/更新受限角色，不在命令参数中传递密码。",
-          "只在迁移进程中使用 migrator 角色，常驻 gateway 仅使用 application 角色；分别验证允许操作与跨库/跨 schema 拒绝。",
-          "记录当前 revision、角色权限查询和迁移退出码。"
-        ],
-        commands: [
-          { label: "先检查角色与迁移计划", body: `sudo ./scripts/migrate-database.sh --environment test --check` },
-          { label: "审批后创建角色并迁移", body: `sudo ./scripts/migrate-database.sh --environment test --apply
-sudo ./scripts/verify-database-roles.sh --environment test --result-only` }
+          "多个测试用户分别验证 conversation、个人项目和共享论文库。",
+          "执行备份并恢复到空数据库和空目录。",
+          "确认恢复后任务、目录和 Codex 状态一致。"
         ]
       },
-      "3.9": {
+      "4.2": {
         steps: [
-          "部署阶段 3 的测试 gateway 版本并确认 /readyz 通过。",
-          "用 allowlist 测试账号发送一条私聊任务，等待最终回复。",
-          "使用短 job ID 关联飞书事件、数据库 job/history、Podman 容器和 outbox/最终消息。",
-          "再次投递同一事件并触发一个可控失败，确认幂等和明确失败终态。"
-        ],
-        commands: [
-          { label: "部署与健康检查", body: `sudo ./scripts/deploy-test.sh --release <release-id>
-curl --fail --silent http://127.0.0.1:<health-port>/readyz
-sudo -u agentgw ./scripts/trace-job.sh <short-job-id>` }
+          "选择与当前不同的 Codex 版本，审核 Runtime 更新计划。",
+          "更新后运行完整 Runtime 契约测试。",
+          "再恢复上一镜像并复测，确认 gateway 无需修改。"
         ]
       },
-      "4.3": {
+      "4.5": {
         steps: [
-          "准备两个测试飞书账号的 tenant/open_id 输入文件，不把外部标识用作目录名。",
-          "执行用户注册和 workspace/CODEX_HOME 初始化脚本，记录生成的内部 user ID。",
-          "重复执行一次初始化，确认不覆盖用户修改；检查两个私有目录为 0700。",
-          "确认共享论文库只有一个目录，并以只读方式出现在两个 worker 的挂载配置中。"
-        ],
-        commands: [
-          { label: "注册并初始化测试用户", body: `sudo -u agentgw ./scripts/register-users.sh --input <two-test-users.csv> --environment test
-sudo -u agentgw ./scripts/init-user-workspaces.sh --environment test --all
-sudo -u agentgw ./scripts/init-user-workspaces.sh --environment test --all
-sudo -u agentgw ./scripts/verify-user-layout.sh --environment test` }
+          "从低并发开始运行真实任务容量验证。",
+          "观察成功率、排队时间、CPU、内存、PID、磁盘和上游错误。",
+          "把可稳定运行的数字写入 MAX_CONCURRENT_JOBS。"
         ]
       },
-      "4.8": {
+      "4.7": {
         steps: [
-          "两个账号分别创建 conversation、提交会修改各自 workspace 的任务并查询状态。",
-          "分别尝试使用对方的 job ID、conversation ID 和路径执行 /status、/cancel、/retry 与文件访问。",
-          "同时运行两个任务，确认回复、状态、文件修改和 Codex resume 不串扰。",
-          "核对拒绝事件只有脱敏审计记录，且两个账号都能只读访问公共论文库。"
-        ],
-        commands: [
-          { label: "核对跨用户隔离", body: `sudo -u agentgw ./scripts/assert-user-isolation.sh --user-a <u0001> --user-b <u0002>
-sudo -u agentgw ./scripts/trace-job.sh <user-a-job-id>
-sudo -u agentgw ./scripts/trace-job.sh <user-b-job-id>` }
+          "审核每个恢复场景只作用于测试 stack。",
+          "执行宿主重启、stack 重启、Runtime 更新失败和备份恢复。",
+          "确认 queued 保留、running 有明确结果、上一 Runtime 可恢复。"
+        ]
+      },
+      "5.2": {
+        steps: [
+          "在测试 App 上运行统一验收套件。",
+          "让少量真实用户完成论文、网络、项目、命令和并发任务。",
+          "保留脱敏报告，P0 失败时停止切换。"
+        ]
+      },
+      "5.4": {
+        steps: [
+          "drain 测试任务并审核切换前备份计划。",
+          "备份旧 cc-connect 和新 stack 数据、配置、unit 与版本。",
+          "校验备份和恢复目标，失败时停止。"
+        ]
+      },
+      "5.5": {
+        steps: [
+          "进入批准的切换窗口并保持新生产 stack 停止。",
+          "停止旧 cc-connect，设置临时 runtime mask。",
+          "确认旧进程和飞书连接已退出，但不删除旧状态。"
+        ]
+      },
+      "5.6": {
+        steps: [
+          "再次确认生产 App 只有新 gateway 使用。",
+          "启动生产 Compose stack。",
+          "检查三个容器、数据库迁移、飞书连接、挂载和健康状态。"
         ]
       },
       "5.7": {
         steps: [
-          "准备多个测试账号的排队场景：单用户队列满、多用户同时提交、取消队头和执行槽释放。",
-          "运行并发验证，持续观察数据库 running/queued、实际容器数、CPU、内存、PID 和 swap。",
-          "核对每用户最多 1 running/2 queued，全局运行不超过配置值，用户队头按入队时间获得执行机会。",
-          "保存排队时间线和资源快照；出现资源上限、饥饿或限流时停止提高并发。"
-        ],
-        commands: [
-          { label: "执行公平并发验证", body: `sudo -u agentgw ./scripts/run-multi-user-load.sh --users 5 --jobs-per-user 3 --global-running 4
-sudo -u agentgw ./scripts/report-scheduler-state.sh
-sudo -u agentgw podman stats --no-stream` }
+          "执行生产论文检索、网络搜索、测试项目修改和状态回复。",
+          "通过时保持新 stack；失败时先停止新 stack，再解除旧 mask 并恢复旧服务。",
+          "记录唯一消费者、版本和决定。"
         ]
       },
-      "6.6": {
+      "6.3": {
         steps: [
-          "只在测试服务器执行故障注入，并先确认旧 cc-connect 与生产飞书应用不受影响。",
-          "分别注入 gateway kill、worker kill、数据库短暂断开、上游超时和飞书发送失败。",
-          "每次故障后检查 queued 保留、running/starting 转 uncertain、outbox 重试和容器回收。",
-          "重启 gateway 后确认已开始任务没有自动重放，并保存各场景的 job ID 与错误码。"
-        ],
-        commands: [
-          { label: "执行故障注入套件", body: `sudo ./scripts/fault-injection.sh --environment test --scenario gateway-kill
-sudo ./scripts/fault-injection.sh --environment test --scenario worker-kill
-sudo ./scripts/fault-injection.sh --environment test --scenario database-disconnect
-sudo ./scripts/fault-injection.sh --environment test --scenario upstream-timeout
-sudo ./scripts/fault-injection.sh --environment test --scenario feishu-send-failure` }
-        ]
-      },
-      "7.6": {
-        steps: [
-          "把飞书应用可用范围和 gateway 配置同时改为明确的私聊 allowlist。",
-          "确认群聊事件被禁用，用户无法通过消息改变 model、provider、workspace 或权限模式。",
-          "先在 audit 模式运行安全审计，处理所有阻断项后再切换 strict。",
-          "使用 allowlist、非 allowlist 和群聊三种来源验证，只允许 allowlist 私聊创建 job。"
-        ],
-        commands: [
-          { label: "检查并切换 Channel 模式", body: `sudo -u agentgw ./scripts/audit-feishu-policy.sh --config /etc/agent-gateway/test.toml
-sudoedit /etc/agent-gateway/test.toml
-sudo systemctl restart agent-gateway-test.service
-sudo -u agentgw ./scripts/verify-feishu-policy.sh --expect-mode strict` }
-        ]
-      },
-      "7.7": {
-        steps: [
-          "审核测试 systemd unit 的用户、挂载依赖、ReadWritePaths、资源限制、重启策略和测试密钥文件权限。",
-          "安装 root 所有的只读发布目录与 unit；不要让运行账号修改发布物。",
-          "执行 systemd 安全分析和目录权限检查，确认 /lv_home 缺失时拒绝启动。",
-          "只在全部检查通过后启用 agent-gateway-test.service；生产 unit 必须保持未启用。"
-        ],
-        commands: [
-          { label: "安装并检查测试 systemd 配置", body: `sudo ./scripts/install-systemd.sh --environment test --check
-sudo ./scripts/install-systemd.sh --environment test --apply
-sudo systemctl daemon-reload
-systemd-analyze security agent-gateway-test.service
-systemctl is-enabled agent-gateway.service
-sudo -u agentgw test ! -w /opt/agent-gateway/releases/<release-id>` }
-        ]
-      },
-      "7.9": {
-        steps: [
-          "在测试服务器启动一个受控 worker，运行密钥、挂载、路径逃逸、跨用户和 token 重放验证。",
-          "检查 worker 环境、进程参数、挂载和可见文件，不得出现飞书或 ZJUTVIS 主密钥。",
-          "检查宿主日志与安全报告只包含内部 ID、状态和错误码。",
-          "保存脱敏报告；任一主密钥、宿主 /home、容器 socket 或跨用户访问可见时禁止进入下一阶段。"
-        ],
-        commands: [
-          { label: "执行测试安全验证", body: `sudo -u agentgw ./scripts/security-acceptance.sh --environment test
-sudo -u agentgw ./scripts/inspect-worker-boundary.sh <job-id>
-sudo -u agentgw ./scripts/scan-secret-leaks.sh --since <start-time>` }
-        ]
-      },
-      "8.6": {
-        steps: [
-          "按数据保留策略配置 journald，并确认日志不含正文和外部身份明文。",
-          "接入 /metrics、主机磁盘与挂载指标，配置 gateway 不健康、队列积压、失败率、磁盘不足和孤儿容器告警。",
-          "逐一触发测试告警并确认通知可见、标签不含敏感信息。",
-          "记录采集间隔、阈值、告警接收人和恢复条件。"
-        ],
-        commands: [
-          { label: "验证日志与指标", body: `sudo journalctl --disk-usage
-curl --fail --silent http://127.0.0.1:<metrics-port>/metrics
-sudo -u agentgw ./scripts/verify-observability.sh --environment test --fire-test-alerts` }
-        ]
-      },
-      "8.7": {
-        steps: [
-          "生成 PostgreSQL、workspace、Codex 状态和配置备份，并校验清单与校验和。",
-          "选择隔离的空数据库和新目录作为恢复目标，确认脚本不会覆盖现有数据。",
-          "执行完整恢复，比较表行数、关键文件校验和、所有者和权限。",
-          "销毁测试恢复目标前保留脱敏恢复报告和使用的备份 ID。"
-        ],
-        commands: [
-          { label: "备份与隔离恢复", body: `sudo -u agentgw ./scripts/backup-all.sh --output <restricted-backup-dir>
-sudo -u agentgw ./scripts/verify-backup.sh <backup-id>
-sudo -u agentgw ./scripts/restore-all.sh <backup-id> \
-  --database <empty-test-database> --root <empty-restore-root>
-sudo -u agentgw ./scripts/compare-restored-state.sh <backup-id> <empty-restore-root>` }
-        ]
-      },
-      "8.8": {
-        steps: [
-          "只在 mount namespace 和测试 unit 中分别模拟 /lv_home 挂载缺失、维护 drain 和版本回滚。",
-          "确认挂载缺失时 gateway 不能进入 ready，且不会回退写入 /home。",
-          "确认 drain 后拒绝新任务并处理完或取消已有任务，再执行升级与 smoke check。",
-          "执行回滚流程演练并保持单一测试消费者；不得卸载宿主真实 /lv_home 或连接生产 App。"
-        ],
-        commands: [
-          { label: "先核对隔离目标", body: `sudo ./scripts/ops-acceptance.sh --environment test --isolation mount-namespace --check` },
-          { label: "在隔离环境验证运维流程", body: `sudo ./scripts/ops-acceptance.sh --environment test --isolation mount-namespace --scenario missing-mount --apply
-sudo ./scripts/ops-acceptance.sh --environment test --isolation mount-namespace --scenario drain --apply
-sudo ./scripts/ops-acceptance.sh --environment test --isolation mount-namespace --scenario rollback --apply` }
-        ]
-      },
-      "9.2": {
-        steps: [
-          "将测试飞书应用可用范围和 gateway allowlist 扩展到 5 个指定灰度账号。",
-          "导入 5 个账号并生成各自唯一的内部 user ID。",
-          "初始化并验证每个账号的 workspace/CODEX_HOME 与共享只读论文库挂载。",
-          "每个账号各发送一条私聊，确认入口、身份映射和最终回复。"
-        ],
-        commands: [
-          { label: "初始化 5 个灰度账号", body: `sudo -u agentgw ./scripts/register-users.sh --input <five-pilot-users.csv> --environment test
-sudo -u agentgw ./scripts/init-user-workspaces.sh --environment test --all
-sudo -u agentgw ./scripts/verify-user-layout.sh --environment test --expected-users 5` }
-        ]
-      },
-      "9.3": {
-        steps: [
-          "准备覆盖读、写、构建、测试、长回复、取消和失败的任务集，分配给 5 个灰度账号。",
-          "先冻结成功率、p95 排队时间、CPU/RAM/PID/IO、429/5xx 和容器残留阈值。",
-          "在全局并发 4 下完成不少于 100 个任务和 3 天灰度，并连续运行 24 小时 soak。",
-          "核对每个 source event 与 job 一一对应，检查无丢失、重复执行、串扰或 gateway 崩溃。",
-          "生成脱敏稳定性报告；P0 失败时停止验收并退回对应任务。"
-        ],
-        commands: [
-          { label: "执行灰度与 24 小时 soak", body: `sudo ./scripts/run-acceptance-load.sh --environment test \
-  --users 5 --jobs-minimum 100 --pilot-days 3 --soak-hours 24 \
-  --global-running 4 --thresholds <approved-thresholds.toml> --report <report-dir>
-sudo ./scripts/check-job-integrity.sh --report <report-dir>` }
-        ]
-      },
-      "9.4": {
-        steps: [
-          "使用统一验收脚本依次执行重复事件、gateway/worker kill、上游失败、飞书发送失败、磁盘与挂载异常。",
-          "对每个场景记录 job ID、状态转换、错误码、outbox、容器清理和告警结果。",
-          "重复事件投递 10 次，确认只创建一个 job；已开始任务异常后不得自动重放。",
-          "对照状态机和运行手册逐项标记通过或失败。"
-        ],
-        commands: [
-          { label: "执行故障路径验收", body: `sudo -u agentgw ./scripts/run-system-acceptance.sh \
-  --suite idempotency,faults,outbox,disk,mount \
-  --report <report-dir>` }
-        ]
-      },
-      "9.6": {
-        steps: [
-          "审核统一验收报告、失败项证据、对应 job ID、错误码和修复要求。",
-          "确认所有 P0：幂等、隔离、密钥、故障恢复、备份恢复和回滚均通过。",
-          "选择并记录唯一结论：通过并进入生产切换、退回修复、或保持测试状态。",
-          "未全部通过时不要批准阶段 10，也不要把测试 App 配置替换为生产 App。"
-        ]
-      },
-      "10.3": {
-        steps: [
-          "确认阶段 9 已批准，并冻结计划切换窗口内的配置和 schema 变更。",
-          "备份生产 PostgreSQL、cc-connect 状态、配置、systemd unit、workspace 与版本信息。",
-          "生成校验和并执行只读恢复命令检查，记录明确的恢复目标和负责人。",
-          "备份失败或无法读取时停止切换。"
-        ],
-        commands: [
-          { label: "执行生产切换前备份", body: `sudo ./scripts/pre-cutover-backup.sh --output <restricted-production-backup-dir>
-sudo ./scripts/verify-backup.sh <production-backup-id>
-sudo ./scripts/print-restore-plan.sh <production-backup-id>` }
-        ]
-      },
-      "10.4": {
-        steps: [
-          "审核生产用户导入清单，确保 allowlist 中每个账号只有一个内部 user ID。",
-          "初始化生产 workspace 和 CODEX_HOME，不覆盖已存在的用户数据。",
-          "验证每个目录的所有者、0700 权限和容量；共享论文库仍为单份只读挂载。",
-          "保存用户数量、内部 ID 和目录校验结果，不输出 open_id 明文。"
-        ],
-        commands: [
-          { label: "初始化生产用户目录", body: `sudo -u agentgw ./scripts/register-users.sh --input <approved-production-users.csv> --environment production
-sudo -u agentgw ./scripts/init-user-workspaces.sh --environment production --all
-sudo -u agentgw ./scripts/verify-user-layout.sh --environment production` }
-        ]
-      },
-      "10.5": {
-        steps: [
-          "进入已批准的切换窗口，先将新 gateway 保持停止状态。",
-          "停止旧 cc-connect unit 并设置仅本次启动周期有效的 runtime mask，确认进程、实例锁和飞书 WebSocket 连接均已释放。",
-          "保留旧二进制、配置和状态，不删除任何回滚材料。",
-          "不要永久 disable 旧 unit；只有确认旧消费者完全退出后才允许执行 10.6。"
-        ],
-        commands: [
-          { label: "停止并临时阻止旧消费者", body: `sudo systemctl stop ai-agent.service
-sudo systemctl mask --runtime ai-agent.service
-systemctl is-active ai-agent.service
-systemctl is-enabled ai-agent.service
-pgrep -a -f 'cc-connect' || true
-ss -tpn | rg 'cc-connect|open.feishu.cn' || true` }
-        ]
-      },
-      "10.6": {
-        steps: [
-          "再次确认旧 cc-connect 已停止，生产 App ID 只配置在新 gateway。",
-          "启动新 gateway，检查 systemd 状态、飞书连接、数据库、/lv_home 挂载和调度器。",
-          "检查 /healthz 与 /readyz；任一关键依赖失败时不要继续 smoke test。",
-          "记录启动版本、schema revision 和健康检查快照。"
-        ],
-        commands: [
-          { label: "启动生产 gateway", body: `sudo systemctl start agent-gateway.service
-systemctl status agent-gateway.service --no-pager
-curl --fail --silent http://127.0.0.1:<health-port>/healthz
-curl --fail --silent http://127.0.0.1:<health-port>/readyz` }
-        ]
-      },
-      "10.7": {
-        steps: [
-          "用一个 allowlist 账号依次提交短任务、查询状态、取消任务并接收最终结果。",
-          "用非 allowlist 账号发送私聊，确认被拒绝且不会创建 job。",
-          "关联飞书事件、数据库、Podman、ModelProxy 和最终回复，检查无重复消费与孤儿容器。",
-          "任一 P0 失败立即停止新任务入口，并按 10.9 执行回滚判断。"
-        ],
-        commands: [
-          { label: "执行生产 smoke test", body: `sudo -u agentgw ./scripts/production-smoke-test.sh --report <cutover-report-dir>
-sudo -u agentgw ./scripts/check-job-integrity.sh --report <cutover-report-dir>` }
-        ]
-      },
-      "10.9": {
-        steps: [
-          "根据 10.8 的审查结论选择保持新 gateway 或执行回滚，不允许两个消费者同时运行。",
-          "失败时先停止新 gateway、解除旧 runtime mask，再恢复旧配置/状态并启动 cc-connect。",
-          "成功时保持 runtime mask 和新 gateway 观察，不要在阶段 11 前永久禁用或删除旧服务。",
-          "回滚或保持后重新检查飞书收发、进程数、健康状态和数据完整性。",
-          "记录最终生效的唯一消费者、版本、时间和决策人。"
-        ],
-        commands: [
-          { label: "失败时回滚", body: `sudo ./scripts/rollback-to-cc-connect.sh --backup <production-backup-id> --check
-sudo systemctl unmask --runtime ai-agent.service
-sudo ./scripts/rollback-to-cc-connect.sh --backup <production-backup-id> --apply
-systemctl is-active agent-gateway.service ai-agent.service
-pgrep -a -f 'agent-gateway|cc-connect'` },
-          { label: "成功时确认单消费者和临时 mask", body: `systemctl is-active agent-gateway.service ai-agent.service
-systemctl is-enabled ai-agent.service agent-gateway.service
-pgrep -a -f 'agent-gateway|cc-connect'` }
-        ]
-      },
-      "11.3": {
-        steps: [
-          "确认观察期、生产基线和回滚检查均已通过，新 gateway 已稳定承接请求。",
-          "永久禁用旧 cc-connect 自动启动，再清除临时 runtime mask；不要删除二进制、配置、状态或备份。",
-          "重启或使用 systemd 验证启动依赖，确认只会启动新 gateway。",
-          "按回滚手册做一次只读检查，确认旧服务仍可由授权管理员人工恢复。"
-        ],
-        commands: [
-          { label: "固化单消费者启动基线", body: `sudo systemctl disable ai-agent.service
-sudo systemctl unmask --runtime ai-agent.service
-sudo systemctl enable agent-gateway.service
-systemctl is-enabled ai-agent.service agent-gateway.service
-sudo ./scripts/verify-single-consumer.sh --production` }
-        ]
-      },
-      "11.4": {
-        steps: [
-          "检查生产备份任务最近一次成功时间、校验结果和受限存储权限。",
-          "检查全部关键告警为启用状态，并确认最近一次测试通知可见。",
-          "检查日志访问权限、数据保留、磁盘与 inode、/lv_home 挂载和启动前置检查。",
-          "保存基线检查报告；临时测试配置不得作为通过依据。"
-        ],
-        commands: [
-          { label: "验证生产运行基线", body: `sudo -u agentgw ./scripts/verify-production-baseline.sh \
-  --checks backup,alerts,logs,disk,mounts
-df -hT / /home /lv_home
-df -ih / /home /lv_home` }
-        ]
-      },
-      "11.5": {
-        steps: [
-          "对照最终完成定义逐项核对真实生产证据。",
-          "记录首期验收结论和仍存在但已接受的限制。",
-          "把群聊、外部用户、多项目、多 Agent、RLS 和 HA 建立为独立后续评审项。",
-          "确认这些非首期能力仍被配置和测试明确禁用后，关闭本计划。"
+          "审核 docs/EXTENSIBILITY.md 和生成的 backlog。",
+          "只选择已有明确用户和场景的下一批能力。",
+          "自动重放仅批准可证明只读、幂等或有 checkpoint 的任务。"
         ]
       }
     };
-
-    function safeStorageGet(key, fallback = null) {
-      try {
-        const value = window.localStorage.getItem(`${STORAGE_PREFIX}:${key}`);
-        return value === null ? fallback : value;
-      } catch (_) {
-        return fallback;
-      }
-    }
-
-    function safeStorageSet(key, value) {
-      try {
-        window.localStorage.setItem(`${STORAGE_PREFIX}:${key}`, value);
-        return true;
-      } catch (_) {
-        return false;
-      }
-    }
-
-    function parseJson(value, fallback) {
-      try { return value ? JSON.parse(value) : fallback; }
-      catch (_) { return fallback; }
-    }
-
-    function normalizeCell(value) {
-      return value.trim().replace(/`([^`]+)`/g, "$1");
-    }
 
     function parsePlan(markdown) {
       const phases = [];
       const finalCriteria = [];
-      const lines = markdown.split(/\r?\n/);
       let phase = null;
-      let inStageAcceptance = false;
-      let inFinalDefinition = false;
+      let inAcceptance = false;
+      let inFinal = false;
 
-      for (const rawLine of lines) {
-        const line = rawLine.trim();
+      for (const raw of markdown.split(/\r?\n/)) {
+        const line = raw.trim();
         const phaseMatch = line.match(/^## 阶段 (-?\d+)：(.+)$/);
         if (phaseMatch) {
-          phase = {
-            number: Number(phaseMatch[1]),
-            id: phaseMatch[1],
-            title: phaseMatch[2].trim(),
-            goal: "",
-            tasks: [],
-            acceptance: []
-          };
+          phase = { id: phaseMatch[1], title: phaseMatch[2], goal: "", tasks: [], acceptance: [] };
           phases.push(phase);
-          inStageAcceptance = false;
-          inFinalDefinition = false;
+          inAcceptance = false;
+          inFinal = false;
           continue;
         }
-
         if (line === "## 最终完成定义") {
           phase = null;
-          inFinalDefinition = true;
-          inStageAcceptance = false;
+          inAcceptance = false;
+          inFinal = true;
           continue;
         }
-
         if (phase && line.startsWith("**阶段目标**：")) {
           phase.goal = line.replace("**阶段目标**：", "").trim();
           continue;
         }
-
         if (line === "### 阶段验收") {
-          inStageAcceptance = true;
+          inAcceptance = true;
           continue;
         }
-
-        const taskMatch = line.match(/^\|\s*(-?\d+\.\d+)\s*\|\s*(用户操作|Agent 操作)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|$/);
-        if (phase && taskMatch) {
+        const task = line.match(/^\|\s*(-?\d+\.\d+)\s*\|\s*(用户操作|Agent 操作)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|$/);
+        if (phase && task) {
           phase.tasks.push({
-            id: taskMatch[1],
-            actor: taskMatch[2] === "用户操作" ? "user" : "agent",
-            actorLabel: taskMatch[2] === "用户操作" ? "用户" : "Agent",
-            title: normalizeCell(taskMatch[3]),
-            objective: normalizeCell(taskMatch[4]),
-            acceptance: normalizeCell(taskMatch[5]),
-            phaseId: phase.id
+            id: task[1],
+            actor: task[2] === "用户操作" ? "user" : "agent",
+            actorLabel: task[2] === "用户操作" ? "用户" : "Agent",
+            title: task[3].replaceAll("`", ""),
+            objective: task[4].replaceAll("`", ""),
+            acceptance: task[5].replaceAll("`", ""),
+            phase
           });
           continue;
         }
-
-        const checkMatch = line.match(/^- \[ \] (.+)$/);
-        if (checkMatch && phase && inStageAcceptance) {
-          phase.acceptance.push(normalizeCell(checkMatch[1]));
-        } else if (checkMatch && inFinalDefinition) {
-          finalCriteria.push(normalizeCell(checkMatch[1]));
-        }
+        const checkbox = line.match(/^- \[ \] (.+)$/);
+        if (checkbox && phase && inAcceptance) phase.acceptance.push(checkbox[1]);
+        if (checkbox && inFinal) finalCriteria.push(checkbox[1]);
       }
 
       const tasks = phases.flatMap(item => item.tasks);
-      tasks.forEach((task, index) => {
-        task.index = index;
-        task.phase = phases.find(item => item.id === task.phaseId);
-        task.previous = index > 0 ? tasks[index - 1] : null;
-      });
-
+      tasks.forEach((task, index) => { task.index = index; task.previous = tasks[index - 1] || null; });
       return { phases, tasks, finalCriteria };
     }
 
-    function classifyAgentWork(task) {
-      const text = task.title;
-      if (/测试/.test(text)) return "test";
-      if (/脚本|验证程序/.test(text)) return "script";
-      if (/文档|手册|清单|矩阵|目录|记录|汇总|审查|定义|模板/.test(text)) return "artifact";
-      return "implementation";
+    function storageGet(key, fallback) {
+      try { return JSON.parse(localStorage.getItem(`${STORAGE_PREFIX}:${key}`)) ?? fallback; }
+      catch (_) { return fallback; }
     }
 
-    function agentPromptFor(task) {
-      const mode = classifyAgentWork(task);
-      const modeGuidance = {
-        implementation: "先定义最小接口和失败语义，再实现代码；所有状态变化集中在既定深模块内，不绕过 owner、幂等或策略校验。",
-        test: "先把验收条件转换为成功、边界和失败用例，再补齐测试夹具与可重复运行入口；测试不得依赖生产密钥。",
-        script: "脚本必须幂等或只读，支持 --check/dry-run，失败即非零退出；输出只含 PASS/FAIL、内部 ID 和错误码。",
-        artifact: "产物必须可审查、可版本化并能被后续代码或脚本验证；明确输入、默认值、拒绝行为和证据格式。"
-      }[mode];
+    function storageSet(key, value) {
+      try { localStorage.setItem(`${STORAGE_PREFIX}:${key}`, JSON.stringify(value)); }
+      catch (_) { /* Browser progress is optional. */ }
+    }
 
-      return `你负责执行飞书多用户 Agent MVP 的任务 ${task.id}。
+    function prerequisite(task) {
+      if (!task.previous) return "本地交付校验开始，当前状态指向任务 -1.1。";
+      if (task.previous.phase.id !== task.phase.id) return `阶段 ${task.previous.phase.id} 的验收和人工批准已经完成。`;
+      return `任务 ${task.previous.id} 已完成并保存验收证据。`;
+    }
+
+    function agentPrompt(task) {
+      return `你负责执行飞书多用户 Codex Gateway 的任务 ${task.id}。
 
 任务：${task.title}
 阶段目标：${task.phase.goal}
 工作目标：${task.objective}
-开始条件：${prerequisiteFor(task)}
+开始条件：${prerequisite(task)}
+验收结果：${task.acceptance}
 
 执行要求：
-1. 先读取 AGENTS.md，再严格按其中“权威输入”的顺序读取与本任务相关的文件，并检查仓库现状；不得假设尚不存在的接口、脚本或路径。
-2. ${modeGuidance}
-3. 只完成本任务所需的最小改动，保留用户已有修改；不要引入首期排除项。
-4. 为“${task.acceptance}”提供可重复的验证方法。代码任务补充聚焦测试并运行格式检查、类型检查、相关测试和最终完整测试；文档或配置任务补充机器可检查项。
-5. 日志、测试数据和报告不得包含飞书 payload、prompt、模型正文、open_id 明文、token 或任何主密钥。
+1. 先读取 AGENTS.md，再按其中“权威输入”的顺序读取 README.md、docs/REQUIREMENTS.md、execution/status.yaml、计划、架构、docs/CURRENT_STATE.md 和当前任务文件。
+2. 开始前确认 execution/status.yaml 的 current_task 等于 ${task.id}，且前置任务和阶段门禁证据已存在；不满足时停止。
+3. 只完成任务 ${task.id}，保留用户已有修改；需要 sudo、密钥、飞书控制台、服务切换或数据覆盖时先给出准确计划并等待人工操作。
+4. 为验收结果提供可重复测试，输出不得包含真实密钥、完整飞书 payload、prompt 或模型正文。
+5. 完成后写入 execution/evidence/${task.id}.md 并更新 execution/status.yaml。
 
-固定架构边界：
-- Python 3.12、asyncio、lark-channel-sdk、aiohttp、SQLAlchemy Core、Alembic、固定版本 Codex；版本锁和镜像 digest 不得留占位符。
-- 一个 agent-gateway、一个 PostgreSQL；每个运行任务一个短生命周期 rootless Podman worker。
-- 以 zhangxueyou 实现、agentgw 运行新服务、aiagent 仅保留旧系统；不得混用 Home、凭据或 sudo。
-- 每用户独立 workspace/CODEX_HOME，共享论文库只读；worker 不获得主密钥且只允许访问 ModelProxy。
-- 每用户最多 1 starting/running / 2 queued，技术验证全局 1、灰度 4；starting/running 异常进入 uncertain，禁止自动重放。
-- 首期仅 allowlist 私聊、单项目、文本和 /new /status /cancel /retry；不加入群聊、附件、多项目、多 Agent、RLS、Redis、Celery、Kubernetes、多副本或 Web 管理台。
-
-交付时给出：
-- 变更文件及用途；
-- 执行过的验证命令与脱敏结果；
-- 与验收条件逐项对应的证据；
-- 尚存风险或阻断项。`;
+固定需求：
+- 除管理员外只维护 aiagent 服务账号，不创建 agentgw 或每用户 Linux 账号。
+- 用户范围由飞书应用控制，gateway 不维护 allowlist；用户首次私聊自动建立目录。
+- Compose 包含 agent-gateway、codex-runtime、postgres；不把容器 socket 挂入应用。
+- Codex Runtime 可独立更新；Runtime 允许公网搜索、共享论文检索和个人项目读写删除。
+- 只配置全局并发与队列上限，不承诺固定用户数，不设置每用户并发。
+- 不实现 ModelProxy、每任务容器、RLS、Redis、Celery、Kubernetes 或通用自动重放，除非当前任务明确要求。`;
     }
 
-    function prerequisiteFor(task) {
-      if (task.index === 0) {
-        return "README.md、AGENTS.md、计划、架构和交付工具可读取；从无变更的本地交付检查开始。";
-      }
-      const previous = task.previous;
-      if (previous.phaseId !== task.phaseId) {
-        return `阶段 ${previous.phaseId} 的阶段验收全部通过并保存证据；任一闸门失败时停止。`;
-      }
-      return `任务 ${previous.id} 已完成并通过“${previous.acceptance}”的验收。`;
-    }
-
-    function defaultUserGuide(task) {
-      return {
-        steps: [
-          `确认开始条件：${prerequisiteFor(task)}`,
-          `执行“${task.title}”，全程使用测试或受限账号并保存脱敏输出。`,
-          `对照“${task.acceptance}”逐项核对；未通过时停止后续任务并记录阻断项。`
-        ]
-      };
-    }
-
-    const source = document.getElementById("plan-source").textContent.replace(/^\s*\n|\s*$/g, "");
+    const source = document.getElementById("plan-source").textContent.trim();
     const plan = parsePlan(source);
-    const initialTaskId = safeStorageGet("active-task", window.location.hash.replace(/^#task-/, "")) || plan.tasks[0]?.id;
-    const state = {
-      activeTaskId: initialTaskId,
-      done: new Set(parseJson(safeStorageGet("done", "[]"), [])),
-      expanded: new Set(parseJson(safeStorageGet("expanded"), [initialTaskId?.split(".")[0]].filter(Boolean)))
-    };
-
-    const phaseList = document.getElementById("phase-list");
-    const detailContent = document.getElementById("detail-content");
-    const detailPane = document.getElementById("task-detail");
+    const taskList = document.getElementById("task-list");
+    const detail = document.getElementById("detail");
+    const validation = document.getElementById("validation");
     const progressText = document.getElementById("progress-text");
-    const progressTrack = document.getElementById("progress-track");
     const progressBar = document.getElementById("progress-bar");
-    const validationNote = document.getElementById("validation-note");
-    const toast = document.getElementById("toast");
-    let toastTimer = 0;
+    const done = new Set(storageGet("done", []));
+    let activeId = storageGet("active", plan.tasks[0]?.id || "");
 
-    function planIsValid() {
-      const actorCounts = plan.tasks.reduce((counts, task) => {
-        counts[task.actor] += 1;
-        return counts;
-      }, { agent: 0, user: 0 });
+    function validatePlan() {
+      const agent = plan.tasks.filter(task => task.actor === "agent").length;
+      const user = plan.tasks.filter(task => task.actor === "user").length;
       const ids = new Set(plan.tasks.map(task => task.id));
-      const sequenceValid = plan.phases.every(phase => phase.tasks.every((task, index) => task.id === `${phase.id}.${index + 1}`));
       return plan.phases.length === PLAN_COUNTS.phases &&
         plan.tasks.length === PLAN_COUNTS.tasks &&
-        actorCounts.agent === PLAN_COUNTS.agent &&
-        actorCounts.user === PLAN_COUNTS.user &&
+        agent === PLAN_COUNTS.agent && user === PLAN_COUNTS.user &&
         ids.size === plan.tasks.length &&
-        sequenceValid &&
         plan.tasks.filter(task => task.actor === "user").every(task => USER_GUIDES[task.id]);
     }
 
-    function showToast(message) {
-      window.clearTimeout(toastTimer);
-      toast.textContent = message;
-      toast.dataset.visible = "true";
-      toastTimer = window.setTimeout(() => {
-        toast.dataset.visible = "false";
-      }, 1800);
-    }
-
-    function saveDone() {
-      safeStorageSet("done", JSON.stringify([...state.done]));
-    }
-
-    function saveExpanded() {
-      safeStorageSet("expanded", JSON.stringify([...state.expanded]));
-    }
-
-    function setTaskDone(taskId, done) {
-      if (done) state.done.add(taskId);
-      else state.done.delete(taskId);
-      saveDone();
-      updateProgress();
-      renderSidebar();
-      if (state.activeTaskId === taskId) updateDoneButton();
-    }
-
     function updateProgress() {
-      const completed = plan.tasks.filter(task => state.done.has(task.id)).length;
-      const percentage = plan.tasks.length ? Math.round((completed / plan.tasks.length) * 100) : 0;
-      progressText.textContent = `${completed} / ${plan.tasks.length} 已完成`;
+      const count = plan.tasks.filter(task => done.has(task.id)).length;
+      const percentage = plan.tasks.length ? Math.round(count * 100 / plan.tasks.length) : 0;
+      progressText.textContent = `${count} / ${plan.tasks.length} 已完成`;
       progressBar.style.width = `${percentage}%`;
-      progressTrack.setAttribute("aria-valuenow", String(percentage));
-      progressTrack.setAttribute("aria-valuetext", `${completed} / ${plan.tasks.length} 已完成`);
+      progressBar.parentElement.setAttribute("aria-valuenow", String(percentage));
     }
 
-    function actorBadge(task) {
-      const badge = document.createElement("span");
-      badge.className = `actor-badge actor-${task.actor}`;
-      badge.textContent = task.actorLabel;
-      return badge;
+    function copyText(value) {
+      navigator.clipboard.writeText(value).catch(() => {});
     }
 
-    function renderSidebar() {
-      const sidebarScrollTop = phaseList.parentElement.scrollTop;
+    function renderTasks() {
       const fragment = document.createDocumentFragment();
-
       for (const phase of plan.phases) {
         const section = document.createElement("section");
         section.className = "phase";
-
-        const toggle = document.createElement("button");
-        toggle.type = "button";
-        toggle.className = "phase-toggle";
-        toggle.setAttribute("aria-expanded", state.expanded.has(phase.id) ? "true" : "false");
-        toggle.setAttribute("aria-controls", `phase-tasks-${phase.id}`);
-        const completed = phase.tasks.filter(task => state.done.has(task.id)).length;
-        toggle.innerHTML = `
-          <span class="phase-number">${phase.id}</span>
-          <span class="phase-name"></span>
-          <span class="phase-meta"><span>${completed}/${phase.tasks.length}</span>${ICON_CHEVRON}</span>`;
-        toggle.querySelector(".phase-name").textContent = phase.title;
-        toggle.addEventListener("click", () => {
-          if (state.expanded.has(phase.id)) state.expanded.delete(phase.id);
-          else state.expanded.add(phase.id);
-          saveExpanded();
-          toggle.setAttribute("aria-expanded", state.expanded.has(phase.id) ? "true" : "false");
-        });
-        section.appendChild(toggle);
-
-        const list = document.createElement("ul");
-        list.className = "task-list";
-        list.id = `phase-tasks-${phase.id}`;
+        const heading = document.createElement("div");
+        heading.className = "phase-title";
+        heading.textContent = `阶段 ${phase.id} · ${phase.title}`;
+        section.appendChild(heading);
 
         for (const task of phase.tasks) {
-          const item = document.createElement("li");
-          item.className = "task-row";
-          item.dataset.active = String(task.id === state.activeTaskId);
-          item.dataset.done = String(state.done.has(task.id));
+          const row = document.createElement("div");
+          row.className = "task-row";
+          row.dataset.active = String(task.id === activeId);
 
-          const label = document.createElement("label");
-          label.className = "done-control";
-          label.title = `标记 ${task.id} 是否完成`;
-          const checkbox = document.createElement("input");
-          checkbox.type = "checkbox";
-          checkbox.checked = state.done.has(task.id);
-          checkbox.setAttribute("aria-label", `将任务 ${task.id} 标记为完成`);
-          checkbox.addEventListener("change", () => setTaskDone(task.id, checkbox.checked));
-          label.appendChild(checkbox);
+          const checkWrap = document.createElement("label");
+          checkWrap.className = "task-check";
+          const check = document.createElement("input");
+          check.type = "checkbox";
+          check.checked = done.has(task.id);
+          check.setAttribute("aria-label", `标记任务 ${task.id}`);
+          check.addEventListener("change", () => {
+            if (check.checked) done.add(task.id); else done.delete(task.id);
+            storageSet("done", [...done]);
+            updateProgress();
+          });
+          checkWrap.appendChild(check);
 
-          const select = document.createElement("button");
-          select.type = "button";
-          select.className = "task-select";
-          select.setAttribute("aria-current", task.id === state.activeTaskId ? "true" : "false");
+          const open = document.createElement("button");
+          open.type = "button";
+          open.className = "task-open";
           const id = document.createElement("span");
           id.className = "task-id";
           id.textContent = task.id;
-          const title = document.createElement("span");
-          title.className = "task-title";
-          title.textContent = task.title;
-          select.append(id, title, actorBadge(task));
-          select.addEventListener("click", () => selectTask(task.id, true));
-
-          item.append(label, select);
-          list.appendChild(item);
+          const name = document.createElement("span");
+          name.className = "task-name";
+          name.textContent = task.title;
+          const badge = document.createElement("span");
+          badge.className = `badge badge-${task.actor}`;
+          badge.textContent = task.actorLabel;
+          open.append(id, name, badge);
+          open.addEventListener("click", () => selectTask(task.id));
+          row.append(checkWrap, open);
+          section.appendChild(row);
         }
-
-        section.appendChild(list);
         fragment.appendChild(section);
       }
-
-      phaseList.replaceChildren(fragment);
-      phaseList.parentElement.scrollTop = sidebarScrollTop;
+      taskList.replaceChildren(fragment);
     }
 
-    function selectTask(taskId, moveFocus = false) {
-      const task = plan.tasks.find(item => item.id === taskId) || plan.tasks[0];
-      if (!task) return;
-      state.activeTaskId = task.id;
-      state.expanded.add(task.phaseId);
-      safeStorageSet("active-task", task.id);
-      saveExpanded();
-      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#task-${task.id}`);
-      renderSidebar();
-      renderDetail(task);
-      detailPane.scrollTo({ top: 0, behavior: "smooth" });
-      if (moveFocus) {
-        const heading = document.getElementById("detail-title");
-        heading?.focus({ preventScroll: window.innerWidth > 920 });
-        if (window.innerWidth <= 920) heading?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    }
-
-    function autoSize(textarea) {
-      textarea.style.height = "auto";
-      textarea.style.height = `${Math.max(textarea.scrollHeight + 2, textarea.classList.contains("code") ? 76 : 52)}px`;
-    }
-
-    async function copyText(value) {
-      if (/<[^>\r\n]+>|replace[-_]me/.test(value)) {
-        showToast("存在未解析占位符，禁止复制执行");
-        return;
-      }
-      try {
-        await navigator.clipboard.writeText(value);
-      } catch (_) {
-        const helper = document.createElement("textarea");
-        helper.value = value;
-        helper.setAttribute("readonly", "");
-        helper.style.position = "fixed";
-        helper.style.opacity = "0";
-        document.body.appendChild(helper);
-        helper.select();
-        document.execCommand("copy");
-        helper.remove();
-      }
-      showToast("已复制");
-    }
-
-    function createReadOnlyBlock({ label, value, code = false, evidence = false }) {
-      const block = document.createElement("div");
-      block.className = `read-only-block${evidence ? " evidence-field" : ""}`;
-
-      const labelRow = document.createElement("div");
-      labelRow.className = "block-label-row";
-      const labelText = document.createElement("span");
-      labelText.className = "block-label";
-      labelText.textContent = label;
-      const actions = document.createElement("div");
-      actions.className = "block-actions";
-
-      const copy = document.createElement("button");
-      copy.type = "button";
-      copy.className = "text-button";
-      copy.textContent = "复制";
-
-      actions.append(copy);
-      labelRow.append(labelText, actions);
-
-      const textarea = document.createElement("textarea");
-      textarea.className = `read-only${code ? " code" : ""}`;
-      textarea.value = value;
-      textarea.setAttribute("aria-label", label);
-      textarea.spellcheck = !code;
-      textarea.wrap = "soft";
-      textarea.readOnly = true;
-
-      copy.addEventListener("click", () => copyText(textarea.value));
-
-      block.append(labelRow, textarea);
-      window.requestAnimationFrame(() => autoSize(textarea));
-      return block;
-    }
-
-    function createSection(title) {
-      const section = document.createElement("section");
-      section.className = "detail-section";
+    function section(title, content, className = "") {
+      const wrapper = document.createElement("section");
+      wrapper.className = "section";
       const heading = document.createElement("h3");
-      heading.className = "section-title";
       heading.textContent = title;
-      section.appendChild(heading);
-      return section;
+      const card = document.createElement("div");
+      card.className = `card ${className}`.trim();
+      if (typeof content === "string") card.textContent = content; else card.appendChild(content);
+      wrapper.append(heading, card);
+      return wrapper;
     }
 
-    function renderDetail(task) {
+    function selectTask(id) {
+      const task = plan.tasks.find(item => item.id === id) || plan.tasks[0];
+      if (!task) return;
+      activeId = task.id;
+      storageSet("active", activeId);
+      renderTasks();
+
       const fragment = document.createDocumentFragment();
-
-      const head = document.createElement("header");
-      head.className = "detail-head";
       const kicker = document.createElement("div");
-      kicker.className = "detail-kicker";
-      const phaseText = document.createElement("span");
-      phaseText.textContent = `阶段 ${task.phase.id} · ${task.phase.title}`;
-      kicker.append(phaseText, actorBadge(task));
-
-      const titleRow = document.createElement("div");
-      titleRow.className = "detail-title-row";
+      kicker.className = "kicker";
+      kicker.textContent = `阶段 ${task.phase.id} · ${task.actorLabel}操作`;
       const title = document.createElement("h2");
-      title.id = "detail-title";
-      title.className = "detail-title";
-      title.tabIndex = -1;
       title.textContent = `${task.id} ${task.title}`;
-      const doneButton = document.createElement("button");
-      doneButton.type = "button";
-      doneButton.className = "done-button";
-      doneButton.id = "detail-done-button";
-      doneButton.addEventListener("click", () => setTaskDone(task.id, !state.done.has(task.id)));
-      titleRow.append(title, doneButton);
-      head.append(kicker, titleRow);
-      fragment.appendChild(head);
-
-      const definition = createSection("任务定义");
-      definition.append(
-        createReadOnlyBlock({
-          label: "任务",
-          value: task.title
-        }),
-        createReadOnlyBlock({ label: "阶段目标", value: task.phase.goal }),
-        createReadOnlyBlock({ label: "任务目标", value: task.objective }),
-        createReadOnlyBlock({ label: "开始条件", value: prerequisiteFor(task) })
-      );
-      fragment.appendChild(definition);
+      fragment.append(kicker, title);
+      fragment.appendChild(section("阶段目标", task.phase.goal));
+      fragment.appendChild(section("工作目标", task.objective));
+      fragment.appendChild(section("开始条件", prerequisite(task)));
 
       if (task.actor === "agent") {
-        const promptSection = createSection("AGENT PROMPT");
-        promptSection.appendChild(createReadOnlyBlock({
-          label: "完整 Prompt",
-          value: agentPromptFor(task)
-        }));
-        fragment.appendChild(promptSection);
+        const prompt = agentPrompt(task);
+        fragment.appendChild(section("Agent Prompt", prompt, "prompt"));
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        const copy = document.createElement("button");
+        copy.className = "copy";
+        copy.textContent = "复制 Prompt";
+        copy.addEventListener("click", () => copyText(prompt));
+        actions.appendChild(copy);
+        fragment.appendChild(actions);
       } else {
-        const guide = USER_GUIDES[task.id] || defaultUserGuide(task);
-        const stepsSection = createSection("用户操作步骤");
-        guide.steps.forEach((step, index) => {
-          stepsSection.appendChild(createReadOnlyBlock({
-            label: `步骤 ${index + 1}`,
-            value: step
-          }));
-        });
-        fragment.appendChild(stepsSection);
-
-        if (guide.commands?.length) {
-          const commandSection = createSection("命令模板（占位符解析后才可复制）");
-          guide.commands.forEach(command => {
-            commandSection.appendChild(createReadOnlyBlock({
-              label: command.label,
-              value: command.body,
-              code: true
-            }));
-          });
-          fragment.appendChild(commandSection);
+        const list = document.createElement("ol");
+        list.className = "steps";
+        for (const step of USER_GUIDES[task.id].steps) {
+          const item = document.createElement("li");
+          item.textContent = step;
+          list.appendChild(item);
         }
+        fragment.appendChild(section("用户操作步骤", list));
       }
 
-      const acceptanceSection = createSection("预期验收结果");
-      acceptanceSection.appendChild(createReadOnlyBlock({
-        label: "任务验收",
-        value: task.acceptance
-      }));
-      acceptanceSection.appendChild(createReadOnlyBlock({
-        label: "验收证据记录",
-        value: `权威证据文件：execution/evidence/${task.id}.md`,
-        evidence: true
-      }));
-      fragment.appendChild(acceptanceSection);
-
-      const gateSection = createSection("阶段验收");
-      gateSection.appendChild(createReadOnlyBlock({
-        label: `阶段 ${task.phase.id} 完成条件`,
-        value: task.phase.acceptance.map((item, index) => `${index + 1}. ${item}`).join("\n")
-      }));
-      fragment.appendChild(gateSection);
-
-      if (task.id === "11.5") {
-        const finalSection = createSection("最终完成定义");
-        finalSection.appendChild(createReadOnlyBlock({
-          label: "全部完成条件",
-          value: plan.finalCriteria.map((item, index) => `${index + 1}. ${item}`).join("\n")
-        }));
-        fragment.appendChild(finalSection);
-      }
-
-      detailContent.replaceChildren(fragment);
-      updateDoneButton();
+      fragment.appendChild(section("任务验收", task.acceptance));
+      fragment.appendChild(section("权威证据", `execution/evidence/${task.id}.md`));
+      fragment.appendChild(section("阶段验收", task.phase.acceptance.map((item, index) => `${index + 1}. ${item}`).join("\n")));
+      detail.className = "detail";
+      detail.replaceChildren(fragment);
     }
 
-    function updateDoneButton() {
-      const button = document.getElementById("detail-done-button");
-      if (!button) return;
-      const done = state.done.has(state.activeTaskId);
-      button.setAttribute("aria-pressed", String(done));
-      button.textContent = done ? "已完成" : "标记完成";
-    }
-
-    function initialize() {
-      const valid = planIsValid();
-      validationNote.textContent = valid
-        ? `${plan.phases.length} 阶段 · ${plan.tasks.length} 任务 · 编号与角色已校验`
-        : "计划结构校验失败";
-      if (!valid) validationNote.style.color = "var(--danger)";
-      if (!plan.tasks.some(task => task.id === state.activeTaskId)) {
-        state.activeTaskId = plan.tasks[0]?.id;
-      }
-      const active = plan.tasks.find(task => task.id === state.activeTaskId) || plan.tasks[0];
-      if (active) state.expanded.add(active.phaseId);
-      renderSidebar();
-      updateProgress();
-      if (active) {
-        renderDetail(active);
-      }
-    }
-
-    window.addEventListener("hashchange", () => {
-      const taskId = window.location.hash.replace(/^#task-/, "");
-      if (plan.tasks.some(task => task.id === taskId) && taskId !== state.activeTaskId) {
-        selectTask(taskId, false);
-      }
-    });
-
-    initialize();
+    validation.textContent = validatePlan()
+      ? `${PLAN_COUNTS.phases} 个阶段 · ${PLAN_COUNTS.tasks} 个任务 · 计划校验通过`
+      : "计划校验失败，请先运行同步工具";
+    validation.classList.toggle("warning", !validatePlan());
+    renderTasks();
+    updateProgress();
+    selectTask(activeId);
   </script>
 </body>
 </html>

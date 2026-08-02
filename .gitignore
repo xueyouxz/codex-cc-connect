@@ -25,3 +25,6 @@ dist/
 build/
 local-private/
 execution/evidence/private/
+deploy/compose.yaml
+deploy/inventory.toml
+deploy/versions.toml

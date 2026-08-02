@@ -8,7 +8,7 @@
 
 文中“事实”来自链接中的 README、源码或官方文档；“判断”是基于这些事实对当前部署的推断。GitHub 活跃度数据是 2026-08-02 的快照，不代表代码质量。
 
-> 工程审查后的实施基线是“单 Python gateway + PostgreSQL + rootless Podman worker”。详见 [当前架构基线](../docs/ARCHITECTURE.md)。[第一版长期方案](archive/framework-architecture-recommendation.md)保留作设计演进记录；本文其余工具审计和服务器风险分析仍然有效。
+> 当前实施基线已改为“单 `aiagent` + gateway/runtime/PostgreSQL 三容器 Compose stack”。详见 [当前架构基线](../docs/ARCHITECTURE.md)。本文后续出现的 50 用户、固定并发、每用户 UID/worker、Model Proxy 和程序 allowlist 均是已放弃的旧路线，不是实施要求。
 
 ## 结论
 

@@ -1,67 +1,71 @@
-schema_version = 1
+schema_version = 2
 environment = "test"
 
 [operator]
 user = "zhangxueyou"
 source_dir = "/lv_home/agent-gateway-dev/codex-cc-connect"
 
+[service_account]
+user = "aiagent"
+group = "aiagent"
+create_new_account = false
+
 [legacy]
-runtime_user = "aiagent"
 unit = "ai-agent.service"
 config_dir = "/etc/ai-agent"
 state_dir = "/var/lib/ai-agent"
 project_mount = "/home/aiagent/projects"
 
-[gateway]
-runtime_user = "agentgw"
-runtime_group = "agentgw"
+[stack]
+test_project_name = "codex-cc-connect-test"
+production_project_name = "codex-cc-connect"
+compose_file = "deploy/compose.yaml"
 test_unit = "agent-gateway-test.service"
 production_unit = "agent-gateway.service"
-release_root = "/opt/agent-gateway/releases"
 config_root = "/etc/agent-gateway"
-state_root = "/var/lib/agent-gateway"
 runtime_root = "/lv_home/ai-agent"
-podman_graphroot = "/lv_home/ai-agent/runtime/agentgw/containers/storage"
-podman_runroot = "/run/agent-gateway/containers"
 
 [storage]
-base_project = "/lv_home/ai-agent/base/scholaraio"
-shared_data = "/lv_home/ai-agent/shared-data/libraries"
-workspaces = "/lv_home/ai-agent/workspaces"
-codex_homes = "/lv_home/ai-agent/codex"
-backup_staging = "/lv_home/ai-agent-backups"
-off_host_backup = "replace-me"
+users = "/lv_home/ai-agent/users"
+papers = "/lv_home/ai-agent/papers"
+postgres = "/lv_home/ai-agent/postgres"
+backups = "/lv_home/ai-agent/backups"
 
 [database]
-host = "127.0.0.1"
-port = 5432
+database = "agent_gateway"
 test_database = "agent_gateway_test"
-production_database = "agent_gateway"
-migrator_role = "agentgw_migrator"
-application_role = "agentgw_app"
+role = "aiagent"
+publish_host_port = false
+enable_rls = false
 
-[network]
-health_host = "127.0.0.1"
-health_port_test = 18080
-health_port_production = 8080
-metrics_host = "127.0.0.1"
-model_proxy_host = "replace-me-with-container-reachable-host"
-model_proxy_port = 18081
-deny_worker_public_egress = true
+[access]
+use_feishu_app_availability_scope = true
+maintain_gateway_allowlist = false
+auto_provision_users = true
+enable_group_chat = false
+
+[runtime]
+public_network = true
+project_read_write_delete = true
+papers_read_only = true
+per_job_container = false
+use_model_proxy = false
 
 [limits]
-per_user_running = 1
-per_user_queued = 2
-global_running_test = 1
-global_running_pilot = 4
+max_concurrent_jobs = 4
+max_queued_jobs = 100
 max_turn_seconds = 3600
-worker_cpu_percent = 150
-worker_memory_high_mib = 2048
-worker_memory_max_mib = 4096
-worker_tasks_max = 256
+runtime_cpu_limit = 8.0
+runtime_memory_limit_gib = 32
+runtime_pids_limit = 2048
 
-[privacy]
-content_retention_days = 30
+[observability]
+health_bind = "127.0.0.1"
+health_port_test = 18080
+health_port_production = 8080
 log_message_body = false
 log_external_identity = false
-backup_encryption_required = true
+
+[backup]
+retention_days = 14
+independent_copy = "replace-me"

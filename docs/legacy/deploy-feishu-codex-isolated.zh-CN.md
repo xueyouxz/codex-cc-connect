@@ -1,6 +1,6 @@
 # 历史文档：cc-connect + Codex + 飞书机器人隔离部署指南
 
-> 禁止直接执行。本文只用于理解和回滚现有 `aiagent`/cc-connect。新 `agent-gateway` 不使用本文的账号、目录、服务或 sudo 方案。特别禁止再次执行“临时授予 aiagent 完整 sudo”。当前实施规范见 [../../AGENTS.md](../../AGENTS.md) 和 [../ARCHITECTURE.md](../ARCHITECTURE.md)。
+> 禁止直接执行。本文只用于理解和回滚现有 `aiagent`/cc-connect。新 `agent-gateway` 继续使用 `aiagent` 宿主账号，但不复用本文的 Home 安装、旧配置、旧 Codex 状态、旧 unit 或 sudo 步骤。特别禁止再次执行“临时授予 aiagent 完整 sudo”。当前实施规范见 [../../AGENTS.md](../../AGENTS.md) 和 [../ARCHITECTURE.md](../ARCHITECTURE.md)。
 
 本文记录旧系统在 Ubuntu 22.04 x86_64 上的历史部署方式。
 

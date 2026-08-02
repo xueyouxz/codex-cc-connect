@@ -7,82 +7,89 @@
 按以下顺序读取：
 
 1. `README.md`
-2. `execution/status.yaml`
-3. `plans/feishu-multi-user-agent-mvp.md`
-4. `docs/ARCHITECTURE.md`
-5. `docs/CURRENT_STATE.md`
-6. 当前任务直接引用的配置、代码和证据
+2. `docs/REQUIREMENTS.md`
+3. `execution/status.yaml`
+4. `plans/feishu-multi-user-agent-mvp.md`
+5. `docs/ARCHITECTURE.md`
+6. `docs/CURRENT_STATE.md`
+7. 当前任务直接引用的配置、代码和证据
 
-`docs/legacy/` 和 `research/` 不是实施规范。发生冲突时，以执行计划和当前架构为准。
+`docs/legacy/` 和 `research/` 不是实施规范。发生冲突时，以需求、执行计划和当前架构为准。
 
-## 账号和运行身份
+## 账号与访问模型
 
-- `zhangxueyou`：开发和管理员操作身份。
-- `agentgw`：目标服务身份，无登录、无 sudo、无个人 Codex 凭据。
-- `aiagent`：旧 cc-connect 身份。除明确的现状收紧、备份、切换或回滚任务外，不修改其文件和服务。
-- worker：由 `agentgw` 使用 rootless Podman 启动；不能继承 `zhangxueyou` 或 gateway 的完整环境。
+- `zhangxueyou`：源码维护、实现和经批准的管理员操作。
+- `aiagent`：唯一服务账号，运行 rootless Compose stack；不创建 `agentgw` 或每用户 Linux 账号。
+- 飞书用户：由应用可用范围控制，首次私聊自动建立内部用户；gateway 不维护 allowlist。
+- PostgreSQL：首期使用一个 `aiagent` 角色，不拆迁移和运行双角色。
 
-不得把 `zhangxueyou` 作为 systemd 服务用户，不得向 `aiagent`、`agentgw` 或 worker 授予任意 sudo、Docker socket、Podman socket 或宿主 SSH Agent。
+不得把 `zhangxueyou` 作为服务用户，不得向 `aiagent` 授予任意 sudo、宿主 SSH Agent、rootful Docker socket 或其他用户的 Podman socket。`aiagent` 可以用自己的 rootless Podman 管理 stack，但该 socket 不得挂入 gateway 或 Runtime 容器。
 
-## 操作授权
-
-可直接执行：
+## 可直接执行
 
 - 读取仓库和脱敏系统状态。
-- 在当前任务范围内修改仓库文件。
-- 运行本地格式检查、静态检查和不接触生产密钥的测试。
-- 在明确的测试目录、测试数据库和测试 App 中执行非特权验证。
+- 修改当前任务范围内的仓库文件。
+- 运行本地测试、静态检查、Compose config 检查和不接触生产数据的测试容器。
+- 在明确的测试个人目录中创建、修改和删除测试文件。
+- 在测试 Runtime 中验证公网搜索、依赖下载和共享论文检索。
 
-必须先向人工管理员展示准确命令、目标、影响和回滚方法，并获得确认：
+## 需要人工管理员操作
 
-- 任何 `sudo`、包安装、用户或组变更、subuid/subgid、挂载、systemd、sudoers、防火墙、数据库角色或 `/etc`、`/opt` 写入。
-- 停止、启动、重启、mask、disable 或 enable 任一服务。
-- 读取或写入真实飞书、数据库、模型密钥。
-- 修改生产 App、生产 allowlist、生产数据库、生产 workspace 或执行切换和回滚。
-- 删除、覆盖、恢复或批量迁移数据。
+执行前必须给出准确命令、目标、影响、验收和回滚方法：
 
-未获确认时，生成 `--check`/dry-run 输出和待执行清单后停止。不得通过其他工具绕过批准。
+- sudo、包安装、挂载、systemd、用户/组、`/etc`、防火墙或宿主级 Podman 配置。
+- 输入或读取真实飞书、数据库、Codex/Provider 密钥。
+- 修改飞书应用权限、可用范围或生产配置。
+- 停止、启动、mask、disable、enable 生产服务或执行生产切换。
+- 删除、覆盖或恢复基础设施数据、备份、数据库和其他用户项目。
+
+用户通过 Codex 删除自己个人项目目录内的文件是产品能力，不需要服务器管理员逐次批准。交互式命令审批属于后续扩展，不是首期前提。
 
 ## 当前服务保护
 
-- `ai-agent.service` 是当前 cc-connect 生产消费者。
-- 在阶段 10 前不得将新 gateway 连接到同一个生产 App ID。
-- 技术验证和灰度必须使用独立测试 App、测试数据库、测试配置和 `agent-gateway-test.service`。
-- 切换时先停止旧消费者，再启动新消费者；失败时顺序相反。任一时刻只能有一个生产消费者。
+- `ai-agent.service` 是旧 cc-connect 生产消费者。
+- 开发和验收使用独立测试飞书 App、测试数据库和测试 Compose project。
+- 阶段 5 前不得把新 gateway 连接生产 App。
+- 切换时先停止旧消费者，再启动新 stack；回滚顺序相反。
 
-## 密钥和隐私
+## Runtime 要求
 
-- 不读取、打印、复制、提交或回显真实 secret 值。
-- secret 由人工管理员通过受限文件写入；仓库只保存 `.example`。
-- 扫描泄漏时默认只输出文件名和规则名，不输出命中的完整行。
-- 日志、fixture、报告和证据不得包含消息正文、完整飞书 payload、`open_id`/`chat_id`/tenant 明文、token、Cookie 或 API Key。
-- worker 环境使用 allowlist 构造，禁止 `inherit=all`。
-- 任何已发现的真实敏感内容先停止传播，记录文件路径，不在对话中复述。
+- `codex-runtime` 默认允许公网访问，可用于网络搜索、网站读取和依赖下载。
+- 个人项目目录可读写删除，共享论文库只读。
+- Runtime 不获得飞书 App Secret，不挂载管理员 Home、SSH Agent 或 Podman/Docker socket。
+- 不要求 ModelProxy、每任务容器、域名 allowlist 或仅模型端点网络。
+- 当前是少量可信内部用户模型，不宣称同一 `aiagent` UID 下存在强租户隔离。
 
-## 实施和证据
+## Codex 版本
 
+- Codex 可以独立更新到任意待验证版本，不与 gateway 依赖锁绑定。
+- 更新只替换 codex-runtime 镜像。
+- 每次更新记录实际版本，运行 Runtime 契约测试并保留上一镜像用于回滚。
+- 不因为版本不是预先固定值而阻止实现或部署。
+
+## 并发与恢复
+
+- 只使用全局 `MAX_CONCURRENT_JOBS` 和 `MAX_QUEUED_JOBS`。
+- 上限由真实服务器容量测试确定，可后续调整。
+- 不实现每用户并发配额，不承诺固定用户数。
+- queued 任务可恢复；已开始任务默认不自动从头重放，用户使用 `/retry`。
+
+## 密钥、日志和证据
+
+- 真实 env、密钥、飞书标识、消息正文和原始日志不得进入 Git。
+- 扫描泄漏只输出文件路径和规则，不输出匹配行。
+- 普通日志不记录完整 payload、prompt、模型正文、token 或 Cookie。
 - 一次只执行 `execution/status.yaml` 中的一个任务。
-- 开始前确认前一任务和阶段门禁证据已存在；技术闸门失败时停止后续实现。
-- 脚本必须支持 `--check` 或 dry-run；变更脚本重复运行不得破坏已有状态。
-- 所有占位符必须由受控配置解析；检测到 `<...>`、`replace-me` 或空版本时拒绝执行。
-- 每个任务在 `execution/evidence/<task-id>.md` 保存脱敏命令、结果、验收映射和剩余风险。
-- 完成任务后更新 `execution/status.yaml`。浏览器 localStorage、聊天结论或口头确认不能代替证据文件。
-- 代码任务运行聚焦测试；阶段验收运行完整测试、类型检查、格式检查和对应安全检查。
-- 不复制或 fork cc-connect 源码；只能把它作为旧系统和行为参考。
+- 每个完成任务写入 `execution/evidence/<task-id>.md` 并更新状态。
+- 浏览器进度或聊天结论不能代替证据。
 
-## 故障注入
+## Compose 与发布
 
-- 断网使用测试容器网络或故障代理。
-- 磁盘满使用受限 loopback 文件系统、配额目录或测试容器。
-- 挂载缺失使用独立 mount namespace 或测试挂载点。
-- 数据库故障使用测试实例或连接代理。
-- 禁止断开宿主网络、填满真实文件系统、卸载真实 `/lv_home` 或破坏当前 cc-connect。
-
-## 发布边界
-
-- 源码 checkout 与运行数据、配置、密钥、发布目录分离。
-- 发布物按版本写入 `/opt/agent-gateway/releases/<version>`，由 root 管理且对 `agentgw` 只读。
-- Python、SDK、Podman、PostgreSQL 和镜像必须解析为固定版本；生产镜像必须固定 digest。
-- Alembic 使用迁移角色，gateway 使用无 DDL 的运行角色。
+- 默认使用 rootless Podman Compose；兼容 Docker Compose 是可迁移 adapter。
+- stack 包含 `agent-gateway`、`codex-runtime`、`postgres`。
+- PostgreSQL 不发布公网端口；gateway 健康端口只绑定 loopback。
+- 源码、配置、运行数据和镜像构建上下文分离。
+- 脚本必须提供 `--check` 或 dry-run，发现占位符、错误环境或错误数据根时拒绝 apply。
+- 故障测试只作用于测试 stack，不断开宿主网络、不填满真实磁盘、不卸载真实 `/lv_home`。
 
 回答和记录使用简单、直接的中文，不重复问题，不做无关扩展。

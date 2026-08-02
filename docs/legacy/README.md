@@ -2,6 +2,8 @@
 
 本目录只保存当前 `aiagent`/cc-connect 的历史部署、账号和修复记录，用于理解现状和生产回滚。
 
+新 gateway 只复用 `aiagent` 这个宿主账号，不复用旧 Home 安装、配置、Codex 状态、数据目录或 unit。
+
 禁止把这些文档作为新 `agent-gateway` 的安装步骤。特别禁止：
 
 - 恢复 `aiagent ALL=(ALL) NOPASSWD: ALL`。

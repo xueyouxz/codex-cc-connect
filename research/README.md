@@ -4,6 +4,7 @@
 
 实施基线：
 
+- `../docs/REQUIREMENTS.md`
 - `../docs/ARCHITECTURE.md`
 - `../plans/feishu-multi-user-agent-mvp.md`
 - `../AGENTS.md`

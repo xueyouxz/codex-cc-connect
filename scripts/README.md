@@ -14,3 +14,15 @@
 - 故障注入默认只能作用于隔离测试资源。
 
 计划 HTML 中出现的 `scripts/*.sh` 是未来接口名称，不代表文件已经存在。
+
+计划中的主要入口：
+
+```text
+stack.sh             Compose config/check/up/down/status
+update-codex.sh      构建、验证、切换和回滚 codex-runtime
+backup-stack.sh      PostgreSQL 与 /lv_home/ai-agent 数据备份恢复
+capacity-test.sh     逐级提高全局并发并生成资源报告
+acceptance.sh        首期统一验收
+```
+
+Runtime 内的 Codex 可以删除当前用户个人项目文件；部署和备份脚本本身不得把整个 users 数据根作为递归删除目标。
