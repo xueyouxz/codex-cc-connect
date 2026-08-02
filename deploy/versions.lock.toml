@@ -1,0 +1,30 @@
+schema_version = 1
+resolved = false
+resolved_at = ""
+
+[python]
+required_minor = "3.12"
+exact_version = "replace-me"
+distribution = "replace-me"
+
+[gateway]
+lark_channel_sdk = "1.2.0"
+openai_codex = "0.144.4"
+aiohttp = "replace-me"
+sqlalchemy = "replace-me"
+alembic = "replace-me"
+
+[worker]
+codex_runtime_source = "openai-codex-cli-bin pinned by openai-codex 0.144.4"
+base_image = "replace-me"
+base_image_digest = "replace-me"
+
+[host]
+postgresql = "replace-me"
+podman = "replace-me"
+oci_runtime = "replace-me"
+
+[legacy_snapshot]
+cc_connect = "1.4.1"
+codex_cli = "0.146.0"
+node = "22.23.1"

@@ -1,0 +1,100 @@
+from __future__ import annotations
+
+import unittest
+
+from tools.sync_plan_html import expected_html, user_guide_mismatches
+from tools.validate_handoff import (
+    has_populated_secret,
+    has_real_external_identifier,
+    is_forbidden_sensitive_name,
+)
+
+
+class SyncPlanHtmlTests(unittest.TestCase):
+    def test_negative_phase_and_actor_counts_are_synchronized(self) -> None:
+        markdown = """# Plan
+## 阶段 -1：handoff
+| 顺序 | 操作主体 | 任务 |
+|---:|---|---|
+| -1.1 | Agent 操作 | audit |
+## 阶段 0：setup
+| 顺序 | 操作主体 | 任务 |
+|---:|---|---|
+| 0.1 | 用户操作 | approve |
+"""
+        html = """<script id="plan-source" type="text/plain">
+old
+  </script>
+const PLAN_COUNTS = Object.freeze({ phases: 1, tasks: 1, agent: 1, user: 0 });
+"""
+
+        result = expected_html(markdown, html)
+
+        self.assertIn(
+            "PLAN_COUNTS = Object.freeze({ phases: 2, tasks: 2, agent: 1, user: 1 })",
+            result,
+        )
+        self.assertIn("## 阶段 -1：handoff", result)
+
+    def test_user_guides_match_user_tasks(self) -> None:
+        markdown = """| 顺序 | 操作主体 | 任务 |
+|---:|---|---|
+| -1.1 | Agent 操作 | audit |
+| -1.2 | 用户操作 | upload |
+| 0.1 | 用户操作 | approve |
+"""
+        html = """const USER_GUIDES = {
+      "-1.2": {},
+      "0.1": {},
+    };"""
+
+        self.assertEqual(user_guide_mismatches(markdown, html), (set(), set()))
+
+    def test_user_guide_mismatches_are_reported(self) -> None:
+        markdown = """| 顺序 | 操作主体 | 任务 |
+|---:|---|---|
+| 0.1 | 用户操作 | approve |
+"""
+        html = """const USER_GUIDES = {
+      "9.9": {},
+    };"""
+
+        self.assertEqual(user_guide_mismatches(markdown, html), ({"0.1"}, {"9.9"}))
+
+
+class HandoffValidationTests(unittest.TestCase):
+    def test_explicit_secret_placeholders_are_allowed(self) -> None:
+        text = "\n".join(
+            (
+                "FEISHU_APP_SECRET=replace-me",
+                "ZJUTVIS_API_KEY=<REDACTED>",
+                "DATABASE_DSN=${DATABASE_DSN}",
+                "MODEL_PROXY_SIGNING_KEY=xxxxxxxx",
+                "IDENTITY_HASH_KEY=replace-me",
+                "FEISHU_APP_ID=cli_xxxxxxxxxxxxxxxx",
+                'app_secret = "${FEISHU_APP_SECRET}"',
+                "ZJUTVIS_API_KEY=请填写部署时使用的密钥",
+            )
+        )
+
+        self.assertFalse(has_populated_secret(text))
+
+    def test_populated_secret_is_rejected_without_returning_the_value(self) -> None:
+        self.assertTrue(has_populated_secret("FEISHU_APP_SECRET=actual-secret-value"))
+        self.assertTrue(has_populated_secret('identity_hash_key = "actual-secret-value"'))
+
+    def test_placeholder_external_identifier_is_allowed(self) -> None:
+        self.assertFalse(has_real_external_identifier("ou_xxxxxxxxxxxxxxxx"))
+
+    def test_non_placeholder_external_identifier_is_rejected(self) -> None:
+        identifier = "ou_" + "0123456789abcdef"
+        self.assertTrue(has_real_external_identifier(identifier))
+
+    def test_environment_file_names_are_rejected_except_examples(self) -> None:
+        self.assertTrue(is_forbidden_sensitive_name("agent-gateway.env"))
+        self.assertTrue(is_forbidden_sensitive_name("agent-gateway.env.local"))
+        self.assertFalse(is_forbidden_sensitive_name("agent-gateway.env.example"))
+
+
+if __name__ == "__main__":
+    unittest.main()

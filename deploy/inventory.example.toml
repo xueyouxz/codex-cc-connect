@@ -1,0 +1,67 @@
+schema_version = 1
+environment = "test"
+
+[operator]
+user = "zhangxueyou"
+source_dir = "/lv_home/agent-gateway-dev/codex-cc-connect"
+
+[legacy]
+runtime_user = "aiagent"
+unit = "ai-agent.service"
+config_dir = "/etc/ai-agent"
+state_dir = "/var/lib/ai-agent"
+project_mount = "/home/aiagent/projects"
+
+[gateway]
+runtime_user = "agentgw"
+runtime_group = "agentgw"
+test_unit = "agent-gateway-test.service"
+production_unit = "agent-gateway.service"
+release_root = "/opt/agent-gateway/releases"
+config_root = "/etc/agent-gateway"
+state_root = "/var/lib/agent-gateway"
+runtime_root = "/lv_home/ai-agent"
+podman_graphroot = "/lv_home/ai-agent/runtime/agentgw/containers/storage"
+podman_runroot = "/run/agent-gateway/containers"
+
+[storage]
+base_project = "/lv_home/ai-agent/base/scholaraio"
+shared_data = "/lv_home/ai-agent/shared-data/libraries"
+workspaces = "/lv_home/ai-agent/workspaces"
+codex_homes = "/lv_home/ai-agent/codex"
+backup_staging = "/lv_home/ai-agent-backups"
+off_host_backup = "replace-me"
+
+[database]
+host = "127.0.0.1"
+port = 5432
+test_database = "agent_gateway_test"
+production_database = "agent_gateway"
+migrator_role = "agentgw_migrator"
+application_role = "agentgw_app"
+
+[network]
+health_host = "127.0.0.1"
+health_port_test = 18080
+health_port_production = 8080
+metrics_host = "127.0.0.1"
+model_proxy_host = "replace-me-with-container-reachable-host"
+model_proxy_port = 18081
+deny_worker_public_egress = true
+
+[limits]
+per_user_running = 1
+per_user_queued = 2
+global_running_test = 1
+global_running_pilot = 4
+max_turn_seconds = 3600
+worker_cpu_percent = 150
+worker_memory_high_mib = 2048
+worker_memory_max_mib = 4096
+worker_tasks_max = 256
+
+[privacy]
+content_retention_days = 30
+log_message_body = false
+log_external_identity = false
+backup_encryption_required = true
