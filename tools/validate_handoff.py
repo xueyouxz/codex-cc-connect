@@ -48,9 +48,17 @@ CURRENT_MARKDOWN_FILES = frozenset(
         "src/README.md",
     }
 )
-EVIDENCE_MARKDOWN_RE = re.compile(
-    r"execution/evidence/(?:TEMPLATE|-?[0-9]+(?:\.[0-9]+)?)\.md"
+PLAN_TASK_RE = re.compile(
+    r"^\|\s*(-?\d+\.\d+)\s*\|\s*(?:用户操作|Agent 操作)\s*\|",
+    re.MULTILINE,
 )
+PLAN_PATH = ROOT / "plans/feishu-multi-user-agent-mvp.md"
+CURRENT_TASK_IDS = (
+    frozenset(PLAN_TASK_RE.findall(PLAN_PATH.read_text(encoding="utf-8")))
+    if PLAN_PATH.is_file()
+    else frozenset()
+)
+EVIDENCE_TASK_RE = re.compile(r"execution/evidence/(-?\d+\.\d+)\.md")
 FORBIDDEN_NAMES = {".env", "agent.env"}
 PRIVATE_ID_RE = re.compile(r"\b(?:ou|oc|on|om|cli)_[A-Za-z0-9]{16,}\b")
 SECRET_ASSIGNMENT_RE = re.compile(
@@ -270,9 +278,10 @@ def is_forbidden_sensitive_name(name: str) -> bool:
 
 
 def is_current_markdown_path(relative: str) -> bool:
-    return relative in CURRENT_MARKDOWN_FILES or bool(
-        EVIDENCE_MARKDOWN_RE.fullmatch(relative)
-    )
+    if relative in CURRENT_MARKDOWN_FILES or relative == "execution/evidence/TEMPLATE.md":
+        return True
+    evidence_match = EVIDENCE_TASK_RE.fullmatch(relative)
+    return bool(evidence_match and evidence_match.group(1) in CURRENT_TASK_IDS)
 
 
 def has_real_external_identifier(text: str) -> bool:
