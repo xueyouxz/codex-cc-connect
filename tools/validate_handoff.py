@@ -30,6 +30,27 @@ REQUIRED = (
     "src/README.md",
     "execution/status.yaml",
 )
+CURRENT_MARKDOWN_FILES = frozenset(
+    {
+        "AGENTS.md",
+        "README.md",
+        "containers/README.md",
+        "deploy/README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/EXTENSIBILITY.md",
+        "docs/REQUIREMENTS.md",
+        "docs/SCHOLARAIO_INTEGRATION.md",
+        "docs/SERVER_REVALIDATION.md",
+        "docs/UPLOAD_AND_HANDOFF.md",
+        "execution/README.md",
+        "plans/feishu-multi-user-agent-mvp.md",
+        "scripts/README.md",
+        "src/README.md",
+    }
+)
+EVIDENCE_MARKDOWN_RE = re.compile(
+    r"execution/evidence/(?:TEMPLATE|-?[0-9]+(?:\.[0-9]+)?)\.md"
+)
 FORBIDDEN_NAMES = {".env", "agent.env"}
 PRIVATE_ID_RE = re.compile(r"\b(?:ou|oc|on|om|cli)_[A-Za-z0-9]{16,}\b")
 SECRET_ASSIGNMENT_RE = re.compile(
@@ -248,6 +269,12 @@ def is_forbidden_sensitive_name(name: str) -> bool:
     )
 
 
+def is_current_markdown_path(relative: str) -> bool:
+    return relative in CURRENT_MARKDOWN_FILES or bool(
+        EVIDENCE_MARKDOWN_RE.fullmatch(relative)
+    )
+
+
 def has_real_external_identifier(text: str) -> bool:
     for match in PRIVATE_ID_RE.finditer(text):
         suffix = match.group(0).split("_", 1)[1]
@@ -359,15 +386,19 @@ def main() -> int:
     for path in ROOT.rglob("*"):
         if not path.is_file() or ".git" in path.parts:
             continue
+        relative = str(path.relative_to(ROOT))
+        if path.suffix == ".md" and not is_current_markdown_path(relative):
+            fail(f"unexpected markdown outside current document set: {relative}")
+            failures += 1
         data = path.read_bytes()
         if b"\x00" in data:
             continue
         text = data.decode("utf-8", errors="replace")
         if has_real_external_identifier(text):
-            fail(f"possible real external identifier: {path.relative_to(ROOT)}")
+            fail(f"possible real external identifier: {relative}")
             failures += 1
         if has_populated_secret(text):
-            fail(f"possible populated secret value: {path.relative_to(ROOT)}")
+            fail(f"possible populated secret value: {relative}")
             failures += 1
         if path.suffix == ".md":
             for target in MARKDOWN_LINK_RE.findall(text):
@@ -377,7 +408,7 @@ def main() -> int:
                 if not (path.parent / clean).resolve().exists():
                     fail(
                         "broken local link: "
-                        f"{path.relative_to(ROOT)} -> {target}"
+                        f"{relative} -> {target}"
                     )
                     failures += 1
 

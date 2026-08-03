@@ -37,7 +37,6 @@ systemctl is-active ai-agent.service
 systemctl is-enabled ai-agent.service
 systemctl show ai-agent.service \
   -p FragmentPath \
-  -p ExecStart \
   -p EnvironmentFiles \
   -p WorkingDirectory \
   -p User \

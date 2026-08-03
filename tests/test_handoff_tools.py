@@ -9,6 +9,7 @@ from tools.validate_handoff import (
     configuration_errors,
     has_populated_secret,
     has_real_external_identifier,
+    is_current_markdown_path,
     is_forbidden_sensitive_name,
 )
 
@@ -100,6 +101,12 @@ class HandoffValidationTests(unittest.TestCase):
         self.assertFalse(is_forbidden_sensitive_name("agent-gateway.env.example"))
         self.assertFalse(is_forbidden_sensitive_name("stack.env.example"))
         self.assertFalse(is_forbidden_sensitive_name("postgres.env.example"))
+
+    def test_only_current_markdown_paths_are_allowed(self) -> None:
+        self.assertTrue(is_current_markdown_path("docs/REQUIREMENTS.md"))
+        self.assertTrue(is_current_markdown_path("execution/evidence/-1.2.md"))
+        self.assertTrue(is_current_markdown_path("execution/evidence/0.1.md"))
+        self.assertFalse(is_current_markdown_path("docs/unrelated.md"))
 
     def test_current_deployment_templates_match_required_architecture(self) -> None:
         for relative in CONFIG_REQUIRED_SNIPPETS:
