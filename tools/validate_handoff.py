@@ -99,6 +99,114 @@ CONFIG_REQUIRED_SNIPPETS = {
         "egress: {}",
     ),
 }
+TOML_ALLOWED_LEAF_PATHS = {
+    "deploy/inventory.example.toml": frozenset(
+        {
+            "schema_version",
+            "environment",
+            "operator.user",
+            "operator.source_dir",
+            "service.user",
+            "service.group",
+            "current_consumer.unit",
+            "current_consumer.config_dir",
+            "current_consumer.state_dir",
+            "stack.test_project_name",
+            "stack.production_project_name",
+            "stack.compose_file",
+            "stack.test_unit",
+            "stack.production_unit",
+            "stack.config_root",
+            "storage.data_root",
+            "storage.scholaraio_root",
+            "storage.projects",
+            "storage.papers",
+            "storage.codex_npm",
+            "storage.codex_home",
+            "storage.postgres",
+            "storage.backups",
+            "scholaraio.repository",
+            "scholaraio.ref",
+            "database.database",
+            "database.test_database",
+            "database.role",
+            "access.use_feishu_app_availability_scope",
+            "access.auto_provision_users",
+            "limits.max_concurrent_codex_processes",
+            "limits.max_queued_jobs",
+            "limits.max_turn_seconds",
+            "limits.gateway_cpu_limit",
+            "limits.gateway_memory_limit_gib",
+            "limits.gateway_pids_limit",
+            "observability.health_bind",
+            "observability.health_port_test",
+            "observability.health_port_production",
+            "observability.log_message_body",
+            "observability.log_external_identity",
+            "backup.retention_days",
+            "backup.independent_copy",
+        }
+    ),
+    "deploy/versions.example.toml": frozenset(
+        {
+            "schema_version",
+            "codex.npm_package",
+            "codex.requested_version",
+            "codex.npm_prefix",
+            "codex.record_resolved_version",
+            "codex.restart_conversation_processes",
+            "codex.require_contract_smoke",
+            "codex.contract.checks",
+            "scholaraio.repository",
+            "scholaraio.commit",
+            "scholaraio.require_setup_check",
+            "scholaraio.require_workspace_contract",
+            "gateway.python",
+            "gateway.dependency_lock",
+            "images.gateway",
+            "images.postgres",
+        }
+    ),
+}
+ENV_ALLOWED_KEYS = {
+    "deploy/agent-gateway.env.example": frozenset(
+        {
+            "FEISHU_APP_ID",
+            "FEISHU_APP_SECRET",
+            "DATABASE_HOST",
+            "DATABASE_PORT",
+            "DATABASE_NAME",
+            "DATABASE_USER",
+            "DATABASE_PASSWORD",
+            "CODEX_BIN",
+            "CODEX_HOME",
+            "SCHOLARAIO_ROOT",
+            "SCHOLARAIO_CONFIG",
+        }
+    ),
+    "deploy/postgres.env.example": frozenset(
+        {"POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"}
+    ),
+    "deploy/stack.env.example": frozenset(
+        {
+            "COMPOSE_PROJECT_NAME",
+            "GATEWAY_ENV_FILE",
+            "POSTGRES_ENV_FILE",
+            "GATEWAY_IMAGE",
+            "POSTGRES_IMAGE",
+            "DATA_ROOT",
+            "SCHOLARAIO_ROOT",
+            "CODEX_NPM_ROOT",
+            "MAX_CONCURRENT_CODEX_PROCESSES",
+            "MAX_QUEUED_JOBS",
+            "GATEWAY_HEALTH_PORT",
+            "GATEWAY_CPU_LIMIT",
+            "GATEWAY_MEMORY_LIMIT",
+            "GATEWAY_PIDS_LIMIT",
+        }
+    ),
+}
+COMPOSE_EXPECTED_SERVICES = frozenset({"agent-gateway", "postgres"})
 CONFIG_FORBIDDEN_SNIPPETS = {
     "deploy/agent-gateway.env.example": (
         "FEISHU_ALLOWED_USER",
@@ -159,6 +267,51 @@ def has_populated_secret(text: str) -> bool:
     return False
 
 
+def toml_declared_leaf_paths(text: str) -> set[str]:
+    section = ""
+    paths: set[str] = set()
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        section_match = re.fullmatch(r"\[([A-Za-z0-9_.-]+)\]", stripped)
+        if section_match:
+            section = section_match.group(1)
+            continue
+        key_match = re.match(r"^([A-Za-z0-9_-]+)\s*=", stripped)
+        if key_match:
+            key = key_match.group(1)
+            paths.add(f"{section}.{key}" if section else key)
+    return paths
+
+
+def env_keys(text: str) -> set[str]:
+    keys = set()
+    for line in text.splitlines():
+        match = re.match(r"^([A-Z][A-Z0-9_]*)=", line.strip())
+        if match:
+            keys.add(match.group(1))
+    return keys
+
+
+def compose_service_names(text: str) -> set[str]:
+    names = set()
+    in_services = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent == 0:
+            in_services = stripped == "services:"
+            continue
+        if in_services and indent == 2:
+            match = re.fullmatch(r"([A-Za-z0-9_-]+):", stripped)
+            if match:
+                names.add(match.group(1))
+    return names
+
+
 def configuration_errors(relative: str, text: str) -> list[str]:
     errors = []
     for snippet in CONFIG_REQUIRED_SNIPPETS.get(relative, ()):
@@ -167,6 +320,19 @@ def configuration_errors(relative: str, text: str) -> list[str]:
     for snippet in CONFIG_FORBIDDEN_SNIPPETS.get(relative, ()):
         if snippet in text:
             errors.append(f"forbidden configuration marker: {relative}")
+
+    allowed_env = ENV_ALLOWED_KEYS.get(relative)
+    if allowed_env is not None and env_keys(text) != allowed_env:
+        errors.append(f"configuration schema mismatch: {relative}")
+
+    allowed_toml = TOML_ALLOWED_LEAF_PATHS.get(relative)
+    if allowed_toml is not None:
+        if toml_declared_leaf_paths(text) != allowed_toml:
+            errors.append(f"configuration schema mismatch: {relative}")
+
+    if relative == "deploy/compose.example.yaml":
+        if compose_service_names(text) != COMPOSE_EXPECTED_SERVICES:
+            errors.append(f"compose service set mismatch: {relative}")
     return errors
 
 

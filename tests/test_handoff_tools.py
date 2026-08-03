@@ -71,7 +71,7 @@ class HandoffValidationTests(unittest.TestCase):
             (
                 "FEISHU_APP_SECRET=replace-me",
                 "ZJUTVIS_API_KEY=<REDACTED>",
-                "LEGACY_SIGNING_KEY=replace-me",
+                "SERVICE_SIGNING_KEY=replace-me",
                 "DATABASE_DSN=${DATABASE_DSN}",
                 "IDENTITY_HASH_KEY=replace-me",
                 "FEISHU_APP_ID=cli_xxxxxxxxxxxxxxxx",
@@ -84,7 +84,7 @@ class HandoffValidationTests(unittest.TestCase):
 
     def test_populated_secret_is_rejected_without_returning_the_value(self) -> None:
         self.assertTrue(has_populated_secret("FEISHU_APP_SECRET=actual-secret-value"))
-        self.assertTrue(has_populated_secret("LEGACY_SIGNING_KEY=actual-secret-value"))
+        self.assertTrue(has_populated_secret("SERVICE_SIGNING_KEY=actual-secret-value"))
         self.assertTrue(has_populated_secret('identity_hash_key = "actual-secret-value"'))
 
     def test_placeholder_external_identifier_is_allowed(self) -> None:
@@ -105,6 +105,33 @@ class HandoffValidationTests(unittest.TestCase):
         for relative in CONFIG_REQUIRED_SNIPPETS:
             text = (ROOT / relative).read_text(encoding="utf-8")
             self.assertEqual(configuration_errors(relative, text), [], relative)
+
+    def test_extra_compose_service_is_rejected(self) -> None:
+        text = """services:
+  agent-gateway:
+  postgres:
+  unrelated-service:
+"""
+
+        errors = configuration_errors("deploy/compose.example.yaml", text)
+
+        self.assertTrue(any("service set mismatch" in error for error in errors))
+
+    def test_extra_environment_key_is_rejected(self) -> None:
+        relative = "deploy/agent-gateway.env.example"
+        text = (ROOT / relative).read_text(encoding="utf-8")
+
+        errors = configuration_errors(relative, text + "\nUNRELATED_SETTING=true\n")
+
+        self.assertTrue(any("schema mismatch" in error for error in errors))
+
+    def test_extra_toml_path_is_rejected(self) -> None:
+        relative = "deploy/inventory.example.toml"
+        text = (ROOT / relative).read_text(encoding="utf-8")
+
+        errors = configuration_errors(relative, text + "\n[unrelated]\nenabled = true\n")
+
+        self.assertTrue(any("schema mismatch" in error for error in errors))
 
 
 if __name__ == "__main__":

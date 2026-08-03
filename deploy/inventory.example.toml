@@ -11,8 +11,8 @@ group = "aiagent"
 
 [current_consumer]
 unit = "ai-agent.service"
-config_dir = "/etc/ai-agent"
-state_dir = "/var/lib/ai-agent"
+config_dir = "replace-me"
+state_dir = "replace-me"
 
 [stack]
 test_project_name = "codex-cc-connect-test"
