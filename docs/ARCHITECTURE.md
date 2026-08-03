@@ -220,9 +220,9 @@ postgres
 3. 按管理员确认的归属，把现有 `workspace/<name>/` 迁移到 `projects/<user-id>/<project-id>/`。
 4. 验证 ScholarAIO commit、数据布局、Codex 版本和数据库 revision。
 5. 启动 Compose，运行论文检索、项目创建和 Codex conversation smoke test。
-6. 停止旧飞书消费者后启动新 Gateway 生产连接。
+6. 停止当前飞书消费者后启动新 Gateway 生产连接。
 
-回滚时停止新 Gateway，恢复旧消费者，保留新 PostgreSQL 和 ScholarAIO 数据供排查。
+回滚时停止新 Gateway，恢复当前消费者，保留新 PostgreSQL 和 ScholarAIO 数据供排查。
 
 ## 12. 首期验收
 

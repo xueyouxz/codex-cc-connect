@@ -12,10 +12,8 @@
 4. `execution/status.yaml`
 5. `plans/feishu-multi-user-agent-mvp.md`
 6. `docs/ARCHITECTURE.md`
-7. `docs/CURRENT_STATE.md`
+7. `docs/SERVER_REVALIDATION.md`
 8. 当前任务直接引用的配置、代码和证据
-
-`docs/legacy/` 和 `research/` 只用于理解历史。
 
 ## 运行身份
 
@@ -45,10 +43,10 @@ Codex 在当前 conversation 绑定项目内的文件操作是产品能力。
 
 ## 当前服务保护
 
-- `ai-agent.service` 是旧 cc-connect 生产消费者。
+- `ai-agent.service` 是当前 cc-connect 生产消费者。
 - 开发和验收使用独立测试飞书 App、测试数据库和测试 Compose project。
 - 阶段 5 前新 Gateway 不连接生产 App。
-- 切换时先停止旧消费者，再启动新 Gateway；回滚顺序相反。
+- 切换时先停止当前消费者，再启动新 Gateway；回滚时恢复当前消费者。
 
 ## ScholarAIO 项目模型
 

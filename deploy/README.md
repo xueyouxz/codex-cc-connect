@@ -17,4 +17,4 @@ Compose 解析：
 podman compose --env-file <stack.env> -f <compose.yaml> config
 ```
 
-Codex 使用共享 npm prefix，通过 `npm install --global --prefix <prefix> @openai/codex@<version>` 安装。更新时先在测试 prefix 验证明确版本，再暂停新 conversation、停止旧进程、把已验证版本安装到当前 prefix、重建进程并恢复入口。
+Codex 使用共享 npm prefix，通过 `npm install --global --prefix <prefix> @openai/codex@<version>` 安装。更新时先在测试 prefix 验证明确版本，再暂停新 conversation、停止当前进程、把已验证版本安装到当前 prefix、重建进程并恢复入口。

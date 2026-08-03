@@ -2,7 +2,7 @@
 
 本仓库用于在目标服务器实现和部署飞书多用户 Codex Gateway。
 
-当前状态：实施前交付基线。仓库包含需求、ScholarAIO 集成模型、架构、执行计划、Compose 模板、服务器快照和证据规则。
+当前状态：实施前交付基线。仓库包含需求、ScholarAIO 集成模型、架构、执行计划、Compose 模板、服务器复核清单和证据规则。
 
 ## 阅读顺序
 
@@ -12,7 +12,7 @@
 4. [执行状态](execution/status.yaml)：当前唯一任务。
 5. [MVP 执行计划](plans/feishu-multi-user-agent-mvp.md)：实施与验收顺序。
 6. [当前架构](docs/ARCHITECTURE.md)：Gateway module、Codex 子进程、Compose 和数据设计。
-7. [服务器快照](docs/CURRENT_STATE.md)：需要重新验证的历史状态。
+7. [服务器复核清单](docs/SERVER_REVALIDATION.md)：任务 `-1.3` 的只读检查范围。
 8. [上传与接管](docs/UPLOAD_AND_HANDOFF.md)：服务器交接步骤。
 
 [HTML 计划查看器](plans/feishu-multi-user-agent-mvp.html) 用于浏览和复制 Agent Prompt。页面勾选只保存在浏览器，不构成验收证据。
@@ -31,7 +31,7 @@
 ## 目录
 
 ```text
-docs/          需求、ScholarAIO 映射、架构、扩展分析和服务器快照
+docs/          需求、ScholarAIO 映射、架构、扩展分析和服务器复核清单
 plans/         权威执行计划及 HTML 查看器
 deploy/        Compose、环境、版本和服务器 inventory 模板
 containers/    Gateway 镜像入口说明
@@ -39,7 +39,6 @@ src/           Gateway module 布局
 execution/     当前状态和脱敏证据
 scripts/       部署、Codex npm 更新、备份和验收脚本入口
 tools/         计划同步和交付校验工具
-research/      非规范性调研和归档方案
 ```
 
 服务器 Gateway checkout：

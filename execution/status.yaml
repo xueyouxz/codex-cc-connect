@@ -1,6 +1,6 @@
 schema_version: 1
 plan: plans/feishu-multi-user-agent-mvp.md
-plan_revision: 2026-08-02-scholaraio-npm-process-1
+plan_revision: 2026-08-03-current-docs-only-1
 environment: handoff
 current_stage: -1
 current_task: "-1.2"
@@ -9,7 +9,7 @@ completed_tasks:
   - "-1.1"
 blocked_tasks: []
 stage_approvals: {}
-last_updated_at: "2026-08-02T21:32:33+08:00"
+last_updated_at: "2026-08-03T22:51:53+08:00"
 last_updated_by: "local-codex"
 notes:
   - "下一步由 zhangxueyou 上传 Git checkout，并记录 -1.2 证据。"

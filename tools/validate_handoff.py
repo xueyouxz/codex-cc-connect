@@ -14,7 +14,7 @@ REQUIRED = (
     "AGENTS.md",
     "docs/REQUIREMENTS.md",
     "docs/SCHOLARAIO_INTEGRATION.md",
-    "docs/CURRENT_STATE.md",
+    "docs/SERVER_REVALIDATION.md",
     "docs/ARCHITECTURE.md",
     "docs/EXTENSIBILITY.md",
     "docs/UPLOAD_AND_HANDOFF.md",
@@ -30,8 +30,7 @@ REQUIRED = (
     "src/README.md",
     "execution/status.yaml",
 )
-FORBIDDEN_PATHS = ("deploy/codex-runtime.env.example",)
-FORBIDDEN_NAMES = {"部署服务器状态-a6000", ".env", "agent.env"}
+FORBIDDEN_NAMES = {".env", "agent.env"}
 PRIVATE_ID_RE = re.compile(r"\b(?:ou|oc|on|om|cli)_[A-Za-z0-9]{16,}\b")
 SECRET_ASSIGNMENT_RE = re.compile(
     r"(?im)^\s*(?:"
@@ -104,36 +103,17 @@ CONFIG_FORBIDDEN_SNIPPETS = {
     "deploy/agent-gateway.env.example": (
         "FEISHU_ALLOWED_USER",
         "FEISHU_ALLOWED_CHAT",
-        "RUNTIME_URL",
-        "CODEX_PROVIDER_CONFIG",
-        "MODEL_PROXY",
     ),
-    "deploy/inventory.example.toml": (
-        "maintain_gateway_allowlist",
-        "per_job_container",
-        "agentgw",
-        'users = "/lv_home/ai-agent/users"',
-        "max_concurrent_jobs",
-    ),
-    "deploy/versions.example.toml": ("codex_runtime", "runtime_image"),
     "deploy/postgres.env.example": (
         "FEISHU_APP_ID",
         "FEISHU_APP_SECRET",
-        "CODEX_PROVIDER_CONFIG",
     ),
     "deploy/stack.env.example": (
         "FEISHU_APP_SECRET",
         "DATABASE_PASSWORD",
         "POSTGRES_PASSWORD",
-        "CODEX_PROVIDER_CONFIG",
-        "RUNTIME_ENV_FILE",
-        "CODEX_RUNTIME_IMAGE",
     ),
     "deploy/compose.example.yaml": (
-        "STACK_ENV_FILE",
-        "codex-runtime:",
-        "RUNTIME_ENV_FILE",
-        "CODEX_RUNTIME_IMAGE",
         "docker.sock",
         "podman.sock",
         "network_mode: host",
@@ -195,11 +175,6 @@ def main() -> int:
     for relative in REQUIRED:
         if not (ROOT / relative).is_file():
             fail(f"missing required file: {relative}")
-            failures += 1
-
-    for relative in FORBIDDEN_PATHS:
-        if (ROOT / relative).exists():
-            fail(f"obsolete file present: {relative}")
             failures += 1
 
     for relative in CONFIG_REQUIRED_SNIPPETS:
