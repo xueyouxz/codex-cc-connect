@@ -32,4 +32,4 @@ dependency_lock = "requirements.lock"
 
 [images]
 gateway = "replace-me"
-postgres = "postgres:17"
+postgres = "docker.io/library/postgres:17"

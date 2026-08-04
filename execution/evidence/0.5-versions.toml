@@ -1,0 +1,29 @@
+schema_version = 1
+recorded_at = "2026-08-04T23:35:41+08:00"
+
+[scholaraio]
+repository = "https://github.com/xueyouxz/scholaraio.git"
+commit = "62a79ded526889e9dd9b0524926a597ad9631f64"
+source = "/home/aiagent/projects/scholaraio"
+deployment = "/lv_home/ai-agent/scholaraio"
+
+[codex]
+requested_version = "admin-managed-current"
+resolved_version = "0.146.0"
+npm_prefix = "/lv_home/ai-agent/codex-npm"
+platform_package = "0.146.0-linux-x64"
+
+[images.postgres]
+reference = "docker.io/library/postgres:17"
+platform = "linux/amd64"
+id = "f9cab62aaf3471220dcbdeea5a686fca1c7f9e99621db14fdaebceaffe7a8f24"
+
+[images.node]
+reference = "docker.io/library/node:22-bookworm-slim"
+platform = "linux/amd64"
+id = "3e7aa5bf2da224db794761c07ca86f99995816dd00796784e84d98eb2321dff4"
+
+[images.gateway_probe]
+reference = "localhost/agent-gateway:stage0-test"
+platform = "linux/amd64"
+id = "06d5ce6ac0bb82157a1faa94f8919099cd6b7077ee6a4ab4be34f5f0180c224e"

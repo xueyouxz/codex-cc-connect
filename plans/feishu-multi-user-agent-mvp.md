@@ -63,7 +63,7 @@
 | 0.2 | Agent 操作 | 解析 Gateway checkout、镜像交付方式、Podman/Compose 版本兼容性、ScholarAIO root、Codex npm prefix、端口和初始全局上限 | 生成可执行 inventory | 明确 Ubuntu 22.04 上采用的 Podman 和 Compose provider；服务器实例配置无占位符；`aiagent` 无需遍历维护者 Home 或使用经批准的可读构建上下文；路径不覆盖当前数据 |
 | 0.3 | 用户操作 | 确认复用当前生产飞书 App，并冻结阶段 5 前的断开策略 | 保护当前消费者 | 新 Gateway 在阶段 5 前没有生产 App 真实凭据且不启动飞书连接；前置验收使用非飞书测试入口 |
 | 0.4 | 用户操作 | 写入测试 Gateway、PostgreSQL、ScholarAIO 和 Codex/Provider 配置 | 让测试配置位于仓库外 | 飞书连接保持禁用且没有生产 App 真实值；其他受限文件权限正确；仓库和日志不存在真实值 |
-| 0.5 | Agent 操作 | 校验镜像可用性、Compose provider、网络、挂载、healthcheck 和 npm 可执行文件 | 验证部署结构 | `aiagent` 的 rootless image store 可解析 Gateway 镜像；明确的 Compose 命令和版本通过 config；PostgreSQL 只在内部网络；Gateway 可见 ScholarAIO、projects 和 Codex npm prefix |
+| 0.5 | Agent 操作 | 构建并校验阶段 0 Gateway probe 镜像、Compose provider、网络、挂载、healthcheck 和 npm 可执行文件 | 验证部署结构 | `aiagent` 的 rootless image store 可解析非生产 probe 镜像；明确的 Compose 命令和版本通过 config；PostgreSQL 只在内部网络；probe 可见 ScholarAIO、projects 和 Codex npm prefix；阶段 1 仍实现正式 Gateway 镜像 |
 | 0.6 | 用户操作 | 审核 dry-run 后运行最小 rootless Compose 验证 | 验证真实 `aiagent` 环境 | Gateway/PostgreSQL 可启停；Gateway 可启动一个测试 Codex 进程并写入测试项目 |
 | 0.7 | Agent 操作 | 汇总技术闸门并记录 go/no-go | 关闭部署不确定性 | Compose、npm、ScholarAIO、文件系统、网络、端口和回滚结果明确 |
 

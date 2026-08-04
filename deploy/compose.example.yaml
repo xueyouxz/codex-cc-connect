@@ -2,7 +2,7 @@ name: ${COMPOSE_PROJECT_NAME:?set COMPOSE_PROJECT_NAME}
 
 services:
   postgres:
-    image: ${POSTGRES_IMAGE:-postgres:17}
+    image: ${POSTGRES_IMAGE:-docker.io/library/postgres:17}
     restart: unless-stopped
     env_file:
       - ${POSTGRES_ENV_FILE:?set POSTGRES_ENV_FILE}

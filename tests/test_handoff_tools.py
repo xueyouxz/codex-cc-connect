@@ -6,12 +6,14 @@ from tools.sync_plan_html import expected_html, user_guide_mismatches
 from tools.summarize_compose_config import summary_lines
 from tools.validate_handoff import (
     CONFIG_REQUIRED_SNIPPETS,
+    PROBE_REQUIRED_SNIPPETS,
     ROOT,
     configuration_errors,
     has_populated_secret,
     has_real_external_identifier,
     is_current_markdown_path,
     is_forbidden_sensitive_name,
+    probe_errors,
 )
 
 
@@ -209,6 +211,39 @@ class ComposeSummaryTests(unittest.TestCase):
         self.assertNotIn("secret-value", output)
         self.assertNotIn("POSTGRES_PASSWORD", output)
         self.assertNotIn("ZJUTVIS_API_KEY", output)
+
+
+class Stage0ProbeTests(unittest.TestCase):
+    def test_probe_files_match_required_contract(self) -> None:
+        for relative in PROBE_REQUIRED_SNIPPETS:
+            text = (ROOT / relative).read_text(encoding="utf-8")
+            self.assertEqual(probe_errors(relative, text), [], relative)
+
+    def test_probe_containerfile_does_not_embed_runtime_configuration(self) -> None:
+        text = (ROOT / "containers/stage0-probe.Containerfile").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertNotIn("FEISHU_APP_ID", text)
+        self.assertNotIn("FEISHU_APP_SECRET", text)
+        self.assertNotIn("ZJUTVIS_API_KEY", text)
+        self.assertIn("ARG NODE_IMAGE=docker.io/library/node:22-bookworm-slim", text)
+        self.assertIn("FROM ${NODE_IMAGE}", text)
+
+    def test_prepare_script_does_not_start_compose(self) -> None:
+        text = (ROOT / "scripts/prepare-stage0-artifacts.sh").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("config -q", text)
+        self.assertIn('find "$SCHOLARAIO_TARGET" -mindepth 1', text)
+        self.assertIn("BLOCKED: PRELOAD_POSTGRES_IMAGE", text)
+        self.assertIn("BLOCKED: PRELOAD_NODE_IMAGE", text)
+        self.assertIn("podman build --pull=false", text)
+        self.assertNotIn("podman pull", text)
+        self.assertNotIn(" compose up", text)
+        self.assertNotIn("npm install", text)
+        self.assertNotIn("FEISHU_APP_SECRET", text)
 
 
 if __name__ == "__main__":

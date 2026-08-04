@@ -20,6 +20,7 @@ REQUIRED = (
     "docs/UPLOAD_AND_HANDOFF.md",
     "plans/feishu-multi-user-agent-mvp.md",
     "plans/feishu-multi-user-agent-mvp.html",
+    "scripts/prepare-stage0-artifacts.sh",
     "deploy/inventory.example.toml",
     "deploy/versions.example.toml",
     "deploy/stack.env.example",
@@ -30,6 +31,9 @@ REQUIRED = (
     "deploy/postgres.env.example",
     "deploy/compose.example.yaml",
     "containers/README.md",
+    "containers/stage0-probe.Containerfile",
+    "containers/stage0-probe/server.mjs",
+    "containers/stage0-probe/gateway-healthcheck",
     "src/README.md",
     "execution/status.yaml",
 )
@@ -126,6 +130,7 @@ CONFIG_REQUIRED_SNIPPETS = {
         "GATEWAY_ENV_FILE=",
         "POSTGRES_ENV_FILE=",
         "PROVIDER_ENV_FILE=",
+        "POSTGRES_IMAGE=docker.io/library/postgres:17",
         "POSTGRES_DATA_ROOT=/lv_home/ai-agent/postgres-test",
         "SCHOLARAIO_ROOT=/lv_home/ai-agent/scholaraio",
         "CODEX_NPM_ROOT=/lv_home/ai-agent/codex-npm",
@@ -155,6 +160,24 @@ CONFIG_REQUIRED_SNIPPETS = {
         "pids_limit:",
         "internal: true",
         "egress: {}",
+    ),
+}
+PROBE_REQUIRED_SNIPPETS = {
+    "containers/stage0-probe.Containerfile": (
+        "ARG NODE_IMAGE=docker.io/library/node:22-bookworm-slim",
+        "FROM ${NODE_IMAGE}",
+        "COPY stage0-probe/server.mjs /app/server.mjs",
+        "COPY stage0-probe/gateway-healthcheck /app/bin/gateway-healthcheck",
+        'CMD ["node", "/app/server.mjs"]',
+    ),
+    "containers/stage0-probe/server.mjs": (
+        'request.url === "/healthz"',
+        'process.env.FEISHU_CONNECTION_ENABLED === "false"',
+        'server.listen(8080, "0.0.0.0")',
+    ),
+    "containers/stage0-probe/gateway-healthcheck": (
+        "http://127.0.0.1:8080/healthz",
+        "response.statusCode === 200",
     ),
 }
 TOML_ALLOWED_LEAF_PATHS = {
@@ -410,6 +433,14 @@ def configuration_errors(relative: str, text: str) -> list[str]:
     return errors
 
 
+def probe_errors(relative: str, text: str) -> list[str]:
+    return [
+        f"missing required stage-0 probe marker: {relative}"
+        for snippet in PROBE_REQUIRED_SNIPPETS.get(relative, ())
+        if snippet not in text
+    ]
+
+
 def main() -> int:
     failures = 0
     for relative in REQUIRED:
@@ -422,6 +453,14 @@ def main() -> int:
         if not path.is_file():
             continue
         for error in configuration_errors(relative, path.read_text(encoding="utf-8")):
+            fail(error)
+            failures += 1
+
+    for relative in PROBE_REQUIRED_SNIPPETS:
+        path = ROOT / relative
+        if not path.is_file():
+            continue
+        for error in probe_errors(relative, path.read_text(encoding="utf-8")):
             fail(error)
             failures += 1
 
