@@ -7,7 +7,7 @@ services:
     env_file:
       - ${POSTGRES_ENV_FILE:?set POSTGRES_ENV_FILE}
     volumes:
-      - ${DATA_ROOT}/postgres:/var/lib/postgresql/data
+      - ${POSTGRES_DATA_ROOT:?set POSTGRES_DATA_ROOT}:/var/lib/postgresql/data
     networks:
       - control
     healthcheck:
@@ -21,16 +21,19 @@ services:
     restart: unless-stopped
     env_file:
       - ${GATEWAY_ENV_FILE:?set GATEWAY_ENV_FILE}
+      - ${PROVIDER_ENV_FILE:?set PROVIDER_ENV_FILE}
     environment:
-      MAX_CONCURRENT_CODEX_PROCESSES: ${MAX_CONCURRENT_CODEX_PROCESSES:-4}
-      MAX_QUEUED_JOBS: ${MAX_QUEUED_JOBS:-100}
+      MAX_CONCURRENT_CODEX_PROCESSES: ${MAX_CONCURRENT_CODEX_PROCESSES:-2}
+      MAX_QUEUED_JOBS: ${MAX_QUEUED_JOBS:-20}
     volumes:
       - ${CODEX_NPM_ROOT}:/opt/codex:ro
-      - ${DATA_ROOT}/codex-home:/data/codex-home:rw
+      - ${CODEX_HOME_ROOT}:/data/codex-home:rw
+      - ${CODEX_CONFIG_FILE:?set CODEX_CONFIG_FILE}:/data/codex-home/config.toml:ro
       - ${SCHOLARAIO_ROOT}:/srv/scholaraio:ro
       - ${SCHOLARAIO_ROOT}/data:/srv/scholaraio/data:rw
       - ${SCHOLARAIO_ROOT}/data/libraries/papers:/srv/scholaraio/data/libraries/papers:ro
       - ${SCHOLARAIO_ROOT}/projects:/srv/scholaraio/projects:rw
+      - ${SCHOLARAIO_CONFIG_FILE:?set SCHOLARAIO_CONFIG_FILE}:/etc/agent-gateway/scholaraio.yaml:ro
     networks:
       - control
       - egress
@@ -39,7 +42,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    cpus: ${GATEWAY_CPU_LIMIT:-8}
     mem_limit: ${GATEWAY_MEMORY_LIMIT:-32g}
     pids_limit: ${GATEWAY_PIDS_LIMIT:-2048}
     healthcheck:

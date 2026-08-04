@@ -115,6 +115,26 @@ class HandoffValidationTests(unittest.TestCase):
             text = (ROOT / relative).read_text(encoding="utf-8")
             self.assertEqual(configuration_errors(relative, text), [], relative)
 
+    def test_test_gateway_does_not_require_feishu_credentials(self) -> None:
+        text = (ROOT / "deploy/agent-gateway.env.example").read_text(encoding="utf-8")
+
+        self.assertIn("FEISHU_CONNECTION_ENABLED=false", text)
+        self.assertNotIn("FEISHU_APP_ID", text)
+        self.assertNotIn("FEISHU_APP_SECRET", text)
+
+    def test_compose_uses_host_cpu_quota_instead_of_cpus(self) -> None:
+        text = (ROOT / "deploy/compose.example.yaml").read_text(encoding="utf-8")
+
+        self.assertNotIn("cpus:", text)
+        self.assertIn("mem_limit:", text)
+        self.assertIn("pids_limit:", text)
+
+    def test_test_and_production_postgres_paths_are_distinct(self) -> None:
+        text = (ROOT / "deploy/inventory.example.toml").read_text(encoding="utf-8")
+
+        self.assertIn('postgres_test = "/lv_home/ai-agent/postgres-test"', text)
+        self.assertIn('postgres_production = "/lv_home/ai-agent/postgres"', text)
+
     def test_extra_compose_service_is_rejected(self) -> None:
         text = """services:
   agent-gateway:

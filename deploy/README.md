@@ -5,11 +5,16 @@
 - `inventory.example.toml`：服务器身份、路径、ScholarAIO checkout 和容量基线。
 - `versions.example.toml`：Codex npm、ScholarAIO、Gateway 和镜像版本记录。
 - `stack.env.example`：Compose 镜像、挂载路径和全局容量参数。
-- `agent-gateway.env.example`：飞书、数据库、Codex 和 ScholarAIO 运行配置。
+- `agent-gateway.env.example`：禁用飞书连接的测试 Gateway 运行配置。
+- `provider.env.example`：Codex Provider 密钥键模板。
+- `codex-config.example.toml`：Codex model/provider 配置模板。
+- `scholaraio-config.example.yaml`：ScholarAIO 数据和项目根配置模板。
 - `postgres.env.example`：PostgreSQL 初始化配置。
 - `compose.example.yaml`：`agent-gateway` 和 `postgres` 容器模板。
 
-服务器实例配置位于受限目录，不提交回仓库。测试与生产使用不同 `COMPOSE_PROJECT_NAME`。
+服务器实例配置位于受限目录 `/etc/agent-gateway`，不提交回仓库。测试与生产使用不同 `COMPOSE_PROJECT_NAME` 和 PostgreSQL 数据目录。阶段 5 前测试 Gateway 设置 `FEISHU_CONNECTION_ENABLED=false`，不配置飞书 App ID 或 App Secret。
+
+rootless 容器保留 `mem_limit` 和 `pids_limit`。CPU 不使用 Compose `cpus` 字段，由宿主 `user-1036.slice` 的 `CPUQuota=800%` 统一限制。
 
 Compose 解析：
 

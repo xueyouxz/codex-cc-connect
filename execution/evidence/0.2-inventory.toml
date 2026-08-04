@@ -75,8 +75,9 @@ source = "stage-4-capacity-test"
 configured = false
 
 [protection]
-use_separate_test_feishu_app = true
+use_separate_test_feishu_app = false
 connect_production_app_before_stage_5 = false
+test_feishu_connection_enabled = false
 log_message_body = false
 log_external_identity = false
 

@@ -1,0 +1,8 @@
+model_provider = "zjutvis"
+model = "replace-me"
+
+[model_providers.zjutvis]
+name = "ZJUTVIS"
+base_url = "replace-me"
+env_key = "ZJUTVIS_API_KEY"
+wire_api = "responses"

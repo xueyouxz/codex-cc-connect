@@ -1,4 +1,4 @@
-schema_version = 3
+schema_version = 4
 environment = "test"
 
 [operator]
@@ -29,7 +29,8 @@ projects = "/lv_home/ai-agent/scholaraio/projects"
 papers = "/lv_home/ai-agent/scholaraio/data/libraries/papers"
 codex_npm = "/lv_home/ai-agent/codex-npm"
 codex_home = "/lv_home/ai-agent/codex-home"
-postgres = "/lv_home/ai-agent/postgres"
+postgres_test = "/lv_home/ai-agent/postgres-test"
+postgres_production = "/lv_home/ai-agent/postgres"
 backups = "/lv_home/ai-agent/backups"
 
 [scholaraio]
@@ -44,14 +45,16 @@ role = "aiagent"
 [access]
 use_feishu_app_availability_scope = true
 auto_provision_users = true
+feishu_connection_enabled = false
 
 [limits]
-max_concurrent_codex_processes = 4
-max_queued_jobs = 100
+max_concurrent_codex_processes = 2
+max_queued_jobs = 20
 max_turn_seconds = 3600
-gateway_cpu_limit = 8.0
 gateway_memory_limit_gib = 32
 gateway_pids_limit = 2048
+host_cpu_control = "user-1036.slice"
+host_cpu_quota = "800%"
 
 [observability]
 health_bind = "127.0.0.1"
