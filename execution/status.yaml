@@ -1,23 +1,32 @@
 schema_version: 1
 plan: plans/feishu-multi-user-agent-mvp.md
 plan_revision: 2026-08-04-server-gap-analysis-1
-environment: handoff
-current_stage: -1
-current_task: "-1.5"
+environment: stage-0
+current_stage: 0
+current_task: "0.1"
 current_status: pending
 completed_tasks:
   - "-1.1"
   - "-1.2"
   - "-1.3"
   - "-1.4"
+  - "-1.5"
+  - "-1.6"
+  - "-1.7"
 blocked_tasks: []
-stage_approvals: {}
-last_updated_at: "2026-08-04T20:19:45+08:00"
+stage_approvals:
+  "-1":
+    status: approved
+    approved_by: "zhangxueyou"
+    approved_at: "2026-08-04T20:39:15+08:00"
+    evidence: execution/evidence/-1.7.md
+last_updated_at: "2026-08-04T20:39:15+08:00"
 last_updated_by: "server-codex"
 notes:
-  - "zhangxueyou 已确认 checkout 上传到 /home/zhangxueyou/codex-cc-connect；服务器 HEAD 为 42baf06f303dd36061d6ea865508c9312318c30a。"
+  - "阶段 -1 已由管理员批准完成；当前进入阶段 0，唯一任务为 0.1。"
   - "/home/zhangxueyou 权限为 0750，aiagent 不在 zhangxueyou 组；阶段 0 必须确定镜像构建或导入方式，不放宽整个 Home 权限。"
-  - "任务 -1.4 已完成；当前唯一任务为 -1.5 的管理员备份和飞书可用范围确认。"
+  - "任务 -1.5 已完成；当前消费者受限备份校验通过，服务保持 active 且 NRestarts=0。"
+  - "生产飞书机器人当前仅开发者本人可使用；确认过程中未修改应用配置。"
   - "阶段 0 首要技术闸门是验证 Ubuntu 22.04 上的 Podman/Compose provider 组合。"
   - "当前 ai-agent.service active/enabled，复核期间未启停或重启。"
   - "Podman、ScholarAIO、共享 Codex prefix、PostgreSQL client 和计划运行目录尚未就绪。"
