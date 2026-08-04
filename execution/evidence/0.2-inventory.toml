@@ -1,0 +1,85 @@
+schema_version = 1
+generated_at = "2026-08-04T20:50:30+08:00"
+environment = "target-server-draft"
+deployment_status = "no-go-until-rootless-runtime-validation"
+
+[operator]
+user = "zhangxueyou"
+source_checkout = "/home/zhangxueyou/codex-cc-connect"
+
+[service]
+user = "aiagent"
+group = "aiagent"
+uid = 1036
+home = "/home/aiagent"
+codex_home = "/lv_home/ai-agent/codex-home"
+
+[current_consumer]
+unit = "ai-agent.service"
+config_dir = "/etc/ai-agent"
+state_dir = "/opt/ai-agent"
+
+[runtime]
+os = "Ubuntu 22.04.5 LTS"
+architecture = "x86_64"
+podman_candidate = "3.4.4+ds1-1ubuntu1.22.04.3"
+compose_provider = "/usr/bin/docker compose"
+compose_provider_version = "2.32.1"
+podman_socket = "/run/user/1036/podman/podman.sock"
+rootless_subuid_start = 820896
+rootless_subuid_count = 65536
+rootless_subgid_start = 820896
+rootless_subgid_count = 65536
+linger_required = true
+
+[gateway_image]
+delivery = "temporary-build-context"
+build_context = "/lv_home/ai-agent/build/agent-gateway"
+image_name = "localhost/agent-gateway:stage0-test"
+source_checkout_mounted_at_runtime = false
+
+[stack]
+compose_file = "/etc/agent-gateway/compose.yaml"
+config_root = "/etc/agent-gateway"
+test_project_name = "codex-cc-connect-test"
+production_project_name = "codex-cc-connect"
+test_health_bind = "127.0.0.1"
+test_health_port = 18080
+production_health_bind = "127.0.0.1"
+production_health_port = 8080
+
+[storage]
+data_root = "/lv_home/ai-agent"
+scholaraio_root = "/lv_home/ai-agent/scholaraio"
+papers = "/lv_home/ai-agent/scholaraio/data/libraries/papers"
+projects = "/lv_home/ai-agent/scholaraio/projects"
+codex_npm_prefix = "/lv_home/ai-agent/codex-npm"
+codex_home = "/lv_home/ai-agent/codex-home"
+postgres_test = "/lv_home/ai-agent/postgres-test"
+postgres_production = "/lv_home/ai-agent/postgres"
+backups = "/lv_home/ai-agent/backups"
+restricted_config = "/etc/agent-gateway"
+
+[database]
+test_database = "agent_gateway_test"
+production_database = "agent_gateway"
+role = "aiagent"
+publish_host_port = false
+
+[limits.test]
+max_concurrent_codex_processes = 2
+max_queued_jobs = 20
+
+[limits.production]
+source = "stage-4-capacity-test"
+configured = false
+
+[protection]
+use_separate_test_feishu_app = true
+connect_production_app_before_stage_5 = false
+log_message_body = false
+log_external_identity = false
+
+[backup]
+root = "/lv_home/ai-agent/backups"
+restricted_admin_copy = "/lv_home/ai-agent/backups/admin"
