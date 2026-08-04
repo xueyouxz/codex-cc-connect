@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 
 from tools.sync_plan_html import expected_html, user_guide_mismatches
+from tools.summarize_compose_config import summary_lines
 from tools.validate_handoff import (
     CONFIG_REQUIRED_SNIPPETS,
     ROOT,
@@ -161,6 +162,53 @@ class HandoffValidationTests(unittest.TestCase):
         errors = configuration_errors(relative, text + "\n[unrelated]\nenabled = true\n")
 
         self.assertTrue(any("schema mismatch" in error for error in errors))
+
+
+class ComposeSummaryTests(unittest.TestCase):
+    def test_summary_reports_structure_without_environment_values(self) -> None:
+        configuration = {
+            "name": "codex-cc-connect-test",
+            "networks": {"control": {"internal": True}, "egress": {}},
+            "services": {
+                "postgres": {
+                    "environment": {"POSTGRES_PASSWORD": "secret-value"},
+                    "networks": {"control": None},
+                    "volumes": [
+                        {
+                            "source": "/lv_home/ai-agent/postgres-test",
+                            "target": "/var/lib/postgresql/data",
+                            "read_only": False,
+                        }
+                    ],
+                    "healthcheck": {"test": ["CMD", "check"]},
+                },
+                "agent-gateway": {
+                    "environment": {"ZJUTVIS_API_KEY": "secret-value"},
+                    "networks": {"control": None, "egress": None},
+                    "ports": [
+                        {
+                            "host_ip": "127.0.0.1",
+                            "published": "18080",
+                            "target": 8080,
+                        }
+                    ],
+                    "volumes": [],
+                    "mem_limit": 34359738368,
+                    "pids_limit": 2048,
+                    "healthcheck": {"test": ["CMD", "check"]},
+                },
+            },
+        }
+
+        output = "\n".join(summary_lines(configuration))
+
+        self.assertIn("project=codex-cc-connect-test", output)
+        self.assertIn("control_internal=true", output)
+        self.assertIn("postgres_ports=0", output)
+        self.assertIn("gateway_cpus_present=false", output)
+        self.assertNotIn("secret-value", output)
+        self.assertNotIn("POSTGRES_PASSWORD", output)
+        self.assertNotIn("ZJUTVIS_API_KEY", output)
 
 
 if __name__ == "__main__":
