@@ -20,6 +20,14 @@
 | 并发 | 只配置全局 Codex 进程上限和队列上限，数值由目标服务器实测确定 |
 | 部署 | rootless Compose 运行 `agent-gateway` 和 `postgres`；Codex npm 目录和 ScholarAIO checkout 作为持久化宿主目录挂载 |
 
+### 飞书应用策略
+
+- 新 Gateway 复用当前 cc-connect 的生产飞书 App，不创建独立测试 App。
+- 阶段 5 生产切换前，新 Gateway 不写入该 App 的真实凭据，不启动飞书长连接。
+- 阶段 0 至阶段 4 使用测试数据库、独立 Compose project 和非飞书测试入口验证用户、项目、conversation、job、Codex 进程及消息适配逻辑。
+- 阶段 5 先停止当前 `ai-agent.service` 消费者，再向新 Gateway 提供生产 App 配置并启动飞书连接。
+- 回滚时先停止新 Gateway 飞书连接，再恢复当前消费者，任一时刻只有一个生产 App 消费者。
+
 ## 2. 首期功能
 
 - 飞书私聊文本消息和 `/new`、`/projects`、`/status`、`/cancel`、`/retry`。

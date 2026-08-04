@@ -27,6 +27,8 @@ flowchart LR
 
 rootless Compose 运行 `agent-gateway` 和 `postgres`。Gateway 容器挂载共享 Codex npm prefix 和 ScholarAIO checkout，并在容器内为每个 conversation 启动一个 Codex 子进程。
 
+新 Gateway 复用当前 cc-connect 生产飞书 App，但阶段 5 切换前不持有其真实凭据、不启动飞书长连接。阶段 0 至阶段 4 通过非飞书测试入口向 `RunManager` 注入脱敏测试事件，使用测试数据库和独立 Compose project 完成验证。阶段 5 先停止当前消费者，再配置并启动新 Gateway 的生产飞书连接。
+
 ## 2. Gateway module
 
 Gateway module 包含：

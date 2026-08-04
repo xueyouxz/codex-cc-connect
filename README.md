@@ -21,6 +21,7 @@
 
 - `aiagent` 运行 Gateway、Codex 子进程和 rootless Compose stack。
 - 飞书应用可用范围控制用户，首次私聊时自动建立内部用户。
+- 新 Gateway 复用当前 cc-connect 生产飞书 App，但阶段 5 切换前不配置该 App 的真实凭据、不建立飞书连接；前置验收使用非飞书测试入口。
 - ScholarAIO checkout 提供 `data/libraries/papers/` 论文库和 CLI/skills。
 - 项目位于 `scholaraio/projects/<user-id>/<project-id>/`，用户可以拥有多个相互独立的项目。
 - 每个 conversation 启动一个 Codex 子进程，工作目录是绑定项目。

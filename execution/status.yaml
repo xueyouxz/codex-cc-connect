@@ -3,7 +3,7 @@ plan: plans/feishu-multi-user-agent-mvp.md
 plan_revision: 2026-08-04-server-gap-analysis-1
 environment: stage-0
 current_stage: 0
-current_task: "0.3"
+current_task: "0.4"
 current_status: pending
 completed_tasks:
   - "-1.1"
@@ -15,6 +15,7 @@ completed_tasks:
   - "-1.7"
   - "0.1"
   - "0.2"
+  - "0.3"
 blocked_tasks: []
 stage_approvals:
   "-1":
@@ -22,13 +23,15 @@ stage_approvals:
     approved_by: "zhangxueyou"
     approved_at: "2026-08-04T20:39:15+08:00"
     evidence: execution/evidence/-1.7.md
-last_updated_at: "2026-08-04T20:50:30+08:00"
+last_updated_at: "2026-08-04T21:46:02+08:00"
 last_updated_by: "server-codex"
 notes:
-  - "任务 0.2 已完成只读核查；当前唯一任务为用户操作 0.3，Agent 已停止。"
-  - "Podman/Compose 当前结论为 NO-GO：Podman 未安装，3.4.4 与 Docker Compose 2.32.1 的关键运行时语义待批准验证。"
+  - "任务 0.3 已完成管理员策略确认；当前唯一任务为用户操作 0.4。"
+  - "新 Gateway 复用当前生产飞书 App，但阶段 5 前不配置真实凭据、不启动飞书连接；前置验收使用非飞书测试入口。"
+  - "aiagent rootless Podman 3.4.4、Docker Compose 2.32.1 和 /lv_home graph root 已就绪；关键 Compose 运行语义仍待 0.5/0.6 验证。"
+  - "user-1036.slice 使用 CPUQuota=800% 全局限制；rootless 容器只下放 memory 和 pids controller，Compose CPU 字段待后续适配。"
   - "0.2 inventory 使用临时构建上下文 /lv_home/ai-agent/build/agent-gateway，初始测试上限为 2 个 Codex 进程和 20 个 queued jobs。"
-  - "阶段 5 前新 Gateway 不连接生产飞书 App；测试使用独立 App、数据库和 Compose project。"
+  - "阶段 0 至阶段 4 使用测试数据库、独立 Compose project 和非飞书测试入口。"
   - "/home/zhangxueyou 权限为 0750，aiagent 不在 zhangxueyou 组；阶段 0 必须确定镜像构建或导入方式，不放宽整个 Home 权限。"
   - "任务 -1.5 已完成；当前消费者受限备份校验通过，服务保持 active 且 NRestarts=0。"
   - "生产飞书机器人当前仅开发者本人可使用；确认过程中未修改应用配置。"

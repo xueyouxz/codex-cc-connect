@@ -61,8 +61,8 @@
 |---:|---|---|---|---|
 | 0.1 | 用户操作 | 确认 `docs/REQUIREMENTS.md` 和 ScholarAIO 项目模型 | 冻结实现范围 | `projects/<user-id>/<project-id>`、每 conversation 一进程、共享 npm 版本和公网能力得到确认 |
 | 0.2 | Agent 操作 | 解析 Gateway checkout、镜像交付方式、Podman/Compose 版本兼容性、ScholarAIO root、Codex npm prefix、端口和初始全局上限 | 生成可执行 inventory | 明确 Ubuntu 22.04 上采用的 Podman 和 Compose provider；服务器实例配置无占位符；`aiagent` 无需遍历维护者 Home 或使用经批准的可读构建上下文；路径不覆盖当前数据 |
-| 0.3 | 用户操作 | 创建独立测试飞书应用并限定可用范围 | 提供测试入口 | 测试 App 与生产 App 不同；只配置首期私聊事件 |
-| 0.4 | 用户操作 | 写入 Gateway、PostgreSQL、ScholarAIO 和 Codex/Provider 配置 | 让真实配置位于仓库外 | 受限文件权限正确；仓库和日志不存在真实值 |
+| 0.3 | 用户操作 | 确认复用当前生产飞书 App，并冻结阶段 5 前的断开策略 | 保护当前消费者 | 新 Gateway 在阶段 5 前没有生产 App 真实凭据且不启动飞书连接；前置验收使用非飞书测试入口 |
+| 0.4 | 用户操作 | 写入测试 Gateway、PostgreSQL、ScholarAIO 和 Codex/Provider 配置 | 让测试配置位于仓库外 | 飞书连接保持禁用且没有生产 App 真实值；其他受限文件权限正确；仓库和日志不存在真实值 |
 | 0.5 | Agent 操作 | 校验镜像可用性、Compose provider、网络、挂载、healthcheck 和 npm 可执行文件 | 验证部署结构 | `aiagent` 的 rootless image store 可解析 Gateway 镜像；明确的 Compose 命令和版本通过 config；PostgreSQL 只在内部网络；Gateway 可见 ScholarAIO、projects 和 Codex npm prefix |
 | 0.6 | 用户操作 | 审核 dry-run 后运行最小 rootless Compose 验证 | 验证真实 `aiagent` 环境 | Gateway/PostgreSQL 可启停；Gateway 可启动一个测试 Codex 进程并写入测试项目 |
 | 0.7 | Agent 操作 | 汇总技术闸门并记录 go/no-go | 关闭部署不确定性 | Compose、npm、ScholarAIO、文件系统、网络、端口和回滚结果明确 |
@@ -110,7 +110,7 @@
 | 2.3 | Agent 操作 | 实现 RunManager、全局队列和 `MAX_CONCURRENT_CODEX_PROCESSES` | 控制有限资源 | 存活 Codex 进程不超过全局上限；其余 job 排队 |
 | 2.4 | Agent 操作 | 接通 Codex 子进程事件、进度、取消、超时和终态 | 完成执行链路 | job 状态与子进程一致；取消回收进程；超时有明确结果 |
 | 2.5 | Agent 操作 | 实现消息进度合并、最终回复和 durable outbox | 保证结果可恢复发送 | 最终消息失败后可重试；发送幂等 |
-| 2.6 | 用户操作 | 使用测试 App 范围内的 2 至 3 个用户执行闭环验收 | 验证多用户路由 | 新用户自动建立；每人有自己的项目和 conversation；可执行、取消并收到结果 |
+| 2.6 | 用户操作 | 使用非飞书测试入口模拟 2 至 3 个内部测试用户执行闭环验收 | 验证多用户路由 | 新用户自动建立；每人有自己的项目和 conversation；可执行、取消并收到结果 |
 
 ### 阶段验收
 
@@ -168,13 +168,13 @@
 
 ## 阶段 5：统一验收、生产切换与回滚
 
-**阶段目标**：在独立测试 App 完成验收，然后单次切换生产飞书消费者。
+**阶段目标**：在独立测试环境完成非飞书验收，然后单次切换当前生产飞书消费者。
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
 | 5.1 | 用户操作 | 冻结待发布 Gateway commit、ScholarAIO commit、Codex npm 版本、配置和备份 | 建立可回滚发布点 | 提交、版本、数据库 revision、校验和和备份位置已记录 |
 | 5.2 | Agent 操作 | 运行完整测试、类型/格式检查、Compose 校验和契约测试 | 生成统一验收报告 | 每项首期验收标准映射到命令和结果 |
-| 5.3 | 用户操作 | 使用测试 App 执行多用户、多项目、重启、更新和恢复验收 | 验证真实场景 | 验收记录与自动化报告一致；数据和路由正确 |
+| 5.3 | 用户操作 | 使用非飞书测试入口执行多用户、多项目、重启、更新和恢复验收 | 验证切换前场景 | 验收记录与自动化报告一致；数据和路由正确；新 Gateway 仍未连接生产 App |
 | 5.4 | Agent 操作 | 生成生产切换和回滚的精确命令清单 | 让变更可审核 | 清单包含执行身份、影响、预期输出、验收和回滚条件 |
 | 5.5 | 用户操作 | 批准并执行生产切换 | 启用新 Gateway | 先停止当前消费者，再启动新 Gateway；健康检查和飞书 smoke test 通过 |
 | 5.6 | Agent 操作 | 观察切换后指标并生成脱敏报告 | 确认生产稳定 | 入站、队列、Codex 进程、错误、资源和磁盘符合基线 |
