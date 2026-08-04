@@ -3,7 +3,7 @@ plan: plans/feishu-multi-user-agent-mvp.md
 plan_revision: 2026-08-04-server-gap-analysis-1
 environment: stage-0
 current_stage: 0
-current_task: "0.1"
+current_task: "0.2"
 current_status: pending
 completed_tasks:
   - "-1.1"
@@ -13,6 +13,7 @@ completed_tasks:
   - "-1.5"
   - "-1.6"
   - "-1.7"
+  - "0.1"
 blocked_tasks: []
 stage_approvals:
   "-1":
@@ -20,10 +21,11 @@ stage_approvals:
     approved_by: "zhangxueyou"
     approved_at: "2026-08-04T20:39:15+08:00"
     evidence: execution/evidence/-1.7.md
-last_updated_at: "2026-08-04T20:39:15+08:00"
+last_updated_at: "2026-08-04T20:43:55+08:00"
 last_updated_by: "server-codex"
 notes:
-  - "阶段 -1 已由管理员批准完成；当前进入阶段 0，唯一任务为 0.1。"
+  - "任务 0.1 已由管理员确认完成；当前唯一任务为 0.2。"
+  - "阶段 5 前新 Gateway 不连接生产飞书 App；测试使用独立 App、数据库和 Compose project。"
   - "/home/zhangxueyou 权限为 0750，aiagent 不在 zhangxueyou 组；阶段 0 必须确定镜像构建或导入方式，不放宽整个 Home 权限。"
   - "任务 -1.5 已完成；当前消费者受限备份校验通过，服务保持 active 且 NRestarts=0。"
   - "生产飞书机器人当前仅开发者本人可使用；确认过程中未修改应用配置。"
