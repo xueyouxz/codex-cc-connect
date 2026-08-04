@@ -19,10 +19,10 @@
 源码 checkout：
 
 ```text
-/lv_home/agent-gateway-dev/codex-cc-connect
+/home/zhangxueyou/codex-cc-connect
 ```
 
-该目录由 `zhangxueyou` 维护，与下列路径分离：
+该目录由 `zhangxueyou` 维护，与下列运行数据路径分离：
 
 ```text
 /lv_home/ai-agent/scholaraio                     ScholarAIO checkout 和运行数据
@@ -35,14 +35,14 @@
 /etc/agent-gateway                               受限配置和密钥
 ```
 
-创建服务器目标目录属于管理员变更。先展示将创建的目录、所有者和权限，获得确认后再执行。
+当前服务器 checkout 已位于该路径。该路径用于 `zhangxueyou` 维护源码；当前 Home 权限不保证 `aiagent` 可遍历。阶段 0 需要单独验证镜像构建或导入流程，不能把上传成功等同于运行账号可以读取源码。
 
 ## 3. 上传验证
 
 上传完成后，以 `zhangxueyou` 执行只读检查：
 
 ```bash
-cd /lv_home/agent-gateway-dev/codex-cc-connect
+cd /home/zhangxueyou/codex-cc-connect
 git status --short --branch
 git log -1 --oneline
 python3 tools/sync_plan_html.py --check

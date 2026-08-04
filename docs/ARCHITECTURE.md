@@ -198,7 +198,7 @@ postgres
 宿主数据：
 
 ```text
-/lv_home/agent-gateway-dev/codex-cc-connect      Gateway 源码 checkout
+/home/zhangxueyou/codex-cc-connect               Gateway 源码 checkout
 /lv_home/ai-agent/scholaraio                     ScholarAIO checkout 和运行数据
 /lv_home/ai-agent/scholaraio/data/libraries/papers
 /lv_home/ai-agent/scholaraio/projects/<user-id>/<project-id>
@@ -208,6 +208,8 @@ postgres
 /lv_home/ai-agent/backups                        备份
 /etc/agent-gateway                               Gateway 和 PostgreSQL 配置
 ```
+
+Gateway 源码 checkout 由 `zhangxueyou` 维护，不挂载到运行容器。当前 `/home/zhangxueyou` 不对 `aiagent` 开放目录遍历，因此阶段 0 必须选择可重复的镜像交付方式：使用 `aiagent` 可读的临时构建上下文，或把已验证镜像导入 `aiagent` 的 rootless Podman image store。不得仅通过放宽整个 Home 目录权限解决。
 
 测试与生产使用不同 `COMPOSE_PROJECT_NAME`。
 

@@ -3,7 +3,7 @@ environment = "test"
 
 [operator]
 user = "zhangxueyou"
-source_dir = "/lv_home/agent-gateway-dev/codex-cc-connect"
+source_dir = "/home/zhangxueyou/codex-cc-connect"
 
 [service]
 user = "aiagent"

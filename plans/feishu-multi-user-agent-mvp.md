@@ -38,7 +38,7 @@
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
 | -1.1 | Agent 操作 | 验证本地文档结构、计划同步、链接、敏感信息和配置模板 | 保证交付基线自洽 | 同步、校验、测试和 HTML 语法全部通过 |
-| -1.2 | 用户操作 | 上传已提交的 Git checkout 到 `/lv_home/agent-gateway-dev/codex-cc-connect` | 建立可追溯服务器工作区 | 本地和服务器提交 ID 一致；证据和状态已更新 |
+| -1.2 | 用户操作 | 上传已提交的 Git checkout 到 `/home/zhangxueyou/codex-cc-connect` | 建立可追溯服务器工作区 | 本地和服务器提交 ID 一致；证据和状态已更新 |
 | -1.3 | Agent 操作 | 按 `docs/SERVER_REVALIDATION.md` 执行无 sudo 只读服务器复核 | 建立当前服务器事实 | 脱敏报告覆盖账号、磁盘、挂载、服务、端口、Node/npm/Codex、Podman/Compose、Python、PostgreSQL 和 ScholarAIO |
 | -1.4 | Agent 操作 | 比较复核结果与当前需求和架构 | 形成准确待办 | 差异清单区分当前消费者、ScholarAIO、Codex npm、Compose 和数据路径 |
 | -1.5 | 用户操作 | 审核并执行当前 cc-connect 的可恢复备份 | 保护当前生产 | 当前配置、状态和 unit 有备份；飞书应用可用范围正确 |
@@ -60,10 +60,10 @@
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
 | 0.1 | 用户操作 | 确认 `docs/REQUIREMENTS.md` 和 ScholarAIO 项目模型 | 冻结实现范围 | `projects/<user-id>/<project-id>`、每 conversation 一进程、共享 npm 版本和公网能力得到确认 |
-| 0.2 | Agent 操作 | 解析 Gateway checkout、ScholarAIO root、Codex npm prefix、Compose 命令、端口和初始全局上限 | 生成可执行 inventory | 服务器实例配置无占位符，路径不覆盖当前数据 |
+| 0.2 | Agent 操作 | 解析 Gateway checkout、镜像交付方式、ScholarAIO root、Codex npm prefix、Compose 命令、端口和初始全局上限 | 生成可执行 inventory | 服务器实例配置无占位符；`aiagent` 无需遍历维护者 Home 或使用经批准的可读构建上下文；路径不覆盖当前数据 |
 | 0.3 | 用户操作 | 创建独立测试飞书应用并限定可用范围 | 提供测试入口 | 测试 App 与生产 App 不同；只配置首期私聊事件 |
 | 0.4 | 用户操作 | 写入 Gateway、PostgreSQL、ScholarAIO 和 Codex/Provider 配置 | 让真实配置位于仓库外 | 受限文件权限正确；仓库和日志不存在真实值 |
-| 0.5 | Agent 操作 | 校验 Compose、网络、挂载、healthcheck 和 npm 可执行文件 | 验证部署结构 | `podman compose config` 通过；PostgreSQL 只在内部网络；Gateway 可见 ScholarAIO、projects 和 Codex npm prefix |
+| 0.5 | Agent 操作 | 校验镜像可用性、Compose、网络、挂载、healthcheck 和 npm 可执行文件 | 验证部署结构 | `aiagent` 的 rootless image store 可解析 Gateway 镜像；`podman compose config` 通过；PostgreSQL 只在内部网络；Gateway 可见 ScholarAIO、projects 和 Codex npm prefix |
 | 0.6 | 用户操作 | 审核 dry-run 后运行最小 rootless Compose 验证 | 验证真实 `aiagent` 环境 | Gateway/PostgreSQL 可启停；Gateway 可启动一个测试 Codex 进程并写入测试项目 |
 | 0.7 | Agent 操作 | 汇总技术闸门并记录 go/no-go | 关闭部署不确定性 | Compose、npm、ScholarAIO、文件系统、网络、端口和回滚结果明确 |
 

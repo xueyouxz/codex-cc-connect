@@ -44,7 +44,9 @@ tools/         计划同步和交付校验工具
 服务器 Gateway checkout：
 
 ```text
-/lv_home/agent-gateway-dev/codex-cc-connect
+/home/zhangxueyou/codex-cc-connect
 ```
+
+该 checkout 由 `zhangxueyou` 维护，不作为 `aiagent` 可直接读取的前提。阶段 0 需要确认 Gateway 镜像构建和交付方式。
 
 ScholarAIO、Codex npm、PostgreSQL 和备份数据位于 `/lv_home/ai-agent`。真实 env 文件位于 `/etc/agent-gateway`。
