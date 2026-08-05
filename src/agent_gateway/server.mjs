@@ -10,7 +10,7 @@ function sendJson(response, statusCode, body) {
   response.end(`${JSON.stringify(body)}\n`);
 }
 
-export function createRequestHandler({ healthService }) {
+export function createRequestHandler({ healthService, versionService }) {
   return async (request, response) => {
     if (request.method === "GET" && request.url === "/health/live") {
       sendJson(response, 200, healthService.liveness());
@@ -36,10 +36,14 @@ export function createRequestHandler({ healthService }) {
     }
 
     if (request.method === "GET" && request.url === "/version") {
+      const databaseRevision = versionService
+        ? await versionService.databaseRevision()
+        : "unavailable";
       sendJson(response, 200, {
         service: "agent-gateway",
         version: "0.1.0",
         node: process.version,
+        databaseRevision,
       });
       return;
     }

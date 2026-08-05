@@ -49,6 +49,7 @@ export function loadConfig(environment = process.env) {
       port: positiveInteger(environment, "DATABASE_PORT", 5432),
       name: requiredValue(environment, "DATABASE_NAME"),
       user: requiredValue(environment, "DATABASE_USER"),
+      credential: requiredValue(environment, "DATABASE_PASSWORD"),
     }),
     healthPort: positiveInteger(environment, "GATEWAY_HTTP_PORT", 8080),
     limits: Object.freeze({

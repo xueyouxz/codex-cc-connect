@@ -3,7 +3,7 @@ plan: plans/feishu-multi-user-agent-mvp.md
 plan_revision: 2026-08-04-server-gap-analysis-1
 environment: stage-1
 current_stage: 1
-current_task: "1.2"
+current_task: "1.3"
 current_status: pending
 completed_tasks:
   - "-1.1"
@@ -21,6 +21,7 @@ completed_tasks:
   - "0.6"
   - "0.7"
   - "1.1"
+  - "1.2"
 blocked_tasks: []
 stage_approvals:
   "-1":
@@ -33,10 +34,12 @@ stage_approvals:
     approved_by: "server-codex"
     approved_at: "2026-08-05T19:43:02+08:00"
     evidence: execution/evidence/0.7.md
-last_updated_at: "2026-08-05T19:57:07+08:00"
+last_updated_at: "2026-08-05T20:04:59+08:00"
 last_updated_by: "server-codex"
 notes:
-  - "任务 1.1 已完成正式 Node 22 Gateway、容器入口、存活/就绪/版本端点和脱敏健康检查；当前唯一任务为 1.2/pending。"
+  - "任务 1.2 已完成七张业务表、schema_migrations、事务迁移、SCRAM-SHA-256 PostgreSQL 客户端和启动读写探针；当前唯一任务为 1.3/pending。"
+  - "Gateway /version 已暴露脱敏 databaseRevision；实际 PostgreSQL 17 空库升级和重复迁移由 1.6 测试 stack 验收。"
+  - "任务 1.1 已完成正式 Node 22 Gateway、容器入口、存活/就绪/版本端点和脱敏健康检查。"
   - "Gateway readiness 当前验证 PostgreSQL TCP 可达和 Codex/ScholarAIO 挂载访问；数据库认证、schema revision 和读写契约由 1.2 实现。"
   - "正式 Gateway Containerfile 不联网安装依赖；aiagent rootless image store 的实际构建和两容器 healthy 验收按计划由 1.6 执行。"
   - "阶段 0 技术闸门结论为 GO WITH FOLLOW-UP；阶段 1 已开始实施。"

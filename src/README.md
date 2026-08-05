@@ -12,7 +12,7 @@ src/agent_gateway/
   runs/              RunManager、队列和状态机
   projects/          ProjectResolver 和 ScholarAIO 项目初始化
   processes/         ConversationProcessManager 和 Codex 事件解析
-  persistence/       PostgreSQL 迁移和 JobStore
+  persistence/       PostgreSQL 协议客户端、迁移和 JobStore
   delivery/          进度合并和 outbox
 ```
 

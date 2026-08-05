@@ -42,6 +42,9 @@ REQUIRED = (
     "src/agent_gateway/health.mjs",
     "src/agent_gateway/server.mjs",
     "src/agent_gateway/index.mjs",
+    "src/agent_gateway/persistence/postgres.mjs",
+    "src/agent_gateway/persistence/migrations.mjs",
+    "src/agent_gateway/persistence/migrator.mjs",
     "src/README.md",
     "execution/status.yaml",
 )
@@ -216,6 +219,22 @@ GATEWAY_REQUIRED_SNIPPETS = {
         'request.url === "/health/ready"',
         'request.url === "/version"',
         '"HEALTH_CHECK_FAILED"',
+    ),
+    "src/agent_gateway/persistence/migrations.mjs": (
+        "CREATE TABLE inbound_events",
+        "CREATE TABLE users",
+        "CREATE TABLE projects",
+        "CREATE TABLE conversations",
+        "CREATE TABLE jobs",
+        "CREATE TABLE job_history",
+        "CREATE TABLE outbox",
+    ),
+    "src/agent_gateway/persistence/migrator.mjs": (
+        "pg_advisory_lock",
+        "schema_migrations",
+        'connection.query("BEGIN")',
+        'connection.query("COMMIT")',
+        'connection.query("ROLLBACK")',
     ),
 }
 TOML_ALLOWED_LEAF_PATHS = {

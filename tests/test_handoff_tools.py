@@ -302,6 +302,24 @@ class Stage1GatewayTests(unittest.TestCase):
         self.assertNotIn('"devDependencies"', text)
         self.assertIn('"node": ">=22"', text)
 
+    def test_initial_migration_contains_seven_domain_tables(self) -> None:
+        text = (ROOT / "src/agent_gateway/persistence/migrations.mjs").read_text(
+            encoding="utf-8"
+        )
+        tables = (
+            "inbound_events",
+            "users",
+            "projects",
+            "conversations",
+            "jobs",
+            "job_history",
+            "outbox",
+        )
+
+        for table in tables:
+            self.assertIn(f"CREATE TABLE {table}", text)
+        self.assertEqual(text.count("CREATE TABLE "), 7)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,20 +1,37 @@
 import { loadConfig } from "./config.mjs";
 import { createHealthService } from "./health.mjs";
+import { MigrationRunner } from "./persistence/migrator.mjs";
+import { PostgresDatabase } from "./persistence/postgres.mjs";
 import { createGatewayServer } from "./server.mjs";
 
 function logEvent(event, fields = {}) {
   process.stdout.write(`${JSON.stringify({ event, ...fields })}\n`);
 }
 
-try {
+async function main() {
   const config = loadConfig();
-  const healthService = createHealthService(config);
-  const server = createGatewayServer({ healthService });
+  const database = new PostgresDatabase(config.database);
+  const migration = await new MigrationRunner(database).migrate();
+  if (!(await database.verifyReadWrite())) {
+    throw Object.assign(new Error("DATABASE_READ_WRITE_CHECK_FAILED"), {
+      errorCode: "DATABASE_READ_WRITE_CHECK_FAILED",
+    });
+  }
+  const healthService = createHealthService(config, {
+    checkDatabase: () => database.checkReady(),
+  });
+  const server = createGatewayServer({
+    healthService,
+    versionService: {
+      databaseRevision: () => database.schemaRevision(),
+    },
+  });
 
   server.listen(config.healthPort, "0.0.0.0", () => {
     logEvent("gateway_started", {
       healthPort: config.healthPort,
       feishuConnectionEnabled: false,
+      databaseRevision: migration.revision,
     });
   });
 
@@ -28,10 +45,12 @@ try {
 
   process.once("SIGINT", shutdown);
   process.once("SIGTERM", shutdown);
-} catch (error) {
+}
+
+main().catch((error) => {
   const errorCode = error?.errorCode ?? "GATEWAY_START_FAILED";
   process.stderr.write(
     `${JSON.stringify({ event: "gateway_start_failed", errorCode })}\n`,
   );
   process.exit(1);
-}
+});

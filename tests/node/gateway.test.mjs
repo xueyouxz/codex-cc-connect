@@ -9,6 +9,12 @@ import {
   loadConfig,
 } from "../../src/agent_gateway/config.mjs";
 import { createHealthService } from "../../src/agent_gateway/health.mjs";
+import { MigrationRunner } from "../../src/agent_gateway/persistence/migrator.mjs";
+import { MIGRATIONS } from "../../src/agent_gateway/persistence/migrations.mjs";
+import {
+  createScramClient,
+  formatSql,
+} from "../../src/agent_gateway/persistence/postgres.mjs";
 import { createRequestHandler } from "../../src/agent_gateway/server.mjs";
 
 function validEnvironment(root = "/srv/scholaraio") {
@@ -113,6 +119,9 @@ test("HTTP handler exposes liveness, readiness and version", async () => {
         errorCodes: [],
       }),
     },
+    versionService: {
+      databaseRevision: async () => "001",
+    },
   });
 
   async function request(url) {
@@ -137,4 +146,90 @@ test("HTTP handler exposes liveness, readiness and version", async () => {
   const versionResponse = await request("/version");
   assert.equal(versionResponse.statusCode, 200);
   assert.equal(versionResponse.body.service, "agent-gateway");
+  assert.equal(versionResponse.body.databaseRevision, "001");
+});
+
+test("PostgreSQL SQL formatting quotes parameters", () => {
+  assert.equal(
+    formatSql("SELECT $1 AS text, $2 AS enabled, $3 AS missing", [
+      "O'Reilly",
+      true,
+      null,
+    ]),
+    "SELECT 'O''Reilly' AS text, TRUE AS enabled, NULL AS missing",
+  );
+});
+
+test("SCRAM implementation matches RFC 7677 values", () => {
+  const client = createScramClient({
+    username: "user",
+    credential: "pencil",
+    nonce: "fyko+d2lbbFgONRv9qkxdawL",
+  });
+  assert.equal(
+    client.clientFirstMessage,
+    "n,,n=user,r=fyko+d2lbbFgONRv9qkxdawL",
+  );
+  assert.equal(
+    client.continue(
+      "r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j," +
+        "s=QSXCR+Q6sek8bf92,i=4096",
+    ),
+    "c=biws,r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j," +
+      "p=qQRLRHGPDGjB+7iVAE7NNi5xEoHKHuLCHPNQ8BTmvds=",
+  );
+  assert.doesNotThrow(() =>
+    client.finish("v=XKW6VuW1FANROQabnJBz1KaeCnQL/HZByQtX/iU+o30="),
+  );
+});
+
+test("migration runner applies initial schema once", async () => {
+  const queries = [];
+  const connection = {
+    async query(sql, parameters = []) {
+      queries.push({ sql, parameters });
+      if (sql.startsWith("SELECT version FROM schema_migrations")) {
+        return { rows: [] };
+      }
+      return { rows: [] };
+    },
+  };
+  const database = {
+    withConnection: async (operation) => operation(connection),
+  };
+
+  const result = await new MigrationRunner(database).migrate();
+
+  assert.deepEqual(result.applied, ["001"]);
+  assert.equal(result.revision, "001");
+  assert.equal(
+    queries.filter((query) => query.sql === MIGRATIONS[0].sql).length,
+    1,
+  );
+  assert.match(MIGRATIONS[0].sql, /CREATE TABLE inbound_events/);
+  assert.match(MIGRATIONS[0].sql, /CREATE TABLE outbox/);
+});
+
+test("migration runner skips an applied revision", async () => {
+  const queries = [];
+  const connection = {
+    async query(sql, parameters = []) {
+      queries.push({ sql, parameters });
+      if (sql.startsWith("SELECT version FROM schema_migrations")) {
+        return { rows: [{ version: "001" }] };
+      }
+      return { rows: [] };
+    },
+  };
+  const database = {
+    withConnection: async (operation) => operation(connection),
+  };
+
+  const result = await new MigrationRunner(database).migrate();
+
+  assert.deepEqual(result.applied, []);
+  assert.equal(
+    queries.filter((query) => query.sql === MIGRATIONS[0].sql).length,
+    0,
+  );
 });
