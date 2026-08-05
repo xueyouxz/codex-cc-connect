@@ -1,0 +1,16 @@
+ARG NODE_IMAGE=docker.io/library/node:22-bookworm-slim
+FROM ${NODE_IMAGE}
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+COPY package.json /app/package.json
+COPY src/agent_gateway /app/src/agent_gateway
+COPY containers/gateway/gateway-healthcheck /app/bin/gateway-healthcheck
+
+RUN chmod 0755 /app/bin/gateway-healthcheck
+
+EXPOSE 8080
+
+CMD ["node", "/app/src/agent_gateway/index.mjs"]

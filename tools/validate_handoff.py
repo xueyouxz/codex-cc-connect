@@ -35,6 +35,13 @@ REQUIRED = (
     "containers/stage0-probe.Containerfile",
     "containers/stage0-probe/server.mjs",
     "containers/stage0-probe/gateway-healthcheck",
+    "containers/gateway.Containerfile",
+    "containers/gateway/gateway-healthcheck",
+    "package.json",
+    "src/agent_gateway/config.mjs",
+    "src/agent_gateway/health.mjs",
+    "src/agent_gateway/server.mjs",
+    "src/agent_gateway/index.mjs",
     "src/README.md",
     "execution/status.yaml",
 )
@@ -179,6 +186,36 @@ PROBE_REQUIRED_SNIPPETS = {
     "containers/stage0-probe/gateway-healthcheck": (
         "http://127.0.0.1:8080/healthz",
         "response.statusCode === 200",
+    ),
+}
+GATEWAY_REQUIRED_SNIPPETS = {
+    "containers/gateway.Containerfile": (
+        "ARG NODE_IMAGE=docker.io/library/node:22-bookworm-slim",
+        "COPY src/agent_gateway /app/src/agent_gateway",
+        "COPY containers/gateway/gateway-healthcheck /app/bin/gateway-healthcheck",
+        'CMD ["node", "/app/src/agent_gateway/index.mjs"]',
+    ),
+    "containers/gateway/gateway-healthcheck": (
+        "http://127.0.0.1:8080/health/ready",
+        "response.statusCode === 200",
+    ),
+    "src/agent_gateway/config.mjs": (
+        'environment.FEISHU_CONNECTION_ENABLED !== "false"',
+        "MAX_CONCURRENT_CODEX_PROCESSES",
+        "MAX_QUEUED_JOBS",
+    ),
+    "src/agent_gateway/health.mjs": (
+        '"DATABASE_UNREACHABLE"',
+        '"RUNTIME_PATHS_UNAVAILABLE"',
+        '"libraries"',
+        '"papers"',
+        '"projects"',
+    ),
+    "src/agent_gateway/server.mjs": (
+        'request.url === "/health/live"',
+        'request.url === "/health/ready"',
+        'request.url === "/version"',
+        '"HEALTH_CHECK_FAILED"',
     ),
 }
 TOML_ALLOWED_LEAF_PATHS = {
@@ -442,6 +479,19 @@ def probe_errors(relative: str, text: str) -> list[str]:
     ]
 
 
+def gateway_errors(relative: str, text: str) -> list[str]:
+    errors = [
+        f"missing required gateway marker: {relative}"
+        for snippet in GATEWAY_REQUIRED_SNIPPETS.get(relative, ())
+        if snippet not in text
+    ]
+    if relative == "containers/gateway.Containerfile":
+        for forbidden in ("apt-get", "npm install", "FEISHU_APP_SECRET", "ZJUTVIS_API_KEY"):
+            if forbidden in text:
+                errors.append(f"forbidden gateway image marker: {relative}")
+    return errors
+
+
 def main() -> int:
     failures = 0
     for relative in REQUIRED:
@@ -462,6 +512,14 @@ def main() -> int:
         if not path.is_file():
             continue
         for error in probe_errors(relative, path.read_text(encoding="utf-8")):
+            fail(error)
+            failures += 1
+
+    for relative in GATEWAY_REQUIRED_SNIPPETS:
+        path = ROOT / relative
+        if not path.is_file():
+            continue
+        for error in gateway_errors(relative, path.read_text(encoding="utf-8")):
             fail(error)
             failures += 1
 

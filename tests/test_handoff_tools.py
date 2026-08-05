@@ -6,9 +6,11 @@ from tools.sync_plan_html import expected_html, user_guide_mismatches
 from tools.summarize_compose_config import summary_lines
 from tools.validate_handoff import (
     CONFIG_REQUIRED_SNIPPETS,
+    GATEWAY_REQUIRED_SNIPPETS,
     PROBE_REQUIRED_SNIPPETS,
     ROOT,
     configuration_errors,
+    gateway_errors,
     has_populated_secret,
     has_real_external_identifier,
     is_current_markdown_path,
@@ -274,6 +276,31 @@ class Stage0ProbeTests(unittest.TestCase):
         self.assertIn("echo sandbox-runtime", text)
         self.assertNotIn("systemctl stop ai-agent.service", text)
         self.assertNotIn("systemctl restart ai-agent.service", text)
+
+
+class Stage1GatewayTests(unittest.TestCase):
+    def test_gateway_files_match_required_contract(self) -> None:
+        for relative in GATEWAY_REQUIRED_SNIPPETS:
+            text = (ROOT / relative).read_text(encoding="utf-8")
+            self.assertEqual(gateway_errors(relative, text), [], relative)
+
+    def test_gateway_image_is_offline_and_configuration_free(self) -> None:
+        text = (ROOT / "containers/gateway.Containerfile").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertNotIn("apt-get", text)
+        self.assertNotIn("npm install", text)
+        self.assertNotIn("FEISHU_APP_SECRET", text)
+        self.assertNotIn("ZJUTVIS_API_KEY", text)
+        self.assertIn("FROM ${NODE_IMAGE}", text)
+
+    def test_gateway_package_has_no_runtime_dependencies(self) -> None:
+        text = (ROOT / "package.json").read_text(encoding="utf-8")
+
+        self.assertNotIn('"dependencies"', text)
+        self.assertNotIn('"devDependencies"', text)
+        self.assertIn('"node": ">=22"', text)
 
 
 if __name__ == "__main__":

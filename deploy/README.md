@@ -22,7 +22,7 @@ Compose 解析：
 podman compose --env-file <stack.env> -f <compose.yaml> config
 ```
 
-阶段 0 使用 `containers/stage0-probe.Containerfile` 构建 `localhost/agent-gateway:stage0-test`，只验证容器运行时、healthcheck、挂载和 Codex npm，不作为正式 Gateway 镜像。
+阶段 0 使用 `containers/stage0-probe.Containerfile` 构建 `localhost/agent-gateway:stage0-test`，只验证容器运行时、healthcheck、挂载和 Codex npm，不作为正式 Gateway 镜像。阶段 1 使用 `containers/gateway.Containerfile` 构建 `localhost/agent-gateway:stage1-test`。
 
 Podman `3.4.4` 不配置 unqualified registry；外部镜像必须使用 `docker.io/library/...` 全限定名称。构建 probe 时使用 `podman build --pull=true`，不使用新版本 Podman 的 `--pull=missing` 语法。
 

@@ -1,0 +1,69 @@
+const REQUIRED_ENVIRONMENT = [
+  "DATABASE_HOST",
+  "DATABASE_NAME",
+  "DATABASE_USER",
+  "DATABASE_PASSWORD",
+  "CODEX_BIN",
+  "CODEX_HOME",
+  "SCHOLARAIO_ROOT",
+  "SCHOLARAIO_CONFIG",
+];
+
+export class ConfigurationError extends Error {
+  constructor(errorCode) {
+    super(errorCode);
+    this.name = "ConfigurationError";
+    this.errorCode = errorCode;
+  }
+}
+
+function requiredValue(environment, name) {
+  const value = environment[name]?.trim();
+  if (!value) {
+    throw new ConfigurationError(`CONFIG_${name}_MISSING`);
+  }
+  return value;
+}
+
+function positiveInteger(environment, name, defaultValue) {
+  const rawValue = environment[name] ?? String(defaultValue);
+  const value = Number.parseInt(rawValue, 10);
+  if (!Number.isSafeInteger(value) || value <= 0 || String(value) !== rawValue) {
+    throw new ConfigurationError(`CONFIG_${name}_INVALID`);
+  }
+  return value;
+}
+
+export function loadConfig(environment = process.env) {
+  for (const name of REQUIRED_ENVIRONMENT) {
+    requiredValue(environment, name);
+  }
+
+  if (environment.FEISHU_CONNECTION_ENABLED !== "false") {
+    throw new ConfigurationError("CONFIG_FEISHU_CONNECTION_MUST_BE_DISABLED");
+  }
+
+  return Object.freeze({
+    database: Object.freeze({
+      host: requiredValue(environment, "DATABASE_HOST"),
+      port: positiveInteger(environment, "DATABASE_PORT", 5432),
+      name: requiredValue(environment, "DATABASE_NAME"),
+      user: requiredValue(environment, "DATABASE_USER"),
+    }),
+    healthPort: positiveInteger(environment, "GATEWAY_HTTP_PORT", 8080),
+    limits: Object.freeze({
+      maxConcurrentCodexProcesses: positiveInteger(
+        environment,
+        "MAX_CONCURRENT_CODEX_PROCESSES",
+        2,
+      ),
+      maxQueuedJobs: positiveInteger(environment, "MAX_QUEUED_JOBS", 20),
+    }),
+    paths: Object.freeze({
+      codexBin: requiredValue(environment, "CODEX_BIN"),
+      codexHome: requiredValue(environment, "CODEX_HOME"),
+      scholarAioRoot: requiredValue(environment, "SCHOLARAIO_ROOT"),
+      scholarAioConfig: requiredValue(environment, "SCHOLARAIO_CONFIG"),
+    }),
+  });
+}

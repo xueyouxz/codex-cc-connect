@@ -3,7 +3,7 @@ plan: plans/feishu-multi-user-agent-mvp.md
 plan_revision: 2026-08-04-server-gap-analysis-1
 environment: stage-1
 current_stage: 1
-current_task: "1.1"
+current_task: "1.2"
 current_status: pending
 completed_tasks:
   - "-1.1"
@@ -20,6 +20,7 @@ completed_tasks:
   - "0.5"
   - "0.6"
   - "0.7"
+  - "1.1"
 blocked_tasks: []
 stage_approvals:
   "-1":
@@ -32,10 +33,13 @@ stage_approvals:
     approved_by: "server-codex"
     approved_at: "2026-08-05T19:43:02+08:00"
     evidence: execution/evidence/0.7.md
-last_updated_at: "2026-08-05T19:43:02+08:00"
+last_updated_at: "2026-08-05T19:57:07+08:00"
 last_updated_by: "server-codex"
 notes:
-  - "阶段 0 技术闸门结论为 GO WITH FOLLOW-UP；当前唯一任务推进到 1.1/pending。"
+  - "任务 1.1 已完成正式 Node 22 Gateway、容器入口、存活/就绪/版本端点和脱敏健康检查；当前唯一任务为 1.2/pending。"
+  - "Gateway readiness 当前验证 PostgreSQL TCP 可达和 Codex/ScholarAIO 挂载访问；数据库认证、schema revision 和读写契约由 1.2 实现。"
+  - "正式 Gateway Containerfile 不联网安装依赖；aiagent rootless image store 的实际构建和两容器 healthy 验收按计划由 1.6 执行。"
+  - "阶段 0 技术闸门结论为 GO WITH FOLLOW-UP；阶段 1 已开始实施。"
   - "阶段 5 生产切换保持 NO-GO，直到受维护的 Podman 4.x+ Netavark/Aardvark 网络基线和服务 DNS、内部网络、回滚契约通过独立测试 stack 验证。"
   - "Podman 3.4.4/CNI 只用于阶段 1 至阶段 4 非生产兼容验证；测试 conflist 转换不得作为生产长期方案。"
   - "aiagent Codex 在新终端需要显式导出 ZJUTVIS_API_KEY；正式 Gateway 必须从受限配置为每个 Codex 子进程注入明确 Provider 环境，并通过非飞书入口复测 codex exec 文件操作。"
