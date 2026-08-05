@@ -47,6 +47,11 @@ REQUIRED = (
     "src/agent_gateway/persistence/migrator.mjs",
     "src/agent_gateway/projects/projectStore.mjs",
     "src/agent_gateway/projects/projectResolver.mjs",
+    "src/agent_gateway/processes/jsonRpc.mjs",
+    "src/agent_gateway/processes/codexEvents.mjs",
+    "src/agent_gateway/processes/spawnCodex.mjs",
+    "src/agent_gateway/processes/conversationStore.mjs",
+    "src/agent_gateway/processes/conversationProcessManager.mjs",
     "src/README.md",
     "execution/status.yaml",
 )
@@ -244,6 +249,21 @@ GATEWAY_REQUIRED_SNIPPETS = {
         '"papers.json"',
         "SCHOLARAIO_WORKSPACE_DIR",
         "PROJECT_PATH_ESCAPE",
+    ),
+    "src/agent_gateway/processes/conversationProcessManager.mjs": (
+        "class ConversationProcessManager",
+        'client.request("thread/start"',
+        'client.request("thread/resume"',
+        'session.client.request("turn/start"',
+        'session.client.request("turn/interrupt"',
+        "SCHOLARAIO_WORKSPACE_DIR",
+        "ZJUTVIS_API_KEY",
+    ),
+    "src/agent_gateway/processes/codexEvents.mjs": (
+        '"thread/started"',
+        '"turn/started"',
+        '"turn/completed"',
+        '"item/agentMessage/delta"',
     ),
 }
 TOML_ALLOWED_LEAF_PATHS = {

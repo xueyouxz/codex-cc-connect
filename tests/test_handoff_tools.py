@@ -330,6 +330,18 @@ class Stage1GatewayTests(unittest.TestCase):
         self.assertIn("SCHOLARAIO_WORKSPACE_DIR", text)
         self.assertIn("PROJECT_PATH_ESCAPE", text)
 
+    def test_process_manager_uses_codex_app_server_contract(self) -> None:
+        text = (
+            ROOT / "src/agent_gateway/processes/conversationProcessManager.mjs"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn('client.request("thread/start"', text)
+        self.assertIn('client.request("thread/resume"', text)
+        self.assertIn('session.client.request("turn/start"', text)
+        self.assertIn('session.client.request("turn/interrupt"', text)
+        self.assertIn("SCHOLARAIO_WORKSPACE_DIR", text)
+        self.assertIn("ZJUTVIS_API_KEY", text)
+
 
 if __name__ == "__main__":
     unittest.main()

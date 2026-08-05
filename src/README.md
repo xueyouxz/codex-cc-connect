@@ -11,7 +11,7 @@ src/agent_gateway/
   feishu/            飞书事件和消息
   runs/              RunManager、队列和状态机
   projects/          ProjectResolver、项目存储和 ScholarAIO 项目初始化
-  processes/         ConversationProcessManager 和 Codex 事件解析
+  processes/         ConversationProcessManager、JSON-RPC 和 Codex 事件解析
   persistence/       PostgreSQL 协议客户端、迁移和 JobStore
   delivery/          进度合并和 outbox
 ```

@@ -3,7 +3,7 @@ plan: plans/feishu-multi-user-agent-mvp.md
 plan_revision: 2026-08-04-server-gap-analysis-1
 environment: stage-1
 current_stage: 1
-current_task: "1.4"
+current_task: "1.5"
 current_status: pending
 completed_tasks:
   - "-1.1"
@@ -23,6 +23,7 @@ completed_tasks:
   - "1.1"
   - "1.2"
   - "1.3"
+  - "1.4"
 blocked_tasks: []
 stage_approvals:
   "-1":
@@ -35,10 +36,12 @@ stage_approvals:
     approved_by: "server-codex"
     approved_at: "2026-08-05T19:43:02+08:00"
     evidence: execution/evidence/0.7.md
-last_updated_at: "2026-08-05T20:09:32+08:00"
+last_updated_at: "2026-08-05T20:15:05+08:00"
 last_updated_by: "server-codex"
 notes:
-  - "任务 1.3 已完成 ProjectResolver、PostgreSQL 项目存储、路径逃逸防护、幂等 refs/papers.json 初始化和 SCHOLARAIO_WORKSPACE_DIR 子进程环境；当前唯一任务为 1.4/pending。"
+  - "任务 1.4 已完成 Codex app-server JSON-RPC、ConversationProcessManager、事件归一化、显式 Provider 环境和 conversation 进程状态持久化；当前唯一任务为 1.5/pending。"
+  - "协议方法依据本机 codex-cli 0.77.0 离线 schema 确认；目标共享 Codex 0.146.0 的实际协议契约由 1.6/1.7 用户验收。"
+  - "任务 1.3 已完成 ProjectResolver、PostgreSQL 项目存储、路径逃逸防护、幂等 refs/papers.json 初始化和 SCHOLARAIO_WORKSPACE_DIR 子进程环境。"
   - "当前身份无法遍历 aiagent 的 ScholarAIO 部署 checkout；未提升权限，真实 scholaraio ws 用户根解析由 1.7 用户验收。"
   - "任务 1.2 已完成七张业务表、schema_migrations、事务迁移、SCRAM-SHA-256 PostgreSQL 客户端和启动读写探针。"
   - "Gateway /version 已暴露脱敏 databaseRevision；实际 PostgreSQL 17 空库升级和重复迁移由 1.6 测试 stack 验收。"
