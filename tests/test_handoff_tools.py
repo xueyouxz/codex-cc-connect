@@ -320,6 +320,16 @@ class Stage1GatewayTests(unittest.TestCase):
             self.assertIn(f"CREATE TABLE {table}", text)
         self.assertEqual(text.count("CREATE TABLE "), 7)
 
+    def test_project_resolver_enforces_workspace_contract(self) -> None:
+        text = (ROOT / "src/agent_gateway/projects/projectResolver.mjs").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn('"papers.json"', text)
+        self.assertIn('flag: "wx"', text)
+        self.assertIn("SCHOLARAIO_WORKSPACE_DIR", text)
+        self.assertIn("PROJECT_PATH_ESCAPE", text)
+
 
 if __name__ == "__main__":
     unittest.main()

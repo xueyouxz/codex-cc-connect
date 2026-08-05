@@ -10,7 +10,7 @@ src/agent_gateway/
   index.mjs          进程入口和优雅退出
   feishu/            飞书事件和消息
   runs/              RunManager、队列和状态机
-  projects/          ProjectResolver 和 ScholarAIO 项目初始化
+  projects/          ProjectResolver、项目存储和 ScholarAIO 项目初始化
   processes/         ConversationProcessManager 和 Codex 事件解析
   persistence/       PostgreSQL 协议客户端、迁移和 JobStore
   delivery/          进度合并和 outbox

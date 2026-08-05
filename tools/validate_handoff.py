@@ -45,6 +45,8 @@ REQUIRED = (
     "src/agent_gateway/persistence/postgres.mjs",
     "src/agent_gateway/persistence/migrations.mjs",
     "src/agent_gateway/persistence/migrator.mjs",
+    "src/agent_gateway/projects/projectStore.mjs",
+    "src/agent_gateway/projects/projectResolver.mjs",
     "src/README.md",
     "execution/status.yaml",
 )
@@ -235,6 +237,13 @@ GATEWAY_REQUIRED_SNIPPETS = {
         'connection.query("BEGIN")',
         'connection.query("COMMIT")',
         'connection.query("ROLLBACK")',
+    ),
+    "src/agent_gateway/projects/projectResolver.mjs": (
+        "class ProjectResolver",
+        "initializeProjectTree",
+        '"papers.json"',
+        "SCHOLARAIO_WORKSPACE_DIR",
+        "PROJECT_PATH_ESCAPE",
     ),
 }
 TOML_ALLOWED_LEAF_PATHS = {
