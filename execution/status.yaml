@@ -3,7 +3,7 @@ plan: plans/feishu-multi-user-agent-mvp.md
 plan_revision: 2026-08-04-server-gap-analysis-1
 environment: stage-1
 current_stage: 1
-current_task: "1.6"
+current_task: "1.7"
 current_status: pending
 completed_tasks:
   - "-1.1"
@@ -25,6 +25,7 @@ completed_tasks:
   - "1.3"
   - "1.4"
   - "1.5"
+  - "1.6"
 blocked_tasks: []
 stage_approvals:
   "-1":
@@ -37,9 +38,12 @@ stage_approvals:
     approved_by: "server-codex"
     approved_at: "2026-08-05T19:43:02+08:00"
     evidence: execution/evidence/0.7.md
-last_updated_at: "2026-08-05T20:20:56+08:00"
+last_updated_at: "2026-08-05T21:37:16+08:00"
 last_updated_by: "server-codex"
 notes:
+  - "任务 1.6 已完成正式 Gateway 镜像构建、Gateway/PostgreSQL healthy、database revision 001、七表、migration 幂等、Codex 0.146.0 和 ScholarAIO commit 实际验收；当前唯一任务为用户操作 1.7/pending。"
+  - "1.6 发现并修复 PostgreSQL startup packet 错读 database.name 的运行期缺陷；回归测试和修复镜像实际启动均通过。"
+  - "测试 stack 保持运行供 1.7 非飞书真实 contract 验收；生产消费者仍 active/enabled、NRestarts=0、Result=success。"
   - "任务 1.5 已完成论文库检索、公网搜索和项目文件创建修改删除的非飞书 contract runner、dry-run 和容器内安全入口；当前唯一任务为用户操作 1.6/pending。"
   - "三类 contract 源码和模拟事件测试通过；真实 Provider、ScholarAIO 论文库、公网和项目文件能力尚未执行，必须由 1.7 用户验收。"
   - "任务 1.4 已完成 Codex app-server JSON-RPC、ConversationProcessManager、事件归一化、显式 Provider 环境和 conversation 进程状态持久化。"

@@ -13,6 +13,7 @@ import { MigrationRunner } from "../../src/agent_gateway/persistence/migrator.mj
 import { MIGRATIONS } from "../../src/agent_gateway/persistence/migrations.mjs";
 import {
   createScramClient,
+  createStartupPacket,
   formatSql,
 } from "../../src/agent_gateway/persistence/postgres.mjs";
 import { createRequestHandler } from "../../src/agent_gateway/server.mjs";
@@ -157,6 +158,28 @@ test("PostgreSQL SQL formatting quotes parameters", () => {
       null,
     ]),
     "SELECT 'O''Reilly' AS text, TRUE AS enabled, NULL AS missing",
+  );
+});
+
+test("PostgreSQL startup packet uses configured database name", () => {
+  const packet = createStartupPacket({
+    user: "aiagent",
+    name: "agent_gateway_test",
+  });
+
+  assert.equal(packet.readInt32BE(0), packet.length);
+  assert.equal(packet.readInt32BE(4), 196608);
+  assert.deepEqual(
+    packet.subarray(8, -1).toString("utf8").split("\0"),
+    [
+      "user",
+      "aiagent",
+      "database",
+      "agent_gateway_test",
+      "application_name",
+      "agent-gateway",
+      "",
+    ],
   );
 });
 

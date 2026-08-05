@@ -189,13 +189,13 @@ export function createScramClient({ username, credential, nonce }) {
   });
 }
 
-function startupPacket({ user, database }) {
+export function createStartupPacket({ user, name }) {
   const body = Buffer.concat([
     int32(PROTOCOL_VERSION),
     cstring("user"),
     cstring(user),
     cstring("database"),
-    cstring(database),
+    cstring(name),
     cstring("application_name"),
     cstring("agent-gateway"),
     Buffer.from([0]),
@@ -234,7 +234,7 @@ function writeMessage(socket, message) {
 }
 
 async function authenticate(socket, reader, config) {
-  await writeMessage(socket, startupPacket(config));
+  await writeMessage(socket, createStartupPacket(config));
   let scramClient;
   while (true) {
     const message = await reader.read();
