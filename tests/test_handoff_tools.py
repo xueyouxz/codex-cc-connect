@@ -342,6 +342,28 @@ class Stage1GatewayTests(unittest.TestCase):
         self.assertIn("SCHOLARAIO_WORKSPACE_DIR", text)
         self.assertIn("ZJUTVIS_API_KEY", text)
 
+    def test_codex_capability_contracts_cover_three_required_areas(self) -> None:
+        text = (
+            ROOT / "src/agent_gateway/contracts/codexCapabilities.mjs"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("CONTRACT_PAPER_RESULT", text)
+        self.assertIn("CONTRACT_WEB_RESULT", text)
+        self.assertIn("CONTRACT_FILE_CREATE_FAILED", text)
+        self.assertIn("CONTRACT_FILE_MODIFY_FAILED", text)
+        self.assertIn("CONTRACT_FILE_DELETE_FAILED", text)
+
+    def test_stage1_contract_script_has_safe_modes(self) -> None:
+        text = (ROOT / "scripts/validate-stage1-contracts.sh").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("--dry-run", text)
+        self.assertIn("--check", text)
+        self.assertIn("--run", text)
+        self.assertIn("BLOCKED: RUN_INSIDE_GATEWAY_CONTAINER", text)
+        self.assertNotIn("sudo", text)
+
 
 if __name__ == "__main__":
     unittest.main()

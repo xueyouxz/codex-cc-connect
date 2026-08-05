@@ -22,6 +22,7 @@ REQUIRED = (
     "plans/feishu-multi-user-agent-mvp.html",
     "scripts/prepare-stage0-artifacts.sh",
     "scripts/validate-stage0-compose.sh",
+    "scripts/validate-stage1-contracts.sh",
     "deploy/inventory.example.toml",
     "deploy/versions.example.toml",
     "deploy/stack.env.example",
@@ -52,6 +53,8 @@ REQUIRED = (
     "src/agent_gateway/processes/spawnCodex.mjs",
     "src/agent_gateway/processes/conversationStore.mjs",
     "src/agent_gateway/processes/conversationProcessManager.mjs",
+    "src/agent_gateway/contracts/codexCapabilities.mjs",
+    "src/agent_gateway/contracts/run.mjs",
     "src/README.md",
     "execution/status.yaml",
 )
@@ -203,6 +206,7 @@ GATEWAY_REQUIRED_SNIPPETS = {
         "ARG NODE_IMAGE=docker.io/library/node:22-bookworm-slim",
         "COPY src/agent_gateway /app/src/agent_gateway",
         "COPY containers/gateway/gateway-healthcheck /app/bin/gateway-healthcheck",
+        "COPY scripts/validate-stage1-contracts.sh /app/bin/gateway-contracts",
         'CMD ["node", "/app/src/agent_gateway/index.mjs"]',
     ),
     "containers/gateway/gateway-healthcheck": (
@@ -264,6 +268,19 @@ GATEWAY_REQUIRED_SNIPPETS = {
         '"turn/started"',
         '"turn/completed"',
         '"item/agentMessage/delta"',
+    ),
+    "src/agent_gateway/contracts/codexCapabilities.mjs": (
+        "CONTRACT_PAPER_RESULT",
+        "CONTRACT_WEB_RESULT",
+        "CONTRACT_FILE_CREATE_FAILED",
+        "CONTRACT_FILE_MODIFY_FAILED",
+        "CONTRACT_FILE_DELETE_FAILED",
+    ),
+    "src/agent_gateway/contracts/run.mjs": (
+        "CONTRACT_PROJECT_ROOT",
+        "SCHOLARAIO_WORKSPACE_DIR",
+        'conversationId: "contract-conversation"',
+        "values-not-printed",
     ),
 }
 TOML_ALLOWED_LEAF_PATHS = {

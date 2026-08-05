@@ -3,7 +3,7 @@ plan: plans/feishu-multi-user-agent-mvp.md
 plan_revision: 2026-08-04-server-gap-analysis-1
 environment: stage-1
 current_stage: 1
-current_task: "1.5"
+current_task: "1.6"
 current_status: pending
 completed_tasks:
   - "-1.1"
@@ -24,6 +24,7 @@ completed_tasks:
   - "1.2"
   - "1.3"
   - "1.4"
+  - "1.5"
 blocked_tasks: []
 stage_approvals:
   "-1":
@@ -36,10 +37,12 @@ stage_approvals:
     approved_by: "server-codex"
     approved_at: "2026-08-05T19:43:02+08:00"
     evidence: execution/evidence/0.7.md
-last_updated_at: "2026-08-05T20:15:05+08:00"
+last_updated_at: "2026-08-05T20:20:56+08:00"
 last_updated_by: "server-codex"
 notes:
-  - "任务 1.4 已完成 Codex app-server JSON-RPC、ConversationProcessManager、事件归一化、显式 Provider 环境和 conversation 进程状态持久化；当前唯一任务为 1.5/pending。"
+  - "任务 1.5 已完成论文库检索、公网搜索和项目文件创建修改删除的非飞书 contract runner、dry-run 和容器内安全入口；当前唯一任务为用户操作 1.6/pending。"
+  - "三类 contract 源码和模拟事件测试通过；真实 Provider、ScholarAIO 论文库、公网和项目文件能力尚未执行，必须由 1.7 用户验收。"
+  - "任务 1.4 已完成 Codex app-server JSON-RPC、ConversationProcessManager、事件归一化、显式 Provider 环境和 conversation 进程状态持久化。"
   - "协议方法依据本机 codex-cli 0.77.0 离线 schema 确认；目标共享 Codex 0.146.0 的实际协议契约由 1.6/1.7 用户验收。"
   - "任务 1.3 已完成 ProjectResolver、PostgreSQL 项目存储、路径逃逸防护、幂等 refs/papers.json 初始化和 SCHOLARAIO_WORKSPACE_DIR 子进程环境。"
   - "当前身份无法遍历 aiagent 的 ScholarAIO 部署 checkout；未提升权限，真实 scholaraio ws 用户根解析由 1.7 用户验收。"

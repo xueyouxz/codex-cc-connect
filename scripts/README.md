@@ -6,6 +6,8 @@
 
 任务 `0.6` 使用 `validate-stage0-compose.sh`。`--dry-run` 只输出脱敏检查计划；`--run` 必须由管理员确认后以 `aiagent` 执行，会启动独立测试 Compose project、运行一次 Codex 文件写入、验证启停与限制，并通过 trap 自动停止测试 stack。脚本不读取或输出飞书 App 凭据，不操作 `ai-agent.service`。当前服务器上的 `aiagent` Codex 需要在新终端显式导出 `ZJUTVIS_API_KEY`；正式 Gateway 的 Provider 环境注入方式在后续实现中统一调整。
 
+任务 `1.5` 使用 `validate-stage1-contracts.sh` 固化论文库检索、公网搜索和项目文件创建、修改、删除三类非飞书能力。`--dry-run` 不读取环境值，`--check` 只验证源码，`--run` 只允许在 Gateway 测试容器内执行；宿主侧由 `aiagent` 通过 rootless Podman 调用。
+
 所有变更脚本：
 
 - 使用明确配置文件。

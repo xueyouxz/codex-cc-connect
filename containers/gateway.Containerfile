@@ -8,8 +8,9 @@ ENV NODE_ENV=production
 COPY package.json /app/package.json
 COPY src/agent_gateway /app/src/agent_gateway
 COPY containers/gateway/gateway-healthcheck /app/bin/gateway-healthcheck
+COPY scripts/validate-stage1-contracts.sh /app/bin/gateway-contracts
 
-RUN chmod 0755 /app/bin/gateway-healthcheck
+RUN chmod 0755 /app/bin/gateway-healthcheck /app/bin/gateway-contracts
 
 EXPOSE 8080
 

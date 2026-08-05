@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "contracts": "node src/agent_gateway/contracts/run.mjs",
+    "contracts:dry-run": "node src/agent_gateway/contracts/run.mjs --dry-run",
     "start": "node src/agent_gateway/index.mjs",
     "test": "node --test tests/node/*.test.mjs"
   },
