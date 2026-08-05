@@ -1,9 +1,9 @@
 schema_version: 1
 plan: plans/feishu-multi-user-agent-mvp.md
 plan_revision: 2026-08-04-server-gap-analysis-1
-environment: stage-0
-current_stage: 0
-current_task: "0.7"
+environment: stage-1
+current_stage: 1
+current_task: "1.1"
 current_status: pending
 completed_tasks:
   - "-1.1"
@@ -19,6 +19,7 @@ completed_tasks:
   - "0.4"
   - "0.5"
   - "0.6"
+  - "0.7"
 blocked_tasks: []
 stage_approvals:
   "-1":
@@ -26,13 +27,19 @@ stage_approvals:
     approved_by: "zhangxueyou"
     approved_at: "2026-08-04T20:39:15+08:00"
     evidence: execution/evidence/-1.7.md
-last_updated_at: "2026-08-05T19:36:03+08:00"
+  "0":
+    status: approved_with_follow_up
+    approved_by: "server-codex"
+    approved_at: "2026-08-05T19:43:02+08:00"
+    evidence: execution/evidence/0.7.md
+last_updated_at: "2026-08-05T19:43:02+08:00"
 last_updated_by: "server-codex"
 notes:
-  - "任务 0.6 已按管理员决定以 PASS WITH FOLLOW-UP 完成；当前唯一任务为 0.7/pending，本次不执行 0.7。"
+  - "阶段 0 技术闸门结论为 GO WITH FOLLOW-UP；当前唯一任务推进到 1.1/pending。"
+  - "阶段 5 生产切换保持 NO-GO，直到受维护的 Podman 4.x+ Netavark/Aardvark 网络基线和服务 DNS、内部网络、回滚契约通过独立测试 stack 验证。"
+  - "Podman 3.4.4/CNI 只用于阶段 1 至阶段 4 非生产兼容验证；测试 conflist 转换不得作为生产长期方案。"
+  - "aiagent Codex 在新终端需要显式导出 ZJUTVIS_API_KEY；正式 Gateway 必须从受限配置为每个 Codex 子进程注入明确 Provider 环境，并通过非飞书入口复测 codex exec 文件操作。"
   - "0.6 实际验证通过 rootless Compose 启动、两服务 healthcheck、loopback 端口、网络归属、挂载读写模式、32g memory limit、2048 pids limit 和容器内 Codex 0.146.0。"
-  - "管理员确认 aiagent Codex 可用，但新终端必须显式导出 ZJUTVIS_API_KEY；正式 Gateway 的 Provider 环境注入在后续实现中调整并复测文件写入。"
-  - "Podman 3.4.4 与旧 CNI plugin 需要测试网络预建和 cniVersion 兼容处理；0.7 必须给出长期网络方案，不直接采用测试 conflist 转换。"
   - "任务 0.6 的 dry-run 和最小测试 stack 已完成，运行结论见 execution/evidence/0.6.md。"
   - "Stage 0 probe、PostgreSQL 17 和 Node 22 linux/amd64 镜像已离线导入或构建；rootless image store 可解析。"
   - "ScholarAIO 部署 checkout commit 为 62a79ded526889e9dd9b0524926a597ad9631f64；共享 Codex 为管理员维护的 0.146.0 离线副本。"

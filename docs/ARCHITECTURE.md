@@ -79,6 +79,7 @@ Interface 隐藏：
 - 子进程启动、标准输入输出、流式解析和异常回收。
 - conversation 与 Codex thread 的恢复。
 - 子进程环境变量和 ScholarAIO 用户项目根。
+- Gateway 从受限配置构造最小 Provider 环境并显式传给 Codex 子进程；目标服务器当前 Provider 使用 `ZJUTVIS_API_KEY`，不得依赖人工终端中的临时 `export` 或继承未声明的宿主环境。
 
 启动参数的核心约束：
 
@@ -214,6 +215,14 @@ postgres
 Gateway 源码 checkout 由 `zhangxueyou` 维护，不挂载到运行容器。当前 `/home/zhangxueyou` 不对 `aiagent` 开放目录遍历，因此阶段 0 必须选择可重复的镜像交付方式：使用 `aiagent` 可读的临时构建上下文，或把已验证镜像导入 `aiagent` 的 rootless Podman image store。不得仅通过放宽整个 Home 目录权限解决。
 
 测试与生产使用不同 `COMPOSE_PROJECT_NAME`。
+
+### 长期容器网络基线
+
+- Podman `3.4.4` 与当前 CNI plugin 组合只作为阶段 1 至阶段 4 的非生产兼容环境，不作为生产长期网络基线。
+- 生产切换前升级到受维护的 Podman `4.x` 或更高版本，并使用 Netavark/Aardvark DNS；具体版本由管理员安装时固定并记录。
+- 升级后必须在独立测试 Compose project 验证 `control` 内部网络、`egress` 出网网络、服务名解析、PostgreSQL 无宿主端口且无外部路由，以及 stack 重启和清理。
+- 升级完成前，测试脚本可以预建精确命名的 external 网络并只修正明确测试 conflist；不得把该转换复制为生产配置，不得手工维护生产 CNI conflist。
+- 如果运行时升级或上述网络契约未通过，阶段 5 生产切换保持 `NO-GO`。
 
 ## 11. 迁移、恢复与切换
 
