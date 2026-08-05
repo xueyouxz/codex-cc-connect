@@ -245,6 +245,36 @@ class Stage0ProbeTests(unittest.TestCase):
         self.assertNotIn("npm install", text)
         self.assertNotIn("FEISHU_APP_SECRET", text)
 
+    def test_stage0_validation_has_dry_run_and_safety_guards(self) -> None:
+        text = (ROOT / "scripts/validate-stage0-compose.sh").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("--dry-run", text)
+        self.assertIn("--diagnose-network", text)
+        self.assertIn("EXPECTED_PROJECT=codex-cc-connect-test", text)
+        self.assertIn("EXPECTED_USER=aiagent", text)
+        self.assertIn("DOCKER_HOST=unix://$PODMAN_SOCKET", text)
+        self.assertIn("FEISHU_CONNECTION_ENABLED=false", text)
+        self.assertIn("trap cleanup EXIT INT TERM", text)
+        self.assertIn("compose down --remove-orphans", text)
+        self.assertIn('podman network create --internal "$CONTROL_NETWORK"', text)
+        self.assertIn("external: true", text)
+        self.assertIn('config["cniVersion"] = "0.4.0"', text)
+        self.assertIn('podman network inspect "$CONTROL_NETWORK"', text)
+        self.assertIn('podman healthcheck run "$container_id"', text)
+        self.assertNotIn(".State.Health", text)
+        self.assertIn('if "dnsname" in control_plugins:', text)
+        self.assertIn('if "dnsname" not in egress_plugins:', text)
+        self.assertIn("FAIL Codex exec category=%s exit=%s", text)
+        self.assertIn("rm -f /tmp/stage0-codex-exec.log", text)
+        self.assertIn("PASS runtime mount access", text)
+        self.assertIn("PASS restricted Codex provider config", text)
+        self.assertIn("BLOCKED: CODEX_PROVIDER_PLACEHOLDER", text)
+        self.assertIn("echo sandbox-runtime", text)
+        self.assertNotIn("systemctl stop ai-agent.service", text)
+        self.assertNotIn("systemctl restart ai-agent.service", text)
+
 
 if __name__ == "__main__":
     unittest.main()

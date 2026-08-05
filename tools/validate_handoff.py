@@ -21,6 +21,7 @@ REQUIRED = (
     "plans/feishu-multi-user-agent-mvp.md",
     "plans/feishu-multi-user-agent-mvp.html",
     "scripts/prepare-stage0-artifacts.sh",
+    "scripts/validate-stage0-compose.sh",
     "deploy/inventory.example.toml",
     "deploy/versions.example.toml",
     "deploy/stack.env.example",

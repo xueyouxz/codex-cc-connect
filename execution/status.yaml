@@ -3,7 +3,7 @@ plan: plans/feishu-multi-user-agent-mvp.md
 plan_revision: 2026-08-04-server-gap-analysis-1
 environment: stage-0
 current_stage: 0
-current_task: "0.6"
+current_task: "0.7"
 current_status: pending
 completed_tasks:
   - "-1.1"
@@ -18,6 +18,7 @@ completed_tasks:
   - "0.3"
   - "0.4"
   - "0.5"
+  - "0.6"
 blocked_tasks: []
 stage_approvals:
   "-1":
@@ -25,15 +26,19 @@ stage_approvals:
     approved_by: "zhangxueyou"
     approved_at: "2026-08-04T20:39:15+08:00"
     evidence: execution/evidence/-1.7.md
-last_updated_at: "2026-08-04T23:35:41+08:00"
+last_updated_at: "2026-08-05T19:36:03+08:00"
 last_updated_by: "server-codex"
 notes:
-  - "任务 0.5 已完成；当前唯一任务为用户操作 0.6/pending，必须审核 dry-run 后才可启动最小测试 stack。"
+  - "任务 0.6 已按管理员决定以 PASS WITH FOLLOW-UP 完成；当前唯一任务为 0.7/pending，本次不执行 0.7。"
+  - "0.6 实际验证通过 rootless Compose 启动、两服务 healthcheck、loopback 端口、网络归属、挂载读写模式、32g memory limit、2048 pids limit 和容器内 Codex 0.146.0。"
+  - "管理员确认 aiagent Codex 可用，但新终端必须显式导出 ZJUTVIS_API_KEY；正式 Gateway 的 Provider 环境注入在后续实现中调整并复测文件写入。"
+  - "Podman 3.4.4 与旧 CNI plugin 需要测试网络预建和 cniVersion 兼容处理；0.7 必须给出长期网络方案，不直接采用测试 conflist 转换。"
+  - "任务 0.6 的 dry-run 和最小测试 stack 已完成，运行结论见 execution/evidence/0.6.md。"
   - "Stage 0 probe、PostgreSQL 17 和 Node 22 linux/amd64 镜像已离线导入或构建；rootless image store 可解析。"
   - "ScholarAIO 部署 checkout commit 为 62a79ded526889e9dd9b0524926a597ad9631f64；共享 Codex 为管理员维护的 0.146.0 离线副本。"
   - "Compose config 通过：测试 project、两服务、internal control network、loopback 健康端口、挂载读写模式、healthcheck、mem_limit 和 pids_limit 均符合模板。"
   - "新 Gateway 复用当前生产飞书 App，但阶段 5 前不配置真实凭据、不启动飞书连接；前置验收使用非飞书测试入口。"
-  - "aiagent rootless Podman 3.4.4、Docker Compose 2.32.1 和 /lv_home graph root 已就绪；实际启停、healthcheck 和资源限制效果留给 0.6。"
+  - "aiagent rootless Podman 3.4.4、Docker Compose 2.32.1 和 /lv_home graph root 已完成 0.6 实际启停、healthcheck 和资源限制验证。"
   - "user-1036.slice 使用 CPUQuota=800% 全局限制；rootless 容器只下放 memory 和 pids controller，Compose 模板已移除 cpus 并保留 mem_limit 与 pids_limit。"
   - "0.2 inventory 使用临时构建上下文 /lv_home/ai-agent/build/agent-gateway，初始测试上限为 2 个 Codex 进程和 20 个 queued jobs。"
   - "阶段 0 至阶段 4 使用测试数据库、独立 Compose project 和非飞书测试入口。"
