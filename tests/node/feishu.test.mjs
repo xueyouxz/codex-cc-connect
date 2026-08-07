@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { FeishuAdapter, FeishuLongConnection } from "../../src/agent_gateway/feishu/feishuAdapter.mjs";
+import { normalizePrivateTextEvent } from "../../src/agent_gateway/feishu/feishuEvents.mjs";
+import { PostgresInboundEventStore } from "../../src/agent_gateway/feishu/inboundEventStore.mjs";
+import { createFeishuSdkConnector } from "../../src/agent_gateway/feishu/sdkConnector.mjs";
+
+function envelope(overrides = {}) {
+  return {
+    header: {
+      event_id: "event-one",
+      event_type: "im.message.receive_v1",
+    },
+    event: {
+      sender: {
+        sender_id: { open_id: "external-user-one" },
+        sender_type: "user",
+        sender_name: "Test User",
+      },
+      message: {
+        message_id: "message-one",
+        chat_type: "p2p",
+        message_type: "text",
+        content: JSON.stringify({ text: "hello" }),
+      },
+    },
+    ...overrides,
+  };
+}
+
+test("private text events normalize without exposing external identifiers", () => {
+  const event = normalizePrivateTextEvent(envelope());
+  assert.equal(event.eventKey, "event-one");
+  assert.equal(event.text, "hello");
+  assert.notEqual(event.externalIdentityHash, "external-user-one");
+  assert.equal(JSON.stringify(event).includes("external-user-one"), false);
+});
+
+test("non-private and non-text events are ignored", () => {
+  const group = envelope();
+  group.event.message.chat_type = "group";
+  assert.equal(normalizePrivateTextEvent(group), null);
+  const image = envelope();
+  image.event.message.message_type = "image";
+  assert.equal(normalizePrivateTextEvent(image), null);
+});
+
+test("adapter persists before acknowledgement and suppresses retries", async () => {
+  const events = new Map();
+  const processed = [];
+  const marks = [];
+  const store = {
+    async receive(event) {
+      if (events.has(event.eventKey)) {
+        return { accepted: false, eventId: events.get(event.eventKey) };
+      }
+      events.set(event.eventKey, "1");
+      return { accepted: true, eventId: "1" };
+    },
+    async markProcessed(eventId) {
+      marks.push(["processed", eventId]);
+    },
+    async markFailed(eventId, errorCode) {
+      marks.push(["failed", eventId, errorCode]);
+    },
+  };
+  const scheduled = [];
+  const adapter = new FeishuAdapter({
+    inboundEventStore: store,
+    eventProcessor: async (event) => processed.push(event),
+    schedule: (operation) => scheduled.push(operation),
+  });
+
+  assert.deepEqual(await adapter.handleEnvelope(envelope()), {
+    status: "accepted",
+    eventId: "1",
+  });
+  assert.equal(processed.length, 0);
+  assert.deepEqual(await adapter.handleEnvelope(envelope()), {
+    status: "duplicate",
+    eventId: "1",
+  });
+  scheduled[0]();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(processed.length, 1);
+  assert.deepEqual(marks, [["processed", "1"]]);
+});
+
+test("PostgreSQL inbound store uses conflict-safe insertion", async () => {
+  const queries = [];
+  const connection = {
+    async query(sql, parameters = []) {
+      queries.push({ sql, parameters });
+      if (sql.includes("RETURNING id, status") && sql.includes("INSERT")) {
+        return { rows: [{ id: "7", status: "received" }] };
+      }
+      return { rows: [] };
+    },
+  };
+  const store = new PostgresInboundEventStore({
+    withConnection: (operation) => operation(connection),
+  });
+  const result = await store.receive(normalizePrivateTextEvent(envelope()));
+  assert.equal(result.accepted, true);
+  assert.match(queries[1].sql, /ON CONFLICT \(event_key\) DO NOTHING/);
+  assert.equal(queries.at(-1).sql, "COMMIT");
+});
+
+test("long connection and SDK connector remain injectable", async () => {
+  const received = [];
+  let closed = false;
+  const connection = new FeishuLongConnection({
+    adapter: { handleEnvelope: async (value) => received.push(value) },
+    connector: {
+      async start(handler) {
+        await handler({ test: true });
+        return { close: async () => { closed = true; } };
+      },
+    },
+  });
+  await connection.start();
+  await connection.stop();
+  assert.deepEqual(received, [{ test: true }]);
+  assert.equal(closed, true);
+
+  const registered = {};
+  const sdkConnector = createFeishuSdkConnector({
+    appId: "app-id",
+    appSecret: "app-secret",
+    loadSdk: async () => ({
+      EventDispatcher: class {
+        register(handlers) {
+          Object.assign(registered, handlers);
+          return this;
+        }
+      },
+      WSClient: class {
+        async start({ eventDispatcher }) {
+          assert.ok(eventDispatcher);
+        }
+      },
+    }),
+  });
+  await sdkConnector.start(() => undefined);
+  assert.equal(typeof registered["im.message.receive_v1"], "function");
+});

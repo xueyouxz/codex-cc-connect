@@ -1,6 +1,10 @@
 import path from "node:path";
 
 import { ConversationProcessManager } from "../processes/conversationProcessManager.mjs";
+import {
+  loadProviderBridgeConfig,
+  startProviderBridge,
+} from "../processes/providerBridge.mjs";
 import { resolveCodexVersion } from "../processes/spawnCodex.mjs";
 import { runCapabilityContracts, ContractError } from "./codexCapabilities.mjs";
 
@@ -58,21 +62,50 @@ async function main() {
   }
   const configuration = contractConfiguration(process.env);
   const codexVersion = await resolveCodexVersion(configuration.codexBin);
+  const providerBridge = await startProviderBridge(
+    loadProviderBridgeConfig(process.env),
+  );
   const manager = new ConversationProcessManager({
     codexBin: configuration.codexBin,
     codexVersion,
     sourceEnvironment: process.env,
+    codexArguments: providerBridge?.codexArguments,
   });
-  const results = await runCapabilityContracts({
-    manager,
-    conversationId: "contract-conversation",
-    project: configuration.project,
-    projectEnvironment: configuration.projectEnvironment,
-    paperQuery: configuration.paperQuery,
-    webQuery: configuration.webQuery,
-  });
-  for (const result of results) {
-    process.stdout.write(`PASS ${result}\n`);
+  const streamOutput = process.env.CONTRACT_STREAM_OUTPUT === "true";
+  const reporter = streamOutput
+    ? Object.freeze({
+        onConversationReady() {
+          process.stdout.write("\n=== conversation ready ===\n");
+        },
+        onTurnStart(name) {
+          process.stdout.write(`\n=== ${name} start ===\n`);
+        },
+        onDelta(_name, delta) {
+          process.stdout.write(delta);
+        },
+        onTurnComplete(name) {
+          process.stdout.write(`\n=== ${name} response complete ===\n`);
+        },
+        onValidation(name) {
+          process.stdout.write(`=== ${name} validation pass ===\n`);
+        },
+      })
+    : null;
+  try {
+    const results = await runCapabilityContracts({
+      manager,
+      conversationId: "contract-conversation",
+      project: configuration.project,
+      projectEnvironment: configuration.projectEnvironment,
+      paperQuery: configuration.paperQuery,
+      webQuery: configuration.webQuery,
+      reporter,
+    });
+    for (const result of results) {
+      process.stdout.write(`PASS ${result}\n`);
+    }
+  } finally {
+    await providerBridge?.close();
   }
 }
 

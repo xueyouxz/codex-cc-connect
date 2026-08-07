@@ -94,4 +94,39 @@ CREATE INDEX job_history_job_id_idx ON job_history(job_id, id);
 CREATE INDEX outbox_status_created_idx ON outbox(status, created_at);
 `,
   }),
+  Object.freeze({
+    version: "002",
+    name: "stage2_inbound_event_payload",
+    sql: `
+ALTER TABLE inbound_events
+  ADD COLUMN payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN duplicate_count integer NOT NULL DEFAULT 0 CHECK (duplicate_count >= 0),
+  ADD COLUMN last_seen_at timestamptz NOT NULL DEFAULT now();
+    `,
+  }),
+  Object.freeze({
+    version: "003",
+    name: "stage2_job_inbound_idempotency",
+    sql: `
+ALTER TABLE jobs
+  ADD COLUMN inbound_event_id bigint REFERENCES inbound_events(id),
+  ADD CONSTRAINT jobs_inbound_event_unique UNIQUE (inbound_event_id);
+    `,
+  }),
+  Object.freeze({
+    version: "004",
+    name: "stage2_durable_delivery",
+    sql: `
+ALTER TABLE jobs
+  ADD COLUMN destination_hash text,
+  ADD COLUMN destination_ref text;
+
+ALTER TABLE outbox
+  ADD COLUMN destination_ref text,
+  ADD COLUMN idempotency_key text,
+  ADD COLUMN available_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now(),
+  ADD CONSTRAINT outbox_idempotency_key_unique UNIQUE (idempotency_key);
+`,
+  }),
 ]);

@@ -34,6 +34,14 @@ function positiveInteger(environment, name, defaultValue) {
   return value;
 }
 
+function booleanValue(environment, name, defaultValue = false) {
+  const rawValue = environment[name] ?? String(defaultValue);
+  if (rawValue !== "true" && rawValue !== "false") {
+    throw new ConfigurationError(`CONFIG_${name}_INVALID`);
+  }
+  return rawValue === "true";
+}
+
 export function loadConfig(environment = process.env) {
   for (const name of REQUIRED_ENVIRONMENT) {
     requiredValue(environment, name);
@@ -52,6 +60,7 @@ export function loadConfig(environment = process.env) {
       credential: requiredValue(environment, "DATABASE_PASSWORD"),
     }),
     healthPort: positiveInteger(environment, "GATEWAY_HTTP_PORT", 8080),
+    testIngressEnabled: booleanValue(environment, "TEST_INGRESS_ENABLED", false),
     limits: Object.freeze({
       maxConcurrentCodexProcesses: positiveInteger(
         environment,
@@ -59,6 +68,7 @@ export function loadConfig(environment = process.env) {
         2,
       ),
       maxQueuedJobs: positiveInteger(environment, "MAX_QUEUED_JOBS", 20),
+      jobTimeoutSeconds: positiveInteger(environment, "JOB_TIMEOUT_SECONDS", 300),
     }),
     paths: Object.freeze({
       codexBin: requiredValue(environment, "CODEX_BIN"),

@@ -13,8 +13,13 @@ export class CodexSpawnError extends Error {
   }
 }
 
-export function spawnCodexTransport({ codexBin, cwd, environment }) {
-  const child = spawn(codexBin, ["app-server"], {
+export function spawnCodexTransport({
+  codexBin,
+  cwd,
+  environment,
+  codexArguments = [],
+}) {
+  const child = spawn(codexBin, [...codexArguments, "app-server"], {
     cwd,
     env: environment,
     stdio: ["pipe", "pipe", "pipe"],

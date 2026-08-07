@@ -3,6 +3,7 @@ import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { Readable } from "node:stream";
 
 import {
   ConfigurationError,
@@ -150,6 +151,29 @@ test("HTTP handler exposes liveness, readiness and version", async () => {
   assert.equal(versionResponse.body.databaseRevision, "001");
 });
 
+test("test ingress routes are available only when injected", async () => {
+  const calls = [];
+  const handler = createRequestHandler({
+    healthService: { liveness: () => ({ status: "ok" }) },
+    testIngress: {
+      submit: async (input) => { calls.push(input); return { status: "queued" }; },
+      cancel: async () => true,
+      deliveries: () => [{ body: "done", idempotencyKey: "one" }],
+    },
+  });
+  const request = Readable.from([JSON.stringify({ userKey: "user", eventKey: "event", text: "hello" })]);
+  request.method = "POST";
+  request.url = "/test/inbound";
+  const result = {};
+  await handler(request, {
+    writeHead(statusCode) { result.statusCode = statusCode; },
+    end(body) { result.body = JSON.parse(body); },
+  });
+  assert.equal(result.statusCode, 202);
+  assert.equal(result.body.status, "queued");
+  assert.equal(calls.length, 1);
+});
+
 test("PostgreSQL SQL formatting quotes parameters", () => {
   assert.equal(
     formatSql("SELECT $1 AS text, $2 AS enabled, $3 AS missing", [
@@ -223,8 +247,8 @@ test("migration runner applies initial schema once", async () => {
 
   const result = await new MigrationRunner(database).migrate();
 
-  assert.deepEqual(result.applied, ["001"]);
-  assert.equal(result.revision, "001");
+  assert.deepEqual(result.applied, MIGRATIONS.map((migration) => migration.version));
+  assert.equal(result.revision, MIGRATIONS.at(-1).version);
   assert.equal(
     queries.filter((query) => query.sql === MIGRATIONS[0].sql).length,
     1,
@@ -233,13 +257,15 @@ test("migration runner applies initial schema once", async () => {
   assert.match(MIGRATIONS[0].sql, /CREATE TABLE outbox/);
 });
 
-test("migration runner skips an applied revision", async () => {
+test("migration runner skips applied revisions", async () => {
   const queries = [];
   const connection = {
     async query(sql, parameters = []) {
       queries.push({ sql, parameters });
       if (sql.startsWith("SELECT version FROM schema_migrations")) {
-        return { rows: [{ version: "001" }] };
+        return {
+          rows: MIGRATIONS.map((migration) => ({ version: migration.version })),
+        };
       }
       return { rows: [] };
     },
@@ -251,8 +277,10 @@ test("migration runner skips an applied revision", async () => {
   const result = await new MigrationRunner(database).migrate();
 
   assert.deepEqual(result.applied, []);
-  assert.equal(
-    queries.filter((query) => query.sql === MIGRATIONS[0].sql).length,
-    0,
-  );
+  for (const migration of MIGRATIONS) {
+    assert.equal(
+      queries.filter((query) => query.sql === migration.sql).length,
+      0,
+    );
+  }
 });

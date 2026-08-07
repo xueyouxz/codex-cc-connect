@@ -29,6 +29,13 @@ rootless Compose 运行 `agent-gateway` 和 `postgres`。Gateway 容器挂载共
 
 新 Gateway 复用当前 cc-connect 生产飞书 App，但阶段 5 切换前不持有其真实凭据、不启动飞书长连接。阶段 0 至阶段 4 通过非飞书测试入口向 `RunManager` 注入脱敏测试事件，使用测试数据库和独立 Compose project 完成验证。阶段 5 先停止当前消费者，再配置并启动新 Gateway 的生产飞书连接。
 
+### 信任模型
+
+- 系统只服务飞书应用可用范围内、彼此信任的少量内部用户。
+- 项目隔离是目录、元数据、conversation 和 job 路由隔离，不是容器、Linux 用户或操作系统级安全隔离。
+- 所有 Codex 子进程共享 `aiagent` 的文件可见范围。当前架构不能直接用于外部用户或互不信任用户。
+- Gateway 仍执行项目归属校验、路径逃逸防护、最小挂载、受限配置注入和日志脱敏，以防止误操作和凭据泄漏。
+
 ## 2. Gateway module
 
 Gateway module 包含：
@@ -41,6 +48,16 @@ Gateway module 包含：
 - `Delivery`：进度合并、最终回复和 durable outbox。
 
 飞书 handler 和子进程事件解析器不直接改写 job 状态，状态转换集中在 `RunManager`。
+
+阶段 2 入站和发送链路：
+
+1. `FeishuAdapter` 只接受私聊文本，把外部标识转换为哈希，并用受限密钥生成可恢复的加密 routing reference。
+2. 事件先通过 `inbound_events.event_key` 唯一约束持久化，确认响应不等待 Codex。
+3. `RunManager` 将 accepted event 关联到唯一 job，按全局进程和队列上限调度。
+4. Codex 增量只进入内存进度合并；job 终态同时更新 `jobs` 和 `job_history`。
+5. 最终回复先写入带唯一 idempotency key 的 `outbox`，发送失败保持可重试状态。
+
+阶段 0 至阶段 4 可以显式设置 `TEST_INGRESS_ENABLED=true` 注册 `/test/inbound`、`/test/cancel` 和 `/test/deliveries`。这些路由只用于独立测试 stack，默认关闭，不替代飞书 adapter。
 
 ## 3. ProjectResolver module
 
@@ -80,6 +97,7 @@ Interface 隐藏：
 - conversation 与 Codex thread 的恢复。
 - 子进程环境变量和 ScholarAIO 用户项目根。
 - Gateway 从受限配置构造最小 Provider 环境并显式传给 Codex 子进程；目标服务器当前 Provider 使用 `ZJUTVIS_API_KEY`，不得依赖人工终端中的临时 `export` 或继承未声明的宿主环境。
+- Provider 与 Codex Rust HTTPS transport 不兼容时，Gateway 可显式启用只监听容器 loopback 的 Node HTTPS bridge。bridge 固定转发到受限配置中的 HTTPS upstream，不记录鉴权、请求正文或响应正文，并通过 Codex provider `base_url` override 供子进程使用；兼容模式同时关闭 Codex 请求压缩。
 
 启动参数的核心约束：
 
@@ -110,6 +128,8 @@ SCHOLARAIO_WORKSPACE_DIR = /srv/scholaraio/projects/<user-id>
 4. `/new <project-id>` 校验项目归属后，在已有项目中创建 conversation。
 5. conversation 保存 `user_id + project_id + codex_thread_id + codex_version`。
 6. 后续消息由 `ConversationProcessManager` 路由到对应进程。
+
+项目归属校验失败时统一返回不可用，不区分项目不存在和项目属于其他用户，避免通过 project ID 枚举内部项目。
 
 ## 6. Codex npm 版本
 
@@ -181,7 +201,11 @@ queued -> starting -> running -> completed
 - `MAX_QUEUED_JOBS` 限制等待队列长度。
 - queued job 在 Gateway 重启后继续调度。
 - running job 异常中断后记录为 failed 或 uncertain，`/retry` 创建关联的新 job。
+- running job 不自动重放。Codex 可能已经修改文件或产生外部副作用，用户必须先检查项目状态再使用 `/retry`。
+- outbox 在 Gateway 重启后继续投递，唯一幂等键保证最终回复不重复发送。
 - 实际上限由容量验证逐步调整。
+
+首期只使用全局进程和队列上限。容量验收同时检查多个内部用户的排队等待，避免单个长任务场景使其他用户永久得不到执行机会；只有实际出现资源争用时才增加用户级配额或公平调度。
 
 ## 10. Compose 与数据布局
 
@@ -240,9 +264,12 @@ Gateway 源码 checkout 由 `zhangxueyou` 维护，不挂载到运行容器。�
 ## 12. 首期验收
 
 - 飞书应用可用范围内的用户可以直接开启 conversation。
-- `/new` 为用户创建独立 ScholarAIO 项目，`/new <project-id>` 可使用已有项目。
+- `/new` 为用户创建业务和路由独立的 ScholarAIO 项目，`/new <project-id>` 只能使用该用户已有项目。
+- 三个内部测试用户的 user、project、conversation、job、Codex 进程和最终回复不串线。
 - 每个 conversation 只有一个 Codex 进程，进程 `cwd` 是绑定项目。
 - Codex 可以检索 `data/libraries/papers/`、访问公网并修改当前项目。
+- queued、running、outbox 在重启和失败后的状态符合定义，running job 不自动重放。
 - 一次 npm 更新后，重建的 Codex 进程统一使用新版本。
 - 存活 Codex 进程数不超过全局上限。
 - Gateway、PostgreSQL、ScholarAIO 数据和 Codex npm 目录可以在新服务器恢复。
+- 普通日志不包含密钥、飞书身份明文、消息正文或模型原始输出。

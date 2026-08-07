@@ -2,6 +2,7 @@ import { loadConfig } from "./config.mjs";
 import { createHealthService } from "./health.mjs";
 import { MigrationRunner } from "./persistence/migrator.mjs";
 import { PostgresDatabase } from "./persistence/postgres.mjs";
+import { createGatewayRuntime } from "./runtime.mjs";
 import { createGatewayServer } from "./server.mjs";
 
 function logEvent(event, fields = {}) {
@@ -20,11 +21,13 @@ async function main() {
   const healthService = createHealthService(config, {
     checkDatabase: () => database.checkReady(),
   });
+  const runtime = await createGatewayRuntime({ config, database });
   const server = createGatewayServer({
     healthService,
     versionService: {
       databaseRevision: () => database.schemaRevision(),
     },
+    testIngress: runtime.testIngress,
   });
 
   server.listen(config.healthPort, "0.0.0.0", () => {
@@ -37,7 +40,8 @@ async function main() {
 
   const shutdown = (signal) => {
     logEvent("gateway_stopping", { signal });
-    server.close(() => {
+    server.close(async () => {
+      await runtime.close().catch(() => undefined);
       logEvent("gateway_stopped");
       process.exit(0);
     });

@@ -9,7 +9,13 @@ export class ContractError extends Error {
   }
 }
 
-export function runTurn(manager, conversationId, prompt, timeoutMs = 120000) {
+export function runTurn(
+  manager,
+  conversationId,
+  prompt,
+  timeoutMs = 120000,
+  onDelta = null,
+) {
   return new Promise((resolve, reject) => {
     let output = "";
     let timeout;
@@ -27,6 +33,7 @@ export function runTurn(manager, conversationId, prompt, timeoutMs = 120000) {
       }
       if (event.type === "agent_message_delta") {
         output += event.delta;
+        onDelta?.(event.delta);
       } else if (event.type === "turn_completed") {
         cleanup();
         resolve(output);
@@ -79,6 +86,7 @@ export async function runCapabilityContracts({
   projectEnvironment,
   paperQuery,
   webQuery,
+  reporter = null,
 }) {
   const createMarker = path.join(project.path, "contract-created.txt");
   const modifyMarker = path.join(project.path, "contract-modified.txt");
@@ -86,12 +94,24 @@ export async function runCapabilityContracts({
   await requireMissing(modifyMarker, "CONTRACT_PROJECT_NOT_CLEAN");
 
   const results = [];
-  try {
-    await manager.open({ conversationId, project, projectEnvironment });
-
-    const paperOutput = await runTurn(
+  const executeTurn = async (name, prompt) => {
+    reporter?.onTurnStart?.(name);
+    const output = await runTurn(
       manager,
       conversationId,
+      prompt,
+      120000,
+      (delta) => reporter?.onDelta?.(name, delta),
+    );
+    reporter?.onTurnComplete?.(name);
+    return output;
+  };
+  try {
+    await manager.open({ conversationId, project, projectEnvironment });
+    reporter?.onConversationReady?.();
+
+    const paperOutput = await executeTurn(
+      "paper_search",
       `Use the local ScholarAIO paper library to search for: ${paperQuery}. ` +
         "Return a concise result beginning with CONTRACT_PAPER_RESULT.",
     );
@@ -101,10 +121,10 @@ export async function runCapabilityContracts({
       "CONTRACT_PAPER_RESULT_MISSING",
     );
     results.push("paper_search");
+    reporter?.onValidation?.("paper_search");
 
-    const webOutput = await runTurn(
-      manager,
-      conversationId,
+    const webOutput = await executeTurn(
+      "web_search",
       `Search the public web for: ${webQuery}. ` +
         "Return at least one source URL and begin with CONTRACT_WEB_RESULT.",
     );
@@ -114,10 +134,10 @@ export async function runCapabilityContracts({
       "CONTRACT_WEB_RESULT_MISSING",
     );
     results.push("web_search");
+    reporter?.onValidation?.("web_search");
 
-    await runTurn(
-      manager,
-      conversationId,
+    await executeTurn(
+      "project_file_create",
       "Create contract-created.txt in the current project with exactly: created-by-contract\\n",
     );
     await requireContent(
@@ -125,10 +145,10 @@ export async function runCapabilityContracts({
       "created-by-contract\n",
       "CONTRACT_FILE_CREATE_FAILED",
     );
+    reporter?.onValidation?.("project_file_create");
 
-    await runTurn(
-      manager,
-      conversationId,
+    await executeTurn(
+      "project_file_modify",
       "Rename contract-created.txt to contract-modified.txt and replace its content with exactly: modified-by-contract\\n",
     );
     await requireMissing(createMarker, "CONTRACT_FILE_MODIFY_FAILED");
@@ -137,13 +157,14 @@ export async function runCapabilityContracts({
       "modified-by-contract\n",
       "CONTRACT_FILE_MODIFY_FAILED",
     );
+    reporter?.onValidation?.("project_file_modify");
 
-    await runTurn(
-      manager,
-      conversationId,
+    await executeTurn(
+      "project_file_delete",
       "Delete contract-modified.txt from the current project.",
     );
     await requireMissing(modifyMarker, "CONTRACT_FILE_DELETE_FAILED");
+    reporter?.onValidation?.("project_file_delete");
     results.push("project_file_create_modify_delete");
     return Object.freeze(results);
   } finally {

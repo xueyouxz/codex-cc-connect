@@ -109,6 +109,11 @@ class HandoffValidationTests(unittest.TestCase):
 
     def test_only_current_markdown_paths_are_allowed(self) -> None:
         self.assertTrue(is_current_markdown_path("docs/REQUIREMENTS.md"))
+        self.assertTrue(
+            is_current_markdown_path(
+                "docs/CODEX_PROVIDER_TRANSPORT_TROUBLESHOOTING.md"
+            )
+        )
         self.assertTrue(is_current_markdown_path("execution/evidence/-1.2.md"))
         self.assertTrue(is_current_markdown_path("execution/evidence/0.1.md"))
         self.assertFalse(is_current_markdown_path("docs/unrelated.md"))

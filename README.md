@@ -2,7 +2,7 @@
 
 本仓库用于在目标服务器实现和部署飞书多用户 Codex Gateway。
 
-当前状态：阶段 1 用户验收前。Gateway、数据库迁移、ScholarAIO 项目、Codex 进程和三类能力契约已实现，当前等待任务 `1.6` 构建并启动测试 stack。
+当前状态：阶段 2 的 Agent 任务 `2.1` 至 `2.5` 已实现并通过本地验证，当前唯一任务为用户操作 `2.6`。需要在独立测试 stack 中重建 Gateway、应用 revision `002` 至 `004`，并使用非飞书入口完成三个内部测试用户的业务归属、进程生命周期、可恢复投递和真实 Codex 闭环验收。
 
 ## 阅读顺序
 
@@ -14,6 +14,7 @@
 6. [当前架构](docs/ARCHITECTURE.md)：Gateway module、Codex 子进程、Compose 和数据设计。
 7. [服务器复核清单](docs/SERVER_REVALIDATION.md)：任务 `-1.3` 的只读检查范围。
 8. [上传与接管](docs/UPLOAD_AND_HANDOFF.md)：服务器交接步骤。
+9. [Codex Provider 传输故障](docs/CODEX_PROVIDER_TRANSPORT_TROUBLESHOOTING.md)：阶段 1 Provider 问题、诊断过程和 loopback bridge 方案。
 
 [HTML 计划查看器](plans/feishu-multi-user-agent-mvp.html) 用于浏览和复制 Agent Prompt。页面勾选只保存在浏览器，不构成验收证据。
 
@@ -21,10 +22,12 @@
 
 - `aiagent` 运行 Gateway、Codex 子进程和 rootless Compose stack。
 - 飞书应用可用范围控制用户，首次私聊时自动建立内部用户。
+- 产品面向少量彼此信任的内部用户，不提供面向不可信用户的租户级安全隔离。
 - 新 Gateway 复用当前 cc-connect 生产飞书 App，但阶段 5 切换前不配置该 App 的真实凭据、不建立飞书连接；前置验收使用非飞书测试入口。
 - ScholarAIO checkout 提供 `data/libraries/papers/` 论文库和 CLI/skills。
 - 项目位于 `scholaraio/projects/<user-id>/<project-id>/`，用户可以拥有多个相互独立的项目。
 - 每个 conversation 启动一个 Codex 子进程，工作目录是绑定项目。
+- 项目独立表示目录、元数据、conversation 和任务路由独立；所有 Codex 子进程共享 `aiagent` 的文件可见范围。
 - Codex 使用共享 `@openai/codex` npm prefix，更新一次后新进程统一使用新版本。
 - Compose 运行 `agent-gateway` 和 `postgres`。
 - 只设置全局 Codex 进程上限和队列上限。

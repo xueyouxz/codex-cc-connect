@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { PassThrough, Readable } from "node:stream";
 import test from "node:test";
 
 import {
@@ -6,6 +8,12 @@ import {
   ConversationProcessManager,
 } from "../../src/agent_gateway/processes/conversationProcessManager.mjs";
 import { normalizeCodexNotification } from "../../src/agent_gateway/processes/codexEvents.mjs";
+import {
+  createProviderBridgeHandler,
+  loadProviderBridgeConfig,
+  providerBridgeCodexArguments,
+  ProviderBridgeError,
+} from "../../src/agent_gateway/processes/providerBridge.mjs";
 
 class FakeTransport {
   constructor() {
@@ -106,6 +114,116 @@ test("one conversation opens at most one Codex process", async () => {
   assert.equal(
     spawns[0].environment.SCHOLARAIO_WORKSPACE_DIR,
     "/srv/scholaraio/projects/user-alpha",
+  );
+  assert.deepEqual(spawns[0].codexArguments, []);
+});
+
+test("Codex provider arguments pass through to the app-server transport", async () => {
+  const { manager, spawns } = managerFixture();
+  manager.codexArguments = Object.freeze([
+    "-c",
+    'model_providers.zjutvis.base_url="http://127.0.0.1:18081/v1"',
+  ]);
+
+  await manager.open({
+    conversationId: "conversation-one",
+    project,
+    projectEnvironment,
+  });
+
+  assert.deepEqual(spawns[0].codexArguments, manager.codexArguments);
+});
+
+test("Provider bridge configuration is explicit and restricted", () => {
+  assert.equal(loadProviderBridgeConfig({}), null);
+  const config = loadProviderBridgeConfig({
+    CODEX_PROVIDER_BRIDGE_ENABLED: "true",
+    CODEX_PROVIDER_ID: "zjutvis",
+    CODEX_PROVIDER_UPSTREAM_URL: "https://api.zjutvis.cn/v1",
+    CODEX_PROVIDER_BRIDGE_PORT: "18081",
+  });
+  assert.equal(config.providerId, "zjutvis");
+  assert.equal(config.upstream.href, "https://api.zjutvis.cn/v1");
+  assert.equal(config.port, 18081);
+  assert.throws(
+    () =>
+      loadProviderBridgeConfig({
+        CODEX_PROVIDER_BRIDGE_ENABLED: "true",
+        CODEX_PROVIDER_ID: "zjutvis",
+        CODEX_PROVIDER_UPSTREAM_URL: "http://api.zjutvis.cn/v1",
+      }),
+    (error) =>
+      error instanceof ProviderBridgeError &&
+      error.errorCode === "PROVIDER_BRIDGE_UPSTREAM_INVALID",
+  );
+});
+
+test("Provider bridge forwards only the configured upstream path", async () => {
+  const requests = [];
+  const config = {
+    providerId: "zjutvis",
+    upstream: new URL("https://api.zjutvis.cn/v1"),
+    port: 18081,
+  };
+  const handler = createProviderBridgeHandler(config, (options, callback) => {
+    requests.push(options);
+    const transport = new PassThrough();
+    queueMicrotask(() => {
+      const upstreamResponse = Readable.from(["ok"]);
+      upstreamResponse.statusCode = 200;
+      upstreamResponse.headers = { "content-type": "text/event-stream" };
+      callback(upstreamResponse);
+    });
+    return transport;
+  });
+  const request = new PassThrough();
+  request.method = "POST";
+  request.url = "/v1/responses";
+  request.headers = { authorization: "Bearer redacted" };
+  const response = new PassThrough();
+  const output = [];
+  response.writeHead = (statusCode, headers) => {
+    response.statusCode = statusCode;
+    response.headers = headers;
+  };
+  response.on("data", (chunk) => output.push(chunk));
+
+  handler(request, response);
+  request.end("{}");
+  await once(response, "finish");
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(Buffer.concat(output).toString("utf8"), "ok");
+  assert.equal(requests[0].hostname, "api.zjutvis.cn");
+  assert.equal(requests[0].path, "/v1/responses");
+  assert.equal(requests[0].headers.authorization, "Bearer redacted");
+
+  const missingRequest = new PassThrough();
+  missingRequest.method = "GET";
+  missingRequest.url = "/other";
+  missingRequest.headers = {};
+  const missingResponse = new PassThrough();
+  missingResponse.writeHead = (statusCode) => {
+    missingResponse.statusCode = statusCode;
+  };
+  handler(missingRequest, missingResponse);
+  missingRequest.end();
+  await once(missingResponse, "finish");
+  assert.equal(missingResponse.statusCode, 404);
+});
+
+test("Provider bridge builds a fixed Codex base URL override", () => {
+  assert.deepEqual(
+    providerBridgeCodexArguments(
+      "zjutvis",
+      "http://127.0.0.1:18081/v1",
+    ),
+    [
+      "--disable",
+      "enable_request_compression",
+      "-c",
+      'model_providers.zjutvis.base_url="http://127.0.0.1:18081/v1"',
+    ],
   );
 });
 

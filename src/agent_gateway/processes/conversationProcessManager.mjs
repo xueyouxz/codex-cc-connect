@@ -58,6 +58,7 @@ export class ConversationProcessManager extends EventEmitter {
     sourceEnvironment = process.env,
     transportFactory = spawnCodexTransport,
     conversationStore = null,
+    codexArguments = [],
   }) {
     super();
     this.codexBin = codexBin;
@@ -65,6 +66,7 @@ export class ConversationProcessManager extends EventEmitter {
     this.sourceEnvironment = sourceEnvironment;
     this.transportFactory = transportFactory;
     this.conversationStore = conversationStore;
+    this.codexArguments = Object.freeze([...codexArguments]);
     this.sessions = new Map();
   }
 
@@ -85,6 +87,7 @@ export class ConversationProcessManager extends EventEmitter {
       codexBin: this.codexBin,
       cwd: project.path,
       environment,
+      codexArguments: this.codexArguments,
     });
     const client = new JsonRpcClient(transport);
     const session = {
@@ -207,6 +210,16 @@ export class ConversationProcessManager extends EventEmitter {
       activeTurnId: session.activeTurnId,
       codexVersion: this.codexVersion,
     });
+  }
+
+  activeCount() {
+    return this.sessions.size;
+  }
+
+  async closeAll() {
+    for (const conversationId of [...this.sessions.keys()]) {
+      await this.close(conversationId).catch(() => undefined);
+    }
   }
 
   requireSession(conversationId) {

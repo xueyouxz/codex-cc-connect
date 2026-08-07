@@ -10,14 +10,36 @@ function sendJson(response, statusCode, body) {
   response.end(`${JSON.stringify(body)}\n`);
 }
 
-export function createRequestHandler({ healthService, versionService }) {
+async function readJson(request) {
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of request) {
+    length += chunk.length;
+    if (length > 65536) {
+      throw Object.assign(new Error("REQUEST_BODY_TOO_LARGE"), {
+        errorCode: "REQUEST_BODY_TOO_LARGE",
+      });
+    }
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+  } catch {
+    throw Object.assign(new Error("REQUEST_JSON_INVALID"), {
+      errorCode: "REQUEST_JSON_INVALID",
+    });
+  }
+}
+
+export function createRequestHandler({ healthService, versionService, testIngress = null }) {
   return async (request, response) => {
-    if (request.method === "GET" && request.url === "/health/live") {
+    const url = new URL(request.url, "http://gateway.local");
+    if (request.method === "GET" && url.pathname === "/health/live") {
       sendJson(response, 200, healthService.liveness());
       return;
     }
 
-    if (request.method === "GET" && request.url === "/health/ready") {
+    if (request.method === "GET" && url.pathname === "/health/ready") {
       try {
         const readiness = await healthService.readiness();
         sendJson(response, readiness.status === "ready" ? 200 : 503, readiness);
@@ -35,7 +57,7 @@ export function createRequestHandler({ healthService, versionService }) {
       return;
     }
 
-    if (request.method === "GET" && request.url === "/version") {
+    if (request.method === "GET" && url.pathname === "/version") {
       const databaseRevision = versionService
         ? await versionService.databaseRevision()
         : "unavailable";
@@ -45,6 +67,46 @@ export function createRequestHandler({ healthService, versionService }) {
         node: process.version,
         databaseRevision,
       });
+      return;
+    }
+
+    if (testIngress && request.method === "POST" && url.pathname === "/test/inbound") {
+      try {
+        const result = await testIngress.submit(await readJson(request));
+        sendJson(response, 202, result);
+      } catch (error) {
+        sendJson(response, 400, {
+          status: "rejected",
+          errorCode: error?.errorCode ?? "TEST_INBOUND_FAILED",
+        });
+      }
+      return;
+    }
+
+    if (testIngress && request.method === "POST" && url.pathname === "/test/cancel") {
+      try {
+        const canceled = await testIngress.cancel(await readJson(request));
+        sendJson(response, canceled ? 200 : 404, { canceled });
+      } catch (error) {
+        sendJson(response, 400, {
+          canceled: false,
+          errorCode: error?.errorCode ?? "TEST_CANCEL_FAILED",
+        });
+      }
+      return;
+    }
+
+    if (testIngress && request.method === "GET" && url.pathname === "/test/deliveries") {
+      try {
+        sendJson(response, 200, {
+          messages: testIngress.deliveries(url.searchParams.get("userKey")),
+        });
+      } catch (error) {
+        sendJson(response, 400, {
+          messages: [],
+          errorCode: error?.errorCode ?? "TEST_DELIVERIES_FAILED",
+        });
+      }
       return;
     }
 

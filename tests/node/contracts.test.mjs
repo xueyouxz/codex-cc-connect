@@ -23,12 +23,15 @@ class FakeManager extends EventEmitter {
 }
 
 test("contract turn collects only normalized message deltas", async () => {
+  const streamed = [];
   const output = await runTurn(
     new FakeManager(),
     "conversation-one",
     "test prompt",
     1000,
+    (delta) => streamed.push(delta),
   );
 
   assert.equal(output, "CONTRACT_RESULT");
+  assert.deepEqual(streamed, ["CONTRACT_RESULT"]);
 });

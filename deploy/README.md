@@ -14,6 +14,8 @@
 
 服务器实例配置位于受限目录 `/etc/agent-gateway`，不提交回仓库。测试与生产使用不同 `COMPOSE_PROJECT_NAME` 和 PostgreSQL 数据目录。阶段 5 前测试 Gateway 设置 `FEISHU_CONNECTION_ENABLED=false`，不配置飞书 App ID 或 App Secret。
 
+阶段 2 非飞书验收时，仅在独立测试 Gateway 配置中设置 `TEST_INGRESS_ENABLED=true`。测试接口通过宿主 loopback 健康端口访问；生产配置保持 `false`，路由不会注册。
+
 rootless 容器保留 `mem_limit` 和 `pids_limit`。CPU 不使用 Compose `cpus` 字段，由宿主 `user-1036.slice` 的 `CPUQuota=800%` 统一限制。
 
 Compose 解析：

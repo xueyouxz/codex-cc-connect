@@ -53,7 +53,9 @@ conversation -> Codex process -> cwd=projects/user-id/project-id/
 
 `user-id` 和 `project-id` 都是 Gateway 内部 ID。项目显示名保存在数据库或 `workspace.yaml`，不直接作为未校验的路径片段。
 
-这里的项目独立表示目录、论文引用、conversation 和项目元数据分别管理。所有 Codex 子进程使用 `aiagent`，共享该账号在 ScholarAIO checkout 中的文件可见范围。
+这里的项目独立只表示目录、论文引用、conversation、任务路由和项目元数据分别管理。所有 Codex 子进程使用 `aiagent`，共享该账号在 ScholarAIO checkout 中的文件可见范围，因此这不是面向互不信任用户的安全隔离。
+
+`ProjectResolver` 必须同时校验内部 user ID、project ID、数据库归属和规范化后的目标路径。其他用户提供的 project ID 不得被解析，也不得通过错误信息泄露目标项目是否存在。
 
 ## 3. 与 ScholarAIO workspace 的兼容
 

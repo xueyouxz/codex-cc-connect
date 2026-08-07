@@ -14,6 +14,7 @@ REQUIRED = (
     "AGENTS.md",
     "docs/REQUIREMENTS.md",
     "docs/SCHOLARAIO_INTEGRATION.md",
+    "docs/CODEX_PROVIDER_TRANSPORT_TROUBLESHOOTING.md",
     "docs/SERVER_REVALIDATION.md",
     "docs/ARCHITECTURE.md",
     "docs/EXTENSIBILITY.md",
@@ -65,6 +66,7 @@ CURRENT_MARKDOWN_FILES = frozenset(
         "containers/README.md",
         "deploy/README.md",
         "docs/ARCHITECTURE.md",
+        "docs/CODEX_PROVIDER_TRANSPORT_TROUBLESHOOTING.md",
         "docs/EXTENSIBILITY.md",
         "docs/REQUIREMENTS.md",
         "docs/SCHOLARAIO_INTEGRATION.md",
@@ -131,6 +133,10 @@ CONFIG_REQUIRED_SNIPPETS = {
         "CODEX_HOME=/data/codex-home",
         "SCHOLARAIO_ROOT=/srv/scholaraio",
         "SCHOLARAIO_CONFIG=/etc/agent-gateway/scholaraio.yaml",
+        "CODEX_PROVIDER_BRIDGE_ENABLED=false",
+        "CODEX_PROVIDER_ID=zjutvis",
+        "CODEX_PROVIDER_UPSTREAM_URL=https://api.zjutvis.cn/v1",
+        "CODEX_PROVIDER_BRIDGE_PORT=18081",
     ),
     "deploy/provider.env.example": ("ZJUTVIS_API_KEY=replace-me",),
     "deploy/codex-config.example.toml": (
@@ -226,9 +232,9 @@ GATEWAY_REQUIRED_SNIPPETS = {
         '"projects"',
     ),
     "src/agent_gateway/server.mjs": (
-        'request.url === "/health/live"',
-        'request.url === "/health/ready"',
-        'request.url === "/version"',
+        'url.pathname === "/health/live"',
+        'url.pathname === "/health/ready"',
+        'url.pathname === "/version"',
         '"HEALTH_CHECK_FAILED"',
     ),
     "src/agent_gateway/persistence/migrations.mjs": (
@@ -268,6 +274,12 @@ GATEWAY_REQUIRED_SNIPPETS = {
         '"turn/started"',
         '"turn/completed"',
         '"item/agentMessage/delta"',
+    ),
+    "src/agent_gateway/processes/providerBridge.mjs": (
+        'const LOOPBACK_HOST = "127.0.0.1"',
+        'upstream.protocol !== "https:"',
+        "enable_request_compression",
+        "model_providers.${providerId}.base_url",
     ),
     "src/agent_gateway/contracts/codexCapabilities.mjs": (
         "CONTRACT_PAPER_RESULT",
@@ -359,6 +371,7 @@ ENV_ALLOWED_KEYS = {
     "deploy/agent-gateway.env.example": frozenset(
         {
             "FEISHU_CONNECTION_ENABLED",
+            "TEST_INGRESS_ENABLED",
             "DATABASE_HOST",
             "DATABASE_PORT",
             "DATABASE_NAME",
@@ -368,6 +381,11 @@ ENV_ALLOWED_KEYS = {
             "CODEX_HOME",
             "SCHOLARAIO_ROOT",
             "SCHOLARAIO_CONFIG",
+            "CODEX_PROVIDER_BRIDGE_ENABLED",
+            "CODEX_PROVIDER_ID",
+            "CODEX_PROVIDER_UPSTREAM_URL",
+            "CODEX_PROVIDER_BRIDGE_PORT",
+            "JOB_TIMEOUT_SECONDS",
         }
     ),
     "deploy/provider.env.example": frozenset({"ZJUTVIS_API_KEY"}),

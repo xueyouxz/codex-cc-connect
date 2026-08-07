@@ -1,6 +1,48 @@
+import { randomUUID } from "node:crypto";
+
 export class PostgresConversationStore {
-  constructor(database) {
+  constructor(database, idFactory = () => `conversation-${randomUUID()}`) {
     this.database = database;
+    this.idFactory = idFactory;
+  }
+
+  async create({ userId, projectId }) {
+    const result = await this.database.query(
+      `
+INSERT INTO conversations (id, user_id, project_id, process_state)
+VALUES ($1, $2, $3, 'stopped')
+RETURNING id, user_id, project_id, codex_thread_id, codex_version, process_state
+`,
+      [this.idFactory(), userId, projectId],
+    );
+    return normalizeConversation(result.rows[0]);
+  }
+
+  async findLatestForUser(userId) {
+    const result = await this.database.query(
+      `
+SELECT id, user_id, project_id, codex_thread_id, codex_version, process_state
+FROM conversations
+WHERE user_id = $1
+ORDER BY created_at DESC
+LIMIT 1
+`,
+      [userId],
+    );
+    return result.rows[0] ? normalizeConversation(result.rows[0]) : null;
+  }
+
+  async findById(conversationId) {
+    const result = await this.database.query(
+      `
+SELECT id, user_id, project_id, codex_thread_id, codex_version, process_state
+FROM conversations
+WHERE id = $1
+LIMIT 1
+`,
+      [conversationId],
+    );
+    return result.rows[0] ? normalizeConversation(result.rows[0]) : null;
   }
 
   async markRunning(conversationId, { threadId, codexVersion }) {
@@ -38,4 +80,15 @@ WHERE id = $1
       [conversationId],
     );
   }
+}
+
+function normalizeConversation(row) {
+  return Object.freeze({
+    id: row.id,
+    userId: row.user_id ?? row.userId,
+    projectId: row.project_id ?? row.projectId,
+    threadId: row.codex_thread_id ?? row.threadId ?? null,
+    codexVersion: row.codex_version ?? row.codexVersion ?? null,
+    processState: row.process_state ?? row.processState,
+  });
 }
