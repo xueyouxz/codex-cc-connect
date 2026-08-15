@@ -45,6 +45,20 @@ LIMIT 1
     return result.rows[0] ? normalizeConversation(result.rows[0]) : null;
   }
 
+  async findLatestForProject(userId, projectId) {
+    const result = await this.database.query(
+      `
+SELECT id, user_id, project_id, codex_thread_id, codex_version, process_state
+FROM conversations
+WHERE user_id = $1 AND project_id = $2
+ORDER BY created_at DESC
+LIMIT 1
+`,
+      [userId, projectId],
+    );
+    return result.rows[0] ? normalizeConversation(result.rows[0]) : null;
+  }
+
   async markRunning(conversationId, { threadId, codexVersion }) {
     await this.database.query(
       `
@@ -79,6 +93,18 @@ WHERE id = $1
 `,
       [conversationId],
     );
+  }
+
+  async recoverInterrupted() {
+    const result = await this.database.query(
+      `
+UPDATE conversations
+SET process_state = 'stopped', updated_at = now()
+WHERE process_state IN ('starting', 'running')
+RETURNING id
+`,
+    );
+    return result.rows.map((row) => row.id);
   }
 }
 

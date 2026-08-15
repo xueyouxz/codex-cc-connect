@@ -11,6 +11,9 @@
 - `scholaraio-config.example.yaml`：ScholarAIO 数据和项目根配置模板。
 - `postgres.env.example`：PostgreSQL 初始化配置。
 - `compose.example.yaml`：`agent-gateway` 和 `postgres` 容器模板。
+- `operations.env.example`：不含密钥的 systemd 运维变量模板。
+- `systemd/`：Compose wrapper、健康巡检和每日备份 unit/timer 模板。
+- `logrotate/agent-gateway`：运维摘要日志每日轮转模板。
 
 服务器实例配置位于受限目录 `/etc/agent-gateway`，不提交回仓库。测试与生产使用不同 `COMPOSE_PROJECT_NAME` 和 PostgreSQL 数据目录。阶段 5 前测试 Gateway 设置 `FEISHU_CONNECTION_ENABLED=false`，不配置飞书 App ID 或 App Secret。
 
@@ -30,4 +33,6 @@ Podman `3.4.4` 不配置 unqualified registry；外部镜像必须使用 `docker
 
 目标服务器无法稳定访问容器 registry。阶段 0 在外部可信机器下载 `linux/amd64` Node 和 PostgreSQL 镜像，校验归档后导入 `aiagent` rootless image store；准备脚本只使用预加载的 canonical 镜像并执行 `podman build --pull=false`。
 
-Codex 使用共享 npm prefix，通过 `npm install --global --prefix <prefix> @openai/codex@<version>` 安装。更新时先在测试 prefix 验证明确版本，再暂停新 conversation、停止当前进程、把已验证版本安装到当前 prefix、重建进程并恢复入口。
+Codex 使用共享 npm prefix，通过 `npm install --global --prefix <prefix> @openai/codex@<version>` 安装。更新入口为 `scripts/update-codex.sh`：候选版本先安装到独立 release 目录并通过契约 smoke，apply 时停止 Gateway、替换共享 prefix、只重建 Gateway 容器并验证健康与实际版本；失败自动恢复旧 prefix，最近一次成功 apply 可显式 rollback。生产和测试必须分别设置精确的 `EXPECTED_COMPOSE_PROJECT`、`STACK_ENV`、`COMPOSE_FILE` 和可选 override。
+
+阶段 4 运维入口为 `scripts/stack.sh`。所有启停和重启动作先执行 `--check` 与 `--plan`，再由管理员批准 `--run`。PostgreSQL 定时备份通过 `scripts/compose-pg-dump.sh` 在数据库容器内执行，不在运维 env 中保存数据库密码。安装和职责说明见 `docs/OPERATIONS.md`。

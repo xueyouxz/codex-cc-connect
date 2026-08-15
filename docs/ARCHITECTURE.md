@@ -41,6 +41,7 @@ rootless Compose 运行 `agent-gateway` 和 `postgres`。Gateway 容器挂载共
 Gateway module 包含：
 
 - `FeishuAdapter`：飞书长连接、事件解析、回复和卡片更新。
+- `CommandRouter`：统一解析 `/new`、`/projects`、`/status`、`/cancel` 和 `/retry`。
 - `RunManager`：入站幂等、用户、conversation、job、队列、取消和重试。
 - `ProjectResolver`：创建、解析和列出用户的 ScholarAIO 项目。
 - `ConversationProcessManager`：Codex npm 版本解析、子进程生命周期、流式事件、取消、超时和恢复。
@@ -57,7 +58,17 @@ Gateway module 包含：
 4. Codex 增量只进入内存进度合并；job 终态同时更新 `jobs` 和 `job_history`。
 5. 最终回复先写入带唯一 idempotency key 的 `outbox`，发送失败保持可重试状态。
 
-阶段 0 至阶段 4 可以显式设置 `TEST_INGRESS_ENABLED=true` 注册 `/test/inbound`、`/test/cancel` 和 `/test/deliveries`。这些路由只用于独立测试 stack，默认关闭，不替代飞书 adapter。
+阶段 3 命令控制面：
+
+1. `/new` 创建新项目和 conversation；`/new <project-id>` 只解析当前内部用户拥有且项目树完整的项目。
+2. `/projects` 只列出当前用户可解析的项目，损坏、未完成初始化和其他用户项目不进入结果。
+3. `/status` 查询当前用户最近的 conversation、project 和 job 状态，不接受外部提供的内部 ID。
+4. `/cancel` 只取消当前用户最近的 queued、starting 或 running job；queued 状态转换和 history 写入同一事务。
+5. `/retry` 只选择当前用户最近的 failed、canceled 或 uncertain job，创建带 `parent_job_id` 的新 job，不自动重放 running job。
+6. 项目不存在、属于其他用户、初始化未完成或 `refs/papers.json` 损坏时统一返回“项目不可用”，不返回内部路径和底层错误。
+7. 命令结果使用 `event:<inbound-event-id>:command-result` 幂等键进入 durable outbox；重复入站事件不重复执行命令副作用。
+
+阶段 0 至阶段 4 可以显式设置 `TEST_INGRESS_ENABLED=true` 注册测试入口。命令通过 `/test/inbound` 使用与飞书事件相同的 `RunManager` 路由；测试路由默认关闭，不替代飞书 adapter。
 
 ## 3. ProjectResolver module
 
@@ -257,6 +268,8 @@ Gateway 源码 checkout 由 `zhangxueyou` 维护，不挂载到运行容器。�
 - 如果运行时升级或上述网络契约未通过，阶段 5 生产切换保持 `NO-GO`。
 
 ## 11. 迁移、恢复与切换
+
+阶段 3 备份基线为每日一次、保留 14 天，目标 RPO 为 24 小时、目标 RTO 为 4 小时。备份包含 PostgreSQL custom dump、ScholarAIO `data/` 与 `projects/`、Codex state、共享 npm prefix 和受限配置，使用 SHA-256 manifest 校验。恢复只写入空数据库和空目录，不覆盖已有目标；生产备份需要受限权限和独立副本。
 
 迁移到新服务器需要：
 

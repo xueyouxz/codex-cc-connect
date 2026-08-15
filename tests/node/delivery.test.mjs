@@ -109,6 +109,27 @@ test("delivery attaches final job and conversation responses", async () => {
   assert.equal(outboxStore.messages.length, 2);
 });
 
+test("command results use event-scoped durable delivery", async () => {
+  const manager = new EventEmitter();
+  const outboxStore = new MemoryOutboxStore();
+  const delivery = new DeliveryService({
+    outboxStore,
+    sender: { send: async () => undefined },
+  });
+  delivery.attach(manager);
+  manager.emit("accepted", {
+    type: "command_result",
+    inboundEventId: "event-command",
+    destinationHash: "hash-one",
+    destinationRef: "ref-one",
+    body: "命令已完成。",
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(outboxStore.messages[0].idempotencyKey, "event:event-command:command-result");
+  assert.equal(outboxStore.messages[0].body, "命令已完成。");
+});
+
 test("Feishu sender decodes routing reference only at send time", async () => {
   const codec = createRoutingCodec(Buffer.alloc(32, 9).toString("base64"));
   const calls = [];

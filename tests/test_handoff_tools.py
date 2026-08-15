@@ -116,6 +116,7 @@ class HandoffValidationTests(unittest.TestCase):
         )
         self.assertTrue(is_current_markdown_path("execution/evidence/-1.2.md"))
         self.assertTrue(is_current_markdown_path("execution/evidence/0.1.md"))
+        self.assertTrue(is_current_markdown_path("execution/evidence/5.1-blocker.md"))
         self.assertFalse(is_current_markdown_path("docs/unrelated.md"))
         self.assertFalse(is_current_markdown_path("execution/evidence/9.9.md"))
         self.assertFalse(is_current_markdown_path("execution/evidence/1.md"))

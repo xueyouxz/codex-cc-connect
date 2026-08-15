@@ -70,7 +70,13 @@ export class ConversationProcessManager extends EventEmitter {
     this.sessions = new Map();
   }
 
-  async open({ conversationId, project, projectEnvironment, threadId = null }) {
+  async open({
+    conversationId,
+    project,
+    projectEnvironment,
+    threadId = null,
+    persistThread = true,
+  }) {
     const existing = this.sessions.get(conversationId);
     if (existing) {
       if (existing.project.path !== project.path) {
@@ -138,10 +144,12 @@ export class ConversationProcessManager extends EventEmitter {
         throw new ConversationProcessError("CODEX_THREAD_ID_MISSING");
       }
       session.state = "running";
-      await this.conversationStore?.markRunning(conversationId, {
-        threadId: session.threadId,
-        codexVersion: this.codexVersion,
-      });
+      if (persistThread) {
+        await this.conversationStore?.markRunning(conversationId, {
+          threadId: session.threadId,
+          codexVersion: this.codexVersion,
+        });
+      }
       return this.inspect(conversationId);
     } catch (error) {
       this.sessions.delete(conversationId);

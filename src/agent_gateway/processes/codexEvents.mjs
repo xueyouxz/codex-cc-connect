@@ -6,6 +6,32 @@ function turnId(params) {
   return params?.turn?.id ?? params?.turnId ?? null;
 }
 
+function errorDetails(params) {
+  const info = params?.error?.codexErrorInfo;
+  if (typeof info === "string") {
+    return { errorCategory: info, httpStatusCode: null };
+  }
+  if (!info || typeof info !== "object" || Array.isArray(info)) {
+    return { errorCategory: "unknown", httpStatusCode: null };
+  }
+  const category = Object.keys(info)[0];
+  const allowedCategories = new Set([
+    "httpConnectionFailed",
+    "responseStreamConnectionFailed",
+    "responseStreamDisconnected",
+    "responseTooManyFailedAttempts",
+    "activeTurnNotSteerable",
+  ]);
+  if (!allowedCategories.has(category)) {
+    return { errorCategory: "unknown", httpStatusCode: null };
+  }
+  const status = info[category]?.httpStatusCode;
+  return {
+    errorCategory: category,
+    httpStatusCode: Number.isInteger(status) ? status : null,
+  };
+}
+
 export function normalizeCodexNotification(notification) {
   const { method, params = {} } = notification;
   if (method === "thread/started") {
@@ -19,11 +45,15 @@ export function normalizeCodexNotification(notification) {
     };
   }
   if (method === "turn/completed") {
+    const status = params?.turn?.status ?? "completed";
     return {
       type: "turn_completed",
       threadId: threadId(params),
       turnId: turnId(params),
-      status: params?.turn?.status ?? "completed",
+      status,
+      ...(status === "completed"
+        ? {}
+        : errorDetails({ error: params?.turn?.error ?? params?.error })),
     };
   }
   if (method === "item/agentMessage/delta") {
@@ -48,6 +78,7 @@ export function normalizeCodexNotification(notification) {
       threadId: params.threadId ?? null,
       turnId: params.turnId ?? null,
       errorCode: "CODEX_NOTIFICATION_ERROR",
+      ...errorDetails(params),
     };
   }
   return {

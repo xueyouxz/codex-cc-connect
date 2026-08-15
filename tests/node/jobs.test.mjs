@@ -22,7 +22,7 @@ class MemoryJobStore {
     return { created: true, job };
   }
 
-  async recoverInterrupted() {}
+  async recoverInterrupted() { return []; }
 
   async claimNext() {
     const job = this.jobs.find((candidate) => candidate.status === "queued");
@@ -126,6 +126,20 @@ test("cancel and timeout produce explicit terminal errors", async () => {
   assert.equal(processManager.activeCount(), 0);
 });
 
+test("cancel still converges when Codex rejects turn interrupt", async () => {
+  const { manager, processManager, jobStore } = managerFixture();
+  await manager.submit({ inboundEventId: "event-1", externalIdentityHash: "user-1", text: "cancel me" });
+  processManager.cancel = async () => {
+    throw Object.assign(new Error("CODEX_REQUEST_FAILED"), {
+      errorCode: "CODEX_REQUEST_FAILED",
+    });
+  };
+
+  assert.equal(await manager.cancel("conversation-project-1"), true);
+  assert.equal(jobStore.jobs[0].status, "canceled");
+  assert.equal(processManager.activeCount(), 0);
+});
+
 test("Codex deltas and terminal events keep job state aligned", async () => {
   const { manager, processManager, jobStore } = managerFixture();
   const progress = [];
@@ -154,4 +168,41 @@ test("unexpected process exit fails the active job", async () => {
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(jobStore.jobs[0].status, "failed");
   assert.equal(jobStore.jobs[0].errorCode, "CODEX_PROCESS_EXITED");
+});
+
+test("Codex error categories become stable job error codes", async () => {
+  const { manager, processManager, jobStore } = managerFixture();
+  await manager.submit({ inboundEventId: "event-1", externalIdentityHash: "user-1", text: "run" });
+  processManager.emit("event", {
+    conversationId: "conversation-project-1",
+    type: "error",
+    errorCategory: "responseStreamDisconnected",
+    httpStatusCode: 502,
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(jobStore.jobs[0].status, "failed");
+  assert.equal(jobStore.jobs[0].errorCode, "CODEX_RESPONSE_STREAM_DISCONNECTED");
+});
+
+test("recovery emits interrupted running jobs for final delivery", async () => {
+  const { manager, jobStore } = managerFixture();
+  const interrupted = {
+    id: "job-interrupted",
+    conversationId: "conversation-interrupted",
+    projectId: "project-interrupted",
+    destinationHash: "hash-interrupted",
+    destinationRef: "ref-interrupted",
+    status: "uncertain",
+  };
+  jobStore.recoverInterrupted = async () => [interrupted];
+  const finished = [];
+  manager.on("finished", (event) => finished.push(event));
+
+  await manager.recover();
+
+  assert.deepEqual(finished, [{
+    job: interrupted,
+    status: "uncertain",
+    errorCode: "JOB_INTERRUPTED",
+  }]);
 });

@@ -8,11 +8,12 @@ src/agent_gateway/
   health.mjs         PostgreSQL 和挂载就绪检查
   server.mjs         HTTP 健康与版本端点
   index.mjs          进程入口和优雅退出
+  commands/          用户命令解析和格式约束
   feishu/            飞书事件和消息
-  runs/              RunManager、队列和状态机
+  jobs/              RunManager、队列、状态机和 JobStore
   projects/          ProjectResolver、项目存储和 ScholarAIO 项目初始化
   processes/         ConversationProcessManager、JSON-RPC 和 Codex 事件解析
-  persistence/       PostgreSQL 协议客户端、迁移和 JobStore
+  persistence/       PostgreSQL 协议客户端和迁移
   delivery/          进度合并和 outbox
 ```
 
@@ -20,4 +21,4 @@ src/agent_gateway/
 
 当第二种真实 Agent 执行方式出现后，再提取共用进程 interface。
 
-当前阶段不连接飞书。运行配置必须显式设置 `FEISHU_CONNECTION_ENABLED=false`；正式飞书入口在阶段 2 实现。
+阶段 3 的命令控制面通过 `RunManager` 统一处理，命令结果和普通任务最终回复都先进入 durable outbox。生产飞书连接在阶段 5 切换前保持关闭。

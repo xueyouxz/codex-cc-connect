@@ -1,0 +1,11 @@
+/lv_home/ai-agent/logs/operations.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    su aiagent aiagent
+    create 0640 aiagent aiagent
+}

@@ -1,5 +1,7 @@
 # 受控脚本目录
 
+脚本新增或修改前必须阅读 `docs/LESSONS_LEARNED.md`。提交前检查 Bash 语法、可执行位、身份切换 cwd、rootless Podman socket、临时文件属主和业务 PASS/FAIL 双重门禁。
+
 当前仓库尚未实现执行计划中的部署和验收脚本。Agent 在对应任务中创建、测试并记录证据后，才能把脚本作为执行入口。
 
 任务 `0.5` 已实现 `prepare-stage0-artifacts.sh`，用于只读检查或离线准备阶段 0 probe、ScholarAIO 本地部署副本和 PostgreSQL 镜像。管理员已要求本任务不更新 Codex；共享 Codex 由管理员从现有版本离线复制，脚本只验证，不执行 npm。`--apply` 不拉取镜像，也不启动 Compose。运行前必须预加载 canonical PostgreSQL 和 Node 镜像。
@@ -10,7 +12,23 @@
 
 任务 `2.6` 使用 `validate-stage2-flow.sh` 完成自动化基线。`--check` 和 `--dry-run` 不连接 Gateway；`--run` 只连接 `STAGE2_GATEWAY_URL` 指定的 loopback 测试端口，模拟三个内部测试用户验证业务归属独立的项目、Codex 执行、最终回复和取消。其他用户 project ID、同一 conversation 单进程、重试以及 Gateway 重启后的 queued、running 和 outbox 行为继续补入 acceptance 自动化，不作为每次 quick 的前置条件。输出只包含 PASS/错误码，不输出用户键、消息正文、内部 ID 或模型原始响应。
 
-任务 `2.6` 的测试 stack 重建当前使用 `rebuild-stage2-test-stack.sh --run`，网络定位使用 `diagnose-stage2-test-stack.sh --run`。后续把两者合并为 quick/acceptance 统一入口。测试流程以 `aiagent` 的 Bash 启动子流程，并在子流程内部先切换到 `/tmp` 再设置运行环境，避免维护者 Home 的不可遍历权限。
+任务 `2.6` 使用 `build-stage2-test-gateway.sh --run` 把当前源码复制到 `aiagent` 可读的固定临时上下文并离线构建 `localhost/agent-gateway:stage2-current`，使用 `rebuild-stage2-test-stack.sh --run` 重建测试 stack，网络定位使用 `diagnose-stage2-test-stack.sh --run`。Podman 3.4 internal CNI 网络没有 `dnsname` 时，使用 `fix-stage2-test-database-host.sh --run` 把受限测试配置更新为 PostgreSQL 当前 control 网络地址；使用 `fix-stage2-test-provider-bridge.sh --run` 启用阶段 1 已验收的 loopback Provider bridge。两项兼容修复只适用于独立测试 stack。后续把这些入口合并为 quick/acceptance 统一入口。测试流程以 `aiagent` 的 Bash 启动子流程，并在子流程内部先切换到 `/tmp` 再设置运行环境，避免维护者 Home 的不可遍历权限。
+
+阶段 `2.6` 完整验收使用 `accept-stage2.sh --run`。该入口一次完成当前源码冷构建、revision `004` quick、三用户真实 Codex、项目归属、入站幂等、单 conversation 单进程、全局进程和队列上限、失败 outbox、Gateway 重启、queued/running 恢复、唯一最终投递、日志脱敏和生产消费者状态检查；成功后恢复测试队列上限和投递重试间隔。
+
+`accept-stage2.sh` 在验收前调用 `reset-stage2-test-database.sh --run`，只清空明确的 `codex-cc-connect-test` disposable PostgreSQL 业务表，保留 schema revision。该步骤先停止测试 Gateway，校验测试 Compose project、`postgres-test` 数据根和飞书连接关闭，再执行固定 TRUNCATE，避免上次失败遗留 queued job 污染重跑。
+
+阶段 `3.5` 使用 `backup-stage3.sh` 和 `restore-stage3.sh`。两者支持 `--check`、`--plan` 和 `--run`；备份包含 PostgreSQL custom dump、ScholarAIO `data/` 与 `projects/`、Codex state、共享 npm prefix 和受限配置，并生成 `SHA256SUMS`。恢复要求空数据库和空文件目标，不覆盖已有内容。默认保留 14 天，目标 RPO 为 24 小时，目标 RTO 为 4 小时；生产定时调度和独立副本位置在阶段 4 运维配置中固化。
+
+阶段 `3.6` 使用 `accept-stage3.sh --run`。入口先执行阶段 2 的冷构建、三用户、重启恢复、outbox 和日志脱敏回归，再执行同用户多项目、已有项目 conversation、命令取消、带 `parent_job_id` 的 `/retry` 和绑定保持检查，最后运行全部 Node 测试和 contract dry-run。
+
+阶段 `4.1` 使用 `update-codex.sh` 管理共享 npm prefix。命令顺序为 `check <latest|version>`、`install <latest|version>`、`test <latest|version>`、`apply <latest|version>` 和 `rollback`。`install` 只写入独立 release 目录；`test` 必须通过 `CODEX_UPDATE_TEST_COMMAND` 对候选 `CODEX_CANDIDATE_BIN` 执行契约 smoke，并记录二进制校验和。仓库内置的 `test-codex-update-candidate.sh` 默认使用当前 Gateway 镜像临时挂载候选 prefix；Podman 3.4/CNI 测试环境设置 `CODEX_CANDIDATE_EXECUTION_MODE=running-gateway`，把候选临时复制到已修复默认路由的运行中测试 Gateway，使用独立 bridge 端口执行契约并在结束后清理。两种模式都要求测试飞书连接关闭，并运行论文检索、公网搜索和项目文件契约。`apply` 校验 Compose project 和挂载 prefix，停止 Gateway 以关闭存活 Codex 进程，在保持 prefix 目录和挂载路径不变的前提下交换目录内容，然后只重建 Gateway 容器并验证健康与容器内版本。该方式不要求 `aiagent` 修改 root 管理的 prefix 父目录。启动或版本验证失败时自动恢复旧内容；显式 `rollback` 恢复最近一次 apply 前的版本。脚本不重建 Gateway 镜像，不输出密钥或 npm 原始配置。
+
+阶段 4 的 `aiagent` 脚本必须从 `/tmp` 启动，不能继承 `/home/zhangxueyou/codex-cc-connect` 作为 cwd；维护者 Home 对 `aiagent` 不可遍历，Podman 子命令会返回 `cannot chdir`。
+
+阶段 `4.4` 使用 `validate-stage4-capacity.sh`。runner 通过 loopback 测试入口为多个固定测试用户创建项目，按 round-robin 顺序提交长短混合任务，轮询 durable job 状态，并结合 `/metrics` 生成不含用户键、prompt、正文和项目内容的 JSON 报告。每个测试用户至少有一个 completed job，否则公平性验收失败。
+
+阶段 `4.6` 使用 `stack.sh` 作为 Compose 运维 wrapper，强制校验精确 project、loopback 健康地址和可选飞书连接模式，并为 `up/down/restart/status/health/config` 提供 `--check`、`--plan`、`--run`。`compose-pg-dump.sh` 在 PostgreSQL 容器内生成 custom dump，供每日备份 timer 使用，不把数据库密码放入运维变量。systemd、日志轮转和责任清单模板位于 `deploy/systemd/`、`deploy/logrotate/` 和 `docs/OPERATIONS.md`；宿主安装留给 `4.7` 管理员演练。
 
 ## 开发模式
 

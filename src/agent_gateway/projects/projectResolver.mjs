@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const SAFE_ID = /^[a-z][a-z0-9-]{2,63}$/;
@@ -48,6 +48,39 @@ export async function initializeProjectTree(projectPath) {
     } catch {
       throw new ProjectError("PROJECT_PAPER_REFS_INVALID");
     }
+  }
+}
+
+export async function initializeProjectMetadata(projectPath, project) {
+  const metadataPath = path.join(projectPath, "workspace.yaml");
+  const body = [
+    "schema_version: 1",
+    `project_id: ${JSON.stringify(project.id)}`,
+    `display_name: ${JSON.stringify(project.displayName ?? project.id)}`,
+    "managed_by: agent-gateway",
+    "",
+  ].join("\n");
+  try {
+    await writeFile(metadataPath, body, {
+      encoding: "utf8",
+      flag: "wx",
+      mode: 0o640,
+    });
+  } catch (error) {
+    if (error?.code !== "EEXIST") throw error;
+  }
+}
+
+async function validateProjectTree(projectPath) {
+  try {
+    const papers = JSON.parse(
+      await readFile(path.join(projectPath, "refs", "papers.json"), "utf8"),
+    );
+    if (!papers || typeof papers !== "object" || !Array.isArray(papers.papers)) {
+      throw new Error("invalid papers");
+    }
+  } catch {
+    throw new ProjectError("PROJECT_NOT_READY");
   }
 }
 
@@ -102,6 +135,7 @@ export class ProjectResolver {
       await mkdir(userPath, { recursive: true, mode: 0o750 });
       await mkdir(projectPath, { recursive: false, mode: 0o750 });
       await initializeProjectTree(projectPath);
+      await initializeProjectMetadata(projectPath, project);
       await this.store.markReady(projectId);
       return Object.freeze({ ...project, initializationStatus: "ready" });
     } catch (error) {
@@ -109,6 +143,45 @@ export class ProjectResolver {
       throw error instanceof ProjectError
         ? error
         : new ProjectError("PROJECT_INITIALIZATION_FAILED");
+    }
+  }
+
+  async importExisting(userId, projectId, sourcePath, displayName = null) {
+    assertSafeInternalId(userId, "USER");
+    assertSafeInternalId(projectId, "PROJECT");
+    if (!(await this.store.userExists(userId))) {
+      throw new ProjectError("PROJECT_USER_NOT_FOUND");
+    }
+    await validateProjectTree(path.resolve(sourcePath));
+    const relativePath = path.join(userId, projectId);
+    const project = Object.freeze({
+      id: projectId,
+      userId,
+      displayName: displayName?.trim() || null,
+      relativePath,
+      path: containedPath(this.projectsRoot, relativePath),
+      initializationStatus: "creating",
+    });
+    await this.store.reserve(project);
+    try {
+      await mkdir(containedPath(this.projectsRoot, userId), {
+        recursive: true,
+        mode: 0o750,
+      });
+      await cp(path.resolve(sourcePath), project.path, {
+        recursive: true,
+        force: false,
+        errorOnExist: true,
+      });
+      await validateProjectTree(project.path);
+      await initializeProjectMetadata(project.path, project);
+      await this.store.markReady(projectId);
+      return Object.freeze({ ...project, initializationStatus: "ready" });
+    } catch (error) {
+      await this.store.markFailed(projectId).catch(() => undefined);
+      throw error instanceof ProjectError
+        ? error
+        : new ProjectError("PROJECT_MIGRATION_FAILED");
     }
   }
 
@@ -123,15 +196,22 @@ export class ProjectResolver {
     if (project.initializationStatus !== "ready") {
       throw new ProjectError("PROJECT_NOT_READY");
     }
+    await validateProjectTree(project.path);
     return project;
   }
 
   async list(userId) {
     assertSafeInternalId(userId, "USER");
     const rows = await this.store.list(userId);
-    return Object.freeze(
-      rows.map((row) => normalizeStoredProject(row, this.projectsRoot)),
-    );
+    const projects = [];
+    for (const row of rows) {
+      try {
+        projects.push(normalizeStoredProject(row, this.projectsRoot));
+      } catch {
+        continue;
+      }
+    }
+    return Object.freeze(projects);
   }
 
   scholarAioEnvironment(project, baseEnvironment = {}) {

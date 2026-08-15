@@ -5,6 +5,7 @@ import { PostgresOutboxStore } from "./delivery/outboxStore.mjs";
 import { PostgresInboundEventStore } from "./feishu/inboundEventStore.mjs";
 import { PostgresJobStore } from "./jobs/jobStore.mjs";
 import { RunManager } from "./jobs/runManager.mjs";
+import { MetricsService } from "./metrics/metricsService.mjs";
 import { PostgresConversationStore } from "./processes/conversationStore.mjs";
 import { ConversationProcessManager } from "./processes/conversationProcessManager.mjs";
 import {
@@ -16,6 +17,7 @@ import { resolveCodexVersion } from "./processes/spawnCodex.mjs";
 import { ProjectResolver } from "./projects/projectResolver.mjs";
 import { PostgresProjectStore } from "./projects/projectStore.mjs";
 import { TestDeliveryTransport, TestIngress } from "./testing/testIngress.mjs";
+import { PostgresTestStateStore } from "./testing/testStateStore.mjs";
 import { ConversationProvisioner } from "./users/conversationProvisioner.mjs";
 import { PostgresUserStore } from "./users/userStore.mjs";
 
@@ -42,15 +44,17 @@ export async function createGatewayRuntime({ config, database, environment = pro
     conversationStore,
     processManager,
   });
+  const jobStore = new PostgresJobStore(database);
   const runManager = new RunManager({
     provisioner,
     conversationStore,
     projectResolver,
-    jobStore: new PostgresJobStore(database),
+    jobStore,
     processManager,
     maxConcurrentProcesses: config.limits.maxConcurrentCodexProcesses,
     maxQueuedJobs: config.limits.maxQueuedJobs,
     timeoutSeconds: config.limits.jobTimeoutSeconds,
+    maxMessageCharacters: config.limits.maxMessageCharacters,
   });
   const deliveryTransport = config.testIngressEnabled
     ? new TestDeliveryTransport()
@@ -58,28 +62,52 @@ export async function createGatewayRuntime({ config, database, environment = pro
   const delivery = new DeliveryService({
     outboxStore: new PostgresOutboxStore(database),
     sender: deliveryTransport,
+    retryDelaySeconds: config.testIngressEnabled
+      ? testRetryDelay(environment.TEST_DELIVERY_RETRY_SECONDS)
+      : 5,
   });
   delivery.attach(runManager);
   const testIngress = config.testIngressEnabled
-    ? new TestIngress({
+      ? new TestIngress({
         runManager,
         deliveryTransport,
         inboundEventStore: new PostgresInboundEventStore(database),
+        stateStore: new PostgresTestStateStore(database),
+        projectResolver,
       })
     : null;
 
+  await conversationStore.recoverInterrupted();
   await runManager.recover();
   await delivery.recover();
+
+  const metrics = new MetricsService({
+    jobStore,
+    inspectRuntime: () => runManager.inspectState(),
+    bridge,
+    diskPath: config.paths.scholarAioRoot,
+  });
 
   return Object.freeze({
     runManager,
     delivery,
     testIngress,
+    metrics,
     async close() {
       await processManager.closeAll();
       await bridge?.close();
     },
   });
+}
+
+function testRetryDelay(value) {
+  const parsed = Number.parseInt(value ?? "5", 10);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 300) {
+    throw Object.assign(new Error("TEST_DELIVERY_RETRY_SECONDS_INVALID"), {
+      errorCode: "TEST_DELIVERY_RETRY_SECONDS_INVALID",
+    });
+  }
+  return parsed;
 }
 
 function unavailableSender() {

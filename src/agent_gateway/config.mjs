@@ -69,6 +69,11 @@ export function loadConfig(environment = process.env) {
       ),
       maxQueuedJobs: positiveInteger(environment, "MAX_QUEUED_JOBS", 20),
       jobTimeoutSeconds: positiveInteger(environment, "JOB_TIMEOUT_SECONDS", 300),
+      maxMessageCharacters: positiveInteger(
+        environment,
+        "MAX_MESSAGE_CHARACTERS",
+        4000,
+      ),
     }),
     paths: Object.freeze({
       codexBin: requiredValue(environment, "CODEX_BIN"),

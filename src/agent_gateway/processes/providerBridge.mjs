@@ -69,6 +69,7 @@ export function loadProviderBridgeConfig(environment = process.env) {
     providerId,
     upstream: parseUpstream(upstreamValue),
     port: parsePort(environment.CODEX_PROVIDER_BRIDGE_PORT ?? "18081"),
+    diagnostics: environment.CODEX_PROVIDER_BRIDGE_DIAGNOSTICS === "true",
   });
 }
 
@@ -84,7 +85,25 @@ function matchesUpstreamPath(pathname, upstreamPath) {
   return pathname === upstreamPath || pathname.startsWith(`${upstreamPath}/`);
 }
 
-export function createProviderBridgeHandler(config, requestHttps = https.request) {
+function diagnosticReporter(enabled, output = process.stderr) {
+  if (!enabled) {
+    return () => {};
+  }
+  return (event, fields = {}) => {
+    const serialized = Object.entries(fields)
+      .map(([key, value]) => `${key}=${value ?? "none"}`)
+      .join(" ");
+    output.write(
+      `DIAGNOSTIC provider_bridge event=${event}${serialized ? ` ${serialized}` : ""}\n`,
+    );
+  };
+}
+
+export function createProviderBridgeHandler(
+  config,
+  requestHttps = https.request,
+  report = diagnosticReporter(config.diagnostics),
+) {
   return (request, response) => {
     const target = new URL(request.url ?? "/", config.upstream.origin);
     if (!matchesUpstreamPath(target.pathname, config.upstream.pathname)) {
@@ -105,6 +124,19 @@ export function createProviderBridgeHandler(config, requestHttps = https.request
         },
       },
       (upstreamResponse) => {
+        report("upstream_response", {
+          status: upstreamResponse.statusCode ?? 502,
+        });
+        upstreamResponse.once("aborted", () =>
+          report("upstream_response_aborted", {
+            status: upstreamResponse.statusCode ?? 502,
+          }),
+        );
+        upstreamResponse.once("error", (error) =>
+          report("upstream_response_error", {
+            code: error?.code ?? "unknown",
+          }),
+        );
         response.writeHead(
           upstreamResponse.statusCode ?? 502,
           sanitizedHeaders(upstreamResponse.headers),
@@ -112,12 +144,16 @@ export function createProviderBridgeHandler(config, requestHttps = https.request
         upstreamResponse.pipe(response);
       },
     );
-    upstreamRequest.once("error", () => {
+    upstreamRequest.once("error", (error) => {
+      report("upstream_request_error", {
+        code: error?.code ?? "unknown",
+      });
       if (!response.headersSent) {
         response.writeHead(502, { "content-type": "text/plain" });
       }
       response.end("upstream transport failure");
     });
+    report("request_forwarded", { method: request.method ?? "unknown" });
     request.pipe(upstreamRequest);
   };
 }
@@ -135,8 +171,29 @@ export async function startProviderBridge(config, options = {}) {
   if (!config) {
     return null;
   }
+  const counters = {
+    requests: 0,
+    responses2xx: 0,
+    responses4xx: 0,
+    responses5xx: 0,
+    requestErrors: 0,
+    responseAborts: 0,
+  };
+  const diagnostics = diagnosticReporter(config.diagnostics);
+  const report = (event, fields) => {
+    if (event === "request_forwarded") counters.requests += 1;
+    if (event === "upstream_request_error") counters.requestErrors += 1;
+    if (event === "upstream_response_aborted") counters.responseAborts += 1;
+    if (event === "upstream_response") {
+      const status = Number(fields.status);
+      if (status >= 500) counters.responses5xx += 1;
+      else if (status >= 400) counters.responses4xx += 1;
+      else if (status >= 200) counters.responses2xx += 1;
+    }
+    diagnostics(event, fields);
+  };
   const server = http.createServer(
-    createProviderBridgeHandler(config, options.requestHttps),
+    createProviderBridgeHandler(config, options.requestHttps, report),
   );
 
   await new Promise((resolve, reject) => {
@@ -150,6 +207,9 @@ export async function startProviderBridge(config, options = {}) {
   return Object.freeze({
     baseUrl,
     codexArguments: providerBridgeCodexArguments(config.providerId, baseUrl),
+    metrics() {
+      return Object.freeze({ enabled: true, ...counters });
+    },
     close() {
       return new Promise((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));

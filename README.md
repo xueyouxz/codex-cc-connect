@@ -2,7 +2,7 @@
 
 本仓库用于在目标服务器实现和部署飞书多用户 Codex Gateway。
 
-当前状态：阶段 2 的任务 `2.1` 至 `2.5` 已实现并通过本地验证，当前任务 `2.6` 按 `L1 fast` 由 Agent 推进。先在独立测试 stack 中冷构建 Gateway、应用 revision `002` 至 `004` 并完成 quick smoke，再运行三个内部测试用户的业务归属、进程生命周期、可恢复投递和真实 Codex acceptance。
+当前状态：阶段 4 非重启 acceptance 已通过，初始容量冻结为 `2/20`，Gateway 发布版本由当前 Git `HEAD` 表示，宿主重启延期。当前进入阶段 5 `L3 strict`，任务 `5.1` 因 Provider credential 轮换未确认以及 Podman 4.x+ 生产网络基线未完成而保持 `NO-GO`。
 
 ## 阅读顺序
 
@@ -17,6 +17,7 @@
 9. [Codex Provider 传输故障](docs/CODEX_PROVIDER_TRANSPORT_TROUBLESHOOTING.md)：阶段 1 Provider 问题、诊断过程和 loopback bridge 方案。
 10. [快速开发流程](docs/DEVELOPMENT_WORKFLOW.md)：保护分级、quick/acceptance、测试数据和失败现场处理。
 11. [用户操作手册](docs/USER_OPERATIONS.md)：`L2`、`L3` 管理员操作、验收、回滚和非命令操作规范。
+12. [实施踩坑与防复发规则](docs/LESSONS_LEARNED.md)：目标服务器上已发生的问题和强制防错清单。
 
 [HTML 计划查看器](plans/feishu-multi-user-agent-mvp.html) 用于浏览和复制 Agent Prompt。页面勾选只保存在浏览器，不构成验收证据。
 

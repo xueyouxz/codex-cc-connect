@@ -1,22 +1,20 @@
 schema_version: 1
 plan: plans/feishu-multi-user-agent-mvp.md
 plan_revision: 2026-08-15-fast-development-1
-environment: stage-2
-environment_class: L1
-execution_mode: fast
-current_stage: 2
-current_task: "2.6"
-current_status: iterating
+environment: stage-5
+environment_class: L3
+execution_mode: strict
+current_stage: 5
+current_task: "5.1"
+current_status: blocked
 test_resources:
   disposable_database: true
   disposable_projects: true
   production_connection_enabled: false
-current_blocker:
-  code: TEST_STACK_REBUILD_PENDING
-  summary: "阶段 2 冷构建测试 Gateway 的数据库网络和启动链路仍在排障"
-last_failed_step: "stage2_test_stack_rebuild"
-next_action: "完成 control 网络 DNS/TCP 快速诊断后重建 Gateway，并运行 revision 004 smoke"
-operator_required: false
+current_blocker: "Gateway 发布冻结由本次 Git commit 形成；5.1 仍需确认 Provider credential 已轮换，并安排 Podman 4.x+ 网络基线与宿主重启维护窗口"
+last_failed_step: null
+next_action: "用户确认 credential 轮换状态和 Podman 4.x+ 网络基线与宿主重启维护窗口；Agent随后生成精确升级和回滚清单"
+operator_required: true
 completed_tasks:
   - "-1.1"
   - "-1.2"
@@ -44,7 +42,22 @@ completed_tasks:
   - "2.3"
   - "2.4"
   - "2.5"
-blocked_tasks: []
+  - "2.6"
+  - "3.1"
+  - "3.2"
+  - "3.3"
+  - "3.4"
+  - "3.5"
+  - "3.6"
+  - "4.1"
+  - "4.2"
+  - "4.3"
+  - "4.4"
+  - "4.5"
+  - "4.6"
+  - "4.7"
+blocked_tasks:
+  - "5.1"
 stage_approvals:
   "-1":
     status: approved
@@ -61,9 +74,60 @@ stage_approvals:
     approved_by: "server-codex"
     approved_at: "2026-08-05T22:50:21+08:00"
     evidence: execution/evidence/1.7.md
-last_updated_at: "2026-08-15T16:10:19+08:00"
+  "2":
+    status: approved
+    approved_by: "server-codex"
+    approved_at: "2026-08-15T18:17:43+08:00"
+    evidence: execution/evidence/2.6.md
+  "3":
+    status: approved
+    approved_by: "server-codex"
+    approved_at: "2026-08-15T19:00:51+08:00"
+    evidence: execution/evidence/3.6.md
+  "4":
+    status: approved_with_follow_up
+    approved_by: "zhangxueyou"
+    approved_at: "2026-08-15T21:30:00+08:00"
+    evidence: execution/evidence/4.7.md
+last_updated_at: "2026-08-15T21:30:00+08:00"
 last_updated_by: "server-codex"
 notes:
+  - "用户要求把实施踩坑沉淀到文档并明确授权创建 Git commit；新增 docs/LESSONS_LEARNED.md 作为后续防复发入口。"
+  - "阶段 4 非重启验收完整通过：真实备份恢复、更新失败、磁盘失败、restart recovery、82 项测试和生产消费者保护均通过；宿主重启延期，阶段结论 approved_with_follow_up。"
+  - "当前进入阶段 5/L3 strict；5.1 因工作区未提交、Provider credential 轮换未确认和 Podman 4.x+ Netavark/Aardvark 生产前置未完成而阻塞。"
+  - "4.7 restart timeout 不是排队卡住：1 个 Codex turn 在约 1-2 秒快速 failed，验收错过 running 后空等；已保留稳定失败类别并对意外 terminal fail-fast。"
+  - "4.7 真实备份、SHA 校验、空数据库/空目录恢复和清理已通过；restart recovery acceptance 在 inbound idempotency 后 job timeout，Gateway loopback 不可达。"
+  - "4.7 恢复父目录 guard 已收紧为安全复用：仅固定路径、目录、aiagent:aiagent 且完全为空时允许继续；非空或属主异常仍阻止。"
+  - "4.7 恢复续跑 socket 权限根因：手工 sudo -u aiagent 路径未继承 systemd 的 DOCKER_HOST，Docker CLI 回退 /var/run/docker.sock；wrapper 已统一按 id -u 派生 rootless Podman socket。"
+  - "4.7 真实备份 gateway-20260815T130956Z 已通过；恢复临时脚本权限已修复，并生成复用成功备份的固定续跑入口，避免重复大备份。"
+  - "4.7 scheduled_backup 根因：pg_dump --file=- 在容器内创建名为 - 的文件而非宿主 stdout；已改为省略 --file 直接流式输出，并只清理 $PGDATA/- 精确遗留文件。"
+  - "4.7 scheduled_backup 首次诊断只到 backup_target，未生成新备份；已为备份脚本增加不含路径内容和密钥的稳定阶段错误码，固定主入口哈希不变。"
+  - "4.7 非重启首次执行通过 preflight、systemd health、Codex 更新失败版本保持和磁盘异常安全失败；scheduled_backup unit 退出 1，等待固定脱敏日志诊断。"
+  - "4.7 非重启固定入口已生成：只操作 codex-cc-connect-test，安装 stage4-test 后缀禁用 unit，演练健康、更新失败、磁盘失败、真实备份、空目标恢复和重启恢复；sha256 记录于 4.7-blocker。"
+  - "用户批准初始 MAX_CONCURRENT_CODEX_PROCESSES=2、MAX_QUEUED_JOBS=20，并批准先执行不含宿主重启的 4.7 演练；宿主重启延期到单独维护窗口。"
+  - "4.6 已完成：Compose wrapper、容器内 pg_dump、systemd Compose/health/backup 模板、日志轮转和运维责任清单已实现；15 个 Node 测试文件、Bash 语法、无密钥 Compose 解析和 diff check 通过。"
+  - "4.5 真实容量验收 1/2/4 级均为 6/6 成功且公平性、上游和资源指标正常；建议初始 MAX_CONCURRENT_CODEX_PROCESSES=2、MAX_QUEUED_JOBS=20，4 作为后续扩容候选。"
+  - "4.5 容量脚本首次在 stage=build 因 build-stage2-test-gateway.sh 工作区缺少可执行位退出，未开始构建或修改测试 stack；恢复 0775 后重跑并完成全部容量验收。"
+  - "4.5 固定容量脚本已生成：逐级 1/2/4 个 Codex 进程、三用户各两个长短混合真实任务、峰值资源和公平性报告；等待用户 TTY 执行。"
+  - "任务 4.3 和 4.4 已完成：新增脱敏 /metrics 与多用户长短任务 round-robin 容量 runner，公平性门禁和 14 个 Node 测试文件通过；4.5 等待真实测试 stack 容量执行。"
+  - "任务 4.2 已通过：0.147.0 三项真实能力契约、共享 prefix apply、Gateway 镜像不变、统一实际版本和 rollback 到 0.146.0 全部成功；当前推进 4.3。"
+  - "4.2 最终脚本首次运行在 preflight 后因 aiagent 继承维护者 checkout cwd 而 cannot chdir；已在脚本入口固定 cd /tmp，未发生候选测试或版本切换。"
+  - "0.147.0 候选失败根因是临时 compose run 容器的 Podman 3.4/CNI 默认路由错误，bridge 连上游返回 EHOSTUNREACH；候选测试已增加 running-gateway 模式并通过全量回归。"
+  - "0.147.0 错误分类为 responseStreamDisconnected/http 502；bridge 已增加默认关闭且不含地址、头、正文或鉴权的 upstream 状态诊断。用户意外披露的真实 Provider credential 必须轮换。"
+  - "双版本 schema 规范化比较确认 initialize/thread/turn 现用字段兼容；已增加不含 message、URL、prompt 和正文的 codexErrorInfo 类别诊断，等待 0.147.0 候选重测。"
+  - "修复门禁后的 0.147.0 候选契约稳定返回 CONTRACT_CODEX_TURN_FAILED；当前版本保持 0.146.0，等待导出双版本 app-server schema 诊断协议或 Provider 变化。"
+  - "4.2 更新与回退动作成功且 Gateway 镜像不变，但候选契约实际输出 CONTRACT_CODEX_TURN_FAILED；已修复 Compose 退出码假阳性、强制三项 PASS 并清除旧测试标记，等待只读候选重测。"
+  - "4.2 首次用户执行通过 preflight 和 latest 解析后在候选根创建处失败；已改用 build 下可写目录，并改为保持共享 prefix 目录不变的内容交换，回归通过。"
+  - "sudo timestamp 按 TTY 隔离，用户 sudo -v 后工具进程仍无法 sudo -n；已生成 SHA-256 固定的一次性 4.2 脚本，等待用户终端执行。"
+  - "任务 4.2 用户选择 latest，npm registry 已解析为 0.147.0；首次切换 aiagent 在任何测试资源修改前被 sudo credential cache 阻塞，详见 execution/evidence/4.2-blocker.md。"
+  - "任务 4.1 已完成：共享 Codex npm 更新支持 check/install/test/apply/rollback，候选契约与校验和门禁、Gateway-only 重建、失败自动恢复和显式回退均通过离线 fixture 与全量 Node 回归；4.2 等待用户选择不同版本执行真实演练。"
+  - "阶段 3 acceptance 全部通过：受控测试数据库 reset、真实 Codex 多用户与多项目、已有项目 conversation、取消竞态、关联重试、重启恢复、outbox、唯一最终投递、日志脱敏、生产消费者保护和 62 项 Node 测试均通过；当前任务推进到 4.1/pending。"
+  - "3.6 第二次真实验收通过取消后，在 single conversation 等待 running 时超时；确认 acceptance 复用了七天测试数据库且失败重跑会恢复遗留 queued job。已增加受控 disposable 数据库 reset，保留 migration revision，不清理共享论文库。"
+  - "3.6 首次真实验收完成冷构建、健康、revision 004、多用户项目和执行投递后，在取消时 Codex turn/interrupt 返回 CODEX_REQUEST_FAILED；已修复为取消意图仍收敛到 canceled 并关闭进程，等待重跑。"
+  - "任务 3.2 至 3.5 已完成：thread/cwd 恢复、workspace 元数据与受控迁移、长结果文件与安全错误、带校验和且不覆盖目标的备份恢复均通过 L0 和 fixture；3.6 在任何测试 stack 修改前被 sudo credential cache 阻塞。"
+  - "任务 3.1 已完成统一命令路由、已有项目 conversation、用户作用域项目/状态/取消/重试、parent_job_id 关联、项目损坏校验和命令结果 durable outbox；当前唯一任务推进到 3.2/pending。"
+  - "阶段 2 acceptance 已通过：三用户真实 Codex、项目归属不泄露、入站幂等、单 conversation 单进程、全局进程和队列上限、取消、outbox 失败重试、queued/running 重启恢复、唯一最终投递和日志脱敏均通过；当前任务推进到 3.1/pending。"
+  - "任务 2.6 修复了 Podman 3.4 internal CNI 无 DNS、测试 Provider bridge 配置、/new 空 thread 持久化、recoverInterrupted 返回值和 sudo 切换身份前 cwd 权限问题。"
   - "执行模型已调整为分级保护：阶段 0 至阶段 4 默认 L1 fast，disposable 测试数据库和固定测试项目可直接重建；阶段 acceptance 和阶段 5 生产发布继续使用严格检查。"
   - "任务 2.6 已从等待用户操作调整为 Agent iterating；当前优先完成测试 stack 冷构建、数据库网络和 revision 004 quick smoke，失败后保留现场继续诊断。"
   - "任务 2.5 已完成进度合并、最终回复 durable outbox、加密 routing reference、失败重试、恢复处理、Gateway runtime 装配和非飞书测试入口；当前阶段目标为 Agent 操作 2.6/iterating。"

@@ -31,7 +31,12 @@ async function readJson(request) {
   }
 }
 
-export function createRequestHandler({ healthService, versionService, testIngress = null }) {
+export function createRequestHandler({
+  healthService,
+  versionService,
+  metricsService = null,
+  testIngress = null,
+}) {
   return async (request, response) => {
     const url = new URL(request.url, "http://gateway.local");
     if (request.method === "GET" && url.pathname === "/health/live") {
@@ -70,6 +75,18 @@ export function createRequestHandler({ healthService, versionService, testIngres
       return;
     }
 
+    if (metricsService && request.method === "GET" && url.pathname === "/metrics") {
+      try {
+        sendJson(response, 200, await metricsService.snapshot());
+      } catch {
+        sendJson(response, 503, {
+          status: "unavailable",
+          errorCode: "METRICS_SNAPSHOT_FAILED",
+        });
+      }
+      return;
+    }
+
     if (testIngress && request.method === "POST" && url.pathname === "/test/inbound") {
       try {
         const result = await testIngress.submit(await readJson(request));
@@ -105,6 +122,41 @@ export function createRequestHandler({ healthService, versionService, testIngres
         sendJson(response, 400, {
           messages: [],
           errorCode: error?.errorCode ?? "TEST_DELIVERIES_FAILED",
+        });
+      }
+      return;
+    }
+
+    if (testIngress && request.method === "GET" && url.pathname === "/test/state") {
+      try {
+        sendJson(response, 200, await testIngress.state(url.searchParams.get("userKey")));
+      } catch (error) {
+        sendJson(response, 400, {
+          errorCode: error?.errorCode ?? "TEST_STATE_FAILED",
+        });
+      }
+      return;
+    }
+
+    if (testIngress && request.method === "POST" && url.pathname === "/test/project-access") {
+      try {
+        sendJson(response, 200, await testIngress.projectAccess(await readJson(request)));
+      } catch (error) {
+        sendJson(response, 400, {
+          available: false,
+          errorCode: error?.errorCode ?? "TEST_PROJECT_ACCESS_FAILED",
+        });
+      }
+      return;
+    }
+
+    if (testIngress && request.method === "POST" && url.pathname === "/test/fail-deliveries") {
+      try {
+        sendJson(response, 200, testIngress.failDeliveries(await readJson(request)));
+      } catch (error) {
+        sendJson(response, 400, {
+          configured: false,
+          errorCode: error?.errorCode ?? "TEST_FAIL_DELIVERIES_FAILED",
         });
       }
       return;

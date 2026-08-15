@@ -20,6 +20,15 @@ export class DeliveryService {
       }).catch(() => undefined);
     });
     runManager.on("accepted", (event) => {
+      if (event.type === "command_result") {
+        this.queueFinal({
+          destinationHash: event.destinationHash,
+          destinationRef: event.destinationRef,
+          body: event.body,
+          idempotencyKey: `event:${event.inboundEventId}:command-result`,
+        }).catch(() => undefined);
+        return;
+      }
       if (event.type !== "conversation_created") return;
       this.queueFinal({
         destinationHash: event.destinationHash,
@@ -116,5 +125,11 @@ function finalBody(event) {
   if (event.status === "canceled") {
     return "任务已取消。";
   }
-  return `任务失败：${event.errorCode ?? "JOB_FAILED"}`;
+  if (event.status === "uncertain") {
+    return "任务因服务中断而处于不确定状态。任务可能已经修改项目文件，请检查项目后使用 /retry。";
+  }
+  if (event.errorCode === "JOB_TIMEOUT") {
+    return "任务超时失败。请检查项目状态后决定是否使用 /retry。";
+  }
+  return "任务执行失败。请使用 /status 查看状态，并在检查项目文件后决定是否使用 /retry。";
 }

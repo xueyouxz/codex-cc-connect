@@ -72,22 +72,40 @@ async function main() {
     codexArguments: providerBridge?.codexArguments,
   });
   const streamOutput = process.env.CONTRACT_STREAM_OUTPUT === "true";
-  const reporter = streamOutput
+  const diagnostics = process.env.CONTRACT_DIAGNOSTICS === "true";
+  const reporter = streamOutput || diagnostics
     ? Object.freeze({
         onConversationReady() {
-          process.stdout.write("\n=== conversation ready ===\n");
+          if (streamOutput) {
+            process.stdout.write("\n=== conversation ready ===\n");
+          }
         },
         onTurnStart(name) {
-          process.stdout.write(`\n=== ${name} start ===\n`);
+          if (streamOutput) {
+            process.stdout.write(`\n=== ${name} start ===\n`);
+          }
         },
         onDelta(_name, delta) {
-          process.stdout.write(delta);
+          if (streamOutput) {
+            process.stdout.write(delta);
+          }
         },
         onTurnComplete(name) {
-          process.stdout.write(`\n=== ${name} response complete ===\n`);
+          if (streamOutput) {
+            process.stdout.write(`\n=== ${name} response complete ===\n`);
+          }
         },
         onValidation(name) {
-          process.stdout.write(`=== ${name} validation pass ===\n`);
+          if (streamOutput) {
+            process.stdout.write(`=== ${name} validation pass ===\n`);
+          }
+        },
+        onFailure(name, category, httpStatusCode) {
+          if (diagnostics) {
+            process.stderr.write(
+              `DIAGNOSTIC contract_failure name=${name} category=${category} http_status=${httpStatusCode ?? "none"}\n`,
+            );
+          }
         },
       })
     : null;

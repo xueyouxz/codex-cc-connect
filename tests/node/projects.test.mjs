@@ -124,6 +124,38 @@ test("project initialization never overwrites existing paper refs", async (conte
   assert.equal(await readFile(papersPath, "utf8"), '{"papers":["existing"]}\n');
 });
 
+test("resolve rejects damaged paper refs", async (context) => {
+  const projectsRoot = await projectFixture(context);
+  const store = new MemoryProjectStore(["user-alpha"]);
+  const resolver = new ProjectResolver({
+    projectsRoot,
+    store,
+    idFactory: () => "project-one",
+  });
+  const project = await resolver.create("user-alpha");
+  await writeFile(path.join(project.path, "refs", "papers.json"), "not-json\n");
+
+  await assert.rejects(
+    resolver.resolve("user-alpha", "project-one"),
+    (error) =>
+      error instanceof ProjectError && error.errorCode === "PROJECT_NOT_READY",
+  );
+});
+
+test("list omits stored paths that do not match project ownership", async (context) => {
+  const projectsRoot = await projectFixture(context);
+  const store = new MemoryProjectStore(["user-alpha"]);
+  store.projects.set("project-invalid", {
+    id: "project-invalid",
+    userId: "user-alpha",
+    relativePath: path.join("user-other", "project-invalid"),
+    initializationStatus: "ready",
+  });
+  const resolver = new ProjectResolver({ projectsRoot, store });
+
+  assert.deepEqual(await resolver.list("user-alpha"), []);
+});
+
 test("unsafe identifiers are rejected before filesystem access", async (context) => {
   const projectsRoot = await projectFixture(context);
   const resolver = new ProjectResolver({

@@ -151,6 +151,32 @@ test("HTTP handler exposes liveness, readiness and version", async () => {
   assert.equal(versionResponse.body.databaseRevision, "001");
 });
 
+test("HTTP handler exposes only the injected metrics snapshot", async () => {
+  const handler = createRequestHandler({
+    healthService: {
+      liveness: () => ({ status: "ok" }),
+      readiness: async () => ({ status: "ready", checks: {}, errorCodes: [] }),
+    },
+    metricsService: {
+      snapshot: async () => ({
+        jobs: { queued: 2 },
+        runtime: { activeProcessCount: 1 },
+      }),
+    },
+  });
+  const result = {};
+  await handler(
+    { method: "GET", url: "/metrics" },
+    {
+      writeHead(statusCode) { result.statusCode = statusCode; },
+      end(body) { result.body = JSON.parse(body); },
+    },
+  );
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(result.body.jobs, { queued: 2 });
+  assert.equal(result.body.runtime.activeProcessCount, 1);
+});
+
 test("test ingress routes are available only when injected", async () => {
   const calls = [];
   const handler = createRequestHandler({

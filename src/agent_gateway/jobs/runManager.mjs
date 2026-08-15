@@ -1,11 +1,25 @@
 import { EventEmitter } from "node:events";
 
+import { commandUsage, parseCommand } from "../commands/commandRouter.mjs";
+import { formatJobResult } from "../delivery/resultFormatter.mjs";
+
 export class RunManagerError extends Error {
   constructor(errorCode) {
     super(errorCode);
     this.name = "RunManagerError";
     this.errorCode = errorCode;
   }
+}
+
+function codexFailureCode(event) {
+  const codes = {
+    httpConnectionFailed: "CODEX_HTTP_CONNECTION_FAILED",
+    responseStreamConnectionFailed: "CODEX_RESPONSE_STREAM_CONNECTION_FAILED",
+    responseStreamDisconnected: "CODEX_RESPONSE_STREAM_DISCONNECTED",
+    responseTooManyFailedAttempts: "CODEX_RESPONSE_TOO_MANY_FAILED_ATTEMPTS",
+    activeTurnNotSteerable: "CODEX_ACTIVE_TURN_NOT_STEERABLE",
+  };
+  return codes[event.errorCategory] ?? "CODEX_TURN_FAILED";
 }
 
 export class RunManager extends EventEmitter {
@@ -18,6 +32,7 @@ export class RunManager extends EventEmitter {
     maxConcurrentProcesses,
     maxQueuedJobs,
     timeoutSeconds = 300,
+    maxMessageCharacters = 4000,
   }) {
     super();
     this.provisioner = provisioner;
@@ -28,6 +43,7 @@ export class RunManager extends EventEmitter {
     this.maxConcurrentProcesses = maxConcurrentProcesses;
     this.maxQueuedJobs = maxQueuedJobs;
     this.timeoutSeconds = timeoutSeconds;
+    this.maxMessageCharacters = maxMessageCharacters;
     this.activeJobs = new Map();
     this.timers = new Map();
     this.processManager.on("event", (event) => {
@@ -40,33 +56,23 @@ export class RunManager extends EventEmitter {
   }
 
   async submit(event) {
-    const command = event.text.trim();
-    const forceNew = command === "/new" || command.startsWith("/new ");
+    const command = parseCommand(event.text);
+    if (command) {
+      return this.handleCommand(event, command);
+    }
     const binding = await this.provisioner.ensure(event, {
-      forceNew,
       openProcess: false,
     });
+    return this.queueJob(event, binding);
+  }
 
-    if (forceNew) {
-      if (this.processManager.activeCount() < this.maxConcurrentProcesses) {
-        await this.openConversation(binding);
-        await this.processManager.close(binding.conversation.id);
-      }
-      this.emit("accepted", {
-        type: "conversation_created",
-        inboundEventId: event.inboundEventId,
-        destinationHash: event.destinationHash,
-        destinationRef: event.destinationRef,
-        ...binding,
-      });
-      return Object.freeze({ status: "conversation_created", ...binding });
-    }
-
+  async queueJob(event, binding, { parentJobId = null, prompt = event.text } = {}) {
     const created = await this.jobStore.create({
       inboundEventId: event.inboundEventId,
       conversationId: binding.conversation.id,
       projectId: binding.project.id,
-      prompt: event.text,
+      parentJobId,
+      prompt,
       destinationHash: event.destinationHash,
       destinationRef: event.destinationRef,
       timeoutSeconds: this.timeoutSeconds,
@@ -74,6 +80,143 @@ export class RunManager extends EventEmitter {
     });
     await this.dispatch();
     return Object.freeze({ status: created.created ? "queued" : "duplicate", job: created.job });
+  }
+
+  async handleCommand(event, command) {
+    if (command.name === "unknown") {
+      return this.commandResult(event, "未知命令。可用命令：/new、/projects、/status、/cancel、/retry。", "command_rejected");
+    }
+    const maximumArguments = command.name === "new" ? 1 : 0;
+    if (command.arguments.length > maximumArguments) {
+      return this.commandResult(
+        event,
+        `命令格式错误。用法：${commandUsage(command.name)}`,
+        "command_rejected",
+      );
+    }
+
+    const user = await this.provisioner.findOrCreateUser(event);
+    if (command.name === "new") {
+      return this.createConversation(event, user, command.arguments[0] ?? null);
+    }
+    if (command.name === "projects") {
+      const projects = await this.projectResolver.list(user.id);
+      const availableProjects = [];
+      for (const project of projects) {
+        try {
+          availableProjects.push(await this.projectResolver.resolve(user.id, project.id));
+        } catch {
+          continue;
+        }
+      }
+      const body = availableProjects.length === 0
+        ? "当前没有项目。使用 /new 创建项目。"
+        : `可用项目：\n${availableProjects.map((project) => `- ${project.id}`).join("\n")}`;
+      return this.commandResult(event, body);
+    }
+    if (command.name === "status") {
+      const conversation = await this.conversationStore.findLatestForUser(user.id);
+      const job = await this.jobStore.findLatestForUser(user.id);
+      const body = conversation
+        ? [
+            `当前会话：${conversation.id}`,
+            `当前项目：${conversation.projectId}`,
+            job ? `最近任务：${job.id}（${job.status}）` : "最近任务：无",
+          ].join("\n")
+        : "当前没有会话。使用 /new 创建项目和会话。";
+      return this.commandResult(event, body);
+    }
+    if (command.name === "cancel") {
+      return this.cancelLatest(event, user.id);
+    }
+    return this.retryLatest(event, user.id);
+  }
+
+  async createConversation(event, user, projectId) {
+    try {
+      const binding = await this.provisioner.start(event, { projectId });
+      const body = projectId
+        ? `已在项目 ${binding.project.id} 创建会话 ${binding.conversation.id}。`
+        : `已创建项目 ${binding.project.id} 和会话 ${binding.conversation.id}。`;
+      return this.commandResult(event, body, "conversation_created", binding);
+    } catch {
+      return this.commandResult(
+        event,
+        "项目不可用。请使用 /projects 查看可用项目。",
+        "command_rejected",
+      );
+    }
+  }
+
+  async cancelLatest(event, userId) {
+    const job = await this.jobStore.findLatestForUser(userId);
+    if (!job || !["queued", "starting", "running"].includes(job.status)) {
+      return this.commandResult(event, "当前没有可取消的任务。", "command_rejected");
+    }
+    let canceled = false;
+    if (job.status === "queued") {
+      canceled = await this.jobStore.cancelQueued(job.id);
+      if (!canceled) {
+        canceled = await this.cancel(job.conversationId);
+      }
+    } else {
+      canceled = await this.cancel(job.conversationId);
+    }
+    return this.commandResult(
+      event,
+      canceled ? `已取消任务 ${job.id}。` : "当前没有可取消的任务。",
+      canceled ? "command_completed" : "command_rejected",
+    );
+  }
+
+  async retryLatest(event, userId) {
+    const job = await this.jobStore.findLatestForUser(userId, { retryable: true });
+    if (!job) {
+      return this.commandResult(event, "当前没有可重试的任务。", "command_rejected");
+    }
+    const conversation = await this.conversationStore.findById(job.conversationId);
+    let project;
+    try {
+      project = await this.projectResolver.resolve(userId, job.projectId);
+    } catch {
+      return this.commandResult(
+        event,
+        "项目不可用，无法重试。请使用 /projects 查看可用项目。",
+        "command_rejected",
+      );
+    }
+    try {
+      const result = await this.queueJob(
+        event,
+        { user: { id: userId }, conversation, project },
+        { parentJobId: job.id, prompt: job.prompt },
+      );
+      this.emit("accepted", {
+        type: "command_result",
+        inboundEventId: event.inboundEventId,
+        destinationHash: event.destinationHash,
+        destinationRef: event.destinationRef,
+        body: `已创建重试任务 ${result.job.id}，关联原任务 ${job.id}。重试前请确认项目文件状态。`,
+      });
+      return Object.freeze({ status: "retry_queued", job: result.job });
+    } catch {
+      return this.commandResult(
+        event,
+        "暂时无法创建重试任务，请稍后再试。",
+        "command_rejected",
+      );
+    }
+  }
+
+  commandResult(event, body, status = "command_completed", details = {}) {
+    this.emit("accepted", {
+      type: "command_result",
+      inboundEventId: event.inboundEventId,
+      destinationHash: event.destinationHash,
+      destinationRef: event.destinationRef,
+      body,
+    });
+    return Object.freeze({ status, body, ...details });
   }
 
   async dispatch() {
@@ -89,7 +232,7 @@ export class RunManager extends EventEmitter {
           conversation.projectId,
         );
         await this.openConversation({ conversation, project });
-        this.activeJobs.set(conversation.id, { job, output: "" });
+        this.activeJobs.set(conversation.id, { job, project, output: "" });
         await this.jobStore.markRunning(job.id);
         await this.processManager.send(conversation.id, job.prompt);
         this.timers.set(
@@ -112,12 +255,13 @@ export class RunManager extends EventEmitter {
     }
   }
 
-  async openConversation(binding) {
+  async openConversation(binding, { persistThread = true } = {}) {
     return this.processManager.open({
       conversationId: binding.conversation.id,
       project: binding.project,
       projectEnvironment: this.projectResolver.scholarAioEnvironment(binding.project),
       threadId: binding.conversation.threadId,
+      persistThread,
     });
   }
 
@@ -126,7 +270,7 @@ export class RunManager extends EventEmitter {
     if (!active) {
       return false;
     }
-    await this.processManager.cancel(conversationId);
+    await this.processManager.cancel(conversationId).catch(() => false);
     await this.finishActive(conversationId, "canceled", {
       errorCode: "JOB_CANCELED",
     });
@@ -161,11 +305,26 @@ export class RunManager extends EventEmitter {
       });
       return;
     }
+    if (event.type === "error") {
+      await this.finishActive(event.conversationId, "failed", {
+        errorCode: codexFailureCode(event),
+      });
+      return;
+    }
     if (event.type === "turn_completed") {
       const status = event.status === "completed" ? "completed" : "failed";
+      const result = status === "completed"
+        ? await formatJobResult({
+            jobId: active.job.id,
+            output: active.output,
+            projectPath: active.project.path,
+            maxMessageCharacters: this.maxMessageCharacters,
+          })
+        : null;
       await this.finishActive(event.conversationId, status, {
-        result: active.output,
-        errorCode: status === "failed" ? "CODEX_TURN_FAILED" : null,
+        result: result?.storedResult ?? null,
+        deliveryResult: result?.deliveryResult ?? null,
+        errorCode: status === "failed" ? codexFailureCode(event) : null,
       });
       return;
     }
@@ -177,8 +336,22 @@ export class RunManager extends EventEmitter {
   }
 
   async recover() {
-    await this.jobStore.recoverInterrupted?.();
+    const interrupted = await this.jobStore.recoverInterrupted?.() ?? [];
+    for (const job of interrupted) {
+      this.emit("finished", {
+        job,
+        status: "uncertain",
+        errorCode: "JOB_INTERRUPTED",
+      });
+    }
     return this.dispatch();
+  }
+
+  inspectState() {
+    return Object.freeze({
+      activeProcessCount: this.processManager.activeCount(),
+      activeJobCount: this.activeJobs.size,
+    });
   }
 
   async finishActive(conversationId, status, details = {}) {
@@ -194,7 +367,12 @@ export class RunManager extends EventEmitter {
     }
     await this.jobStore.finish(active.job.id, status, details);
     await this.processManager.close(conversationId).catch(() => undefined);
-    this.emit("finished", { job: active.job, status, ...details });
+    this.emit("finished", {
+      job: active.job,
+      status,
+      ...details,
+      result: details.deliveryResult ?? details.result,
+    });
     await this.dispatch();
   }
 }

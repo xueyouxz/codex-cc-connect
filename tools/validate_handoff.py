@@ -16,6 +16,8 @@ REQUIRED = (
     "docs/SCHOLARAIO_INTEGRATION.md",
     "docs/CODEX_PROVIDER_TRANSPORT_TROUBLESHOOTING.md",
     "docs/DEVELOPMENT_WORKFLOW.md",
+    "docs/LESSONS_LEARNED.md",
+    "docs/OPERATIONS.md",
     "docs/SERVER_REVALIDATION.md",
     "docs/ARCHITECTURE.md",
     "docs/EXTENSIBILITY.md",
@@ -70,6 +72,8 @@ CURRENT_MARKDOWN_FILES = frozenset(
         "docs/ARCHITECTURE.md",
         "docs/CODEX_PROVIDER_TRANSPORT_TROUBLESHOOTING.md",
         "docs/DEVELOPMENT_WORKFLOW.md",
+        "docs/LESSONS_LEARNED.md",
+        "docs/OPERATIONS.md",
         "docs/EXTENSIBILITY.md",
         "docs/REQUIREMENTS.md",
         "docs/SCHOLARAIO_INTEGRATION.md",
@@ -92,7 +96,7 @@ CURRENT_TASK_IDS = (
     if PLAN_PATH.is_file()
     else frozenset()
 )
-EVIDENCE_TASK_RE = re.compile(r"execution/evidence/(-?\d+\.\d+)\.md")
+EVIDENCE_TASK_RE = re.compile(r"execution/evidence/(-?\d+\.\d+)(?:-blocker)?\.md")
 FORBIDDEN_NAMES = {".env", "agent.env"}
 PRIVATE_ID_RE = re.compile(r"\b(?:ou|oc|on|om|cli)_[A-Za-z0-9]{16,}\b")
 SECRET_ASSIGNMENT_RE = re.compile(
@@ -390,6 +394,7 @@ ENV_ALLOWED_KEYS = {
             "CODEX_PROVIDER_UPSTREAM_URL",
             "CODEX_PROVIDER_BRIDGE_PORT",
             "JOB_TIMEOUT_SECONDS",
+            "MAX_MESSAGE_CHARACTERS",
         }
     ),
     "deploy/provider.env.example": frozenset({"ZJUTVIS_API_KEY"}),

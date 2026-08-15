@@ -3,9 +3,19 @@ import { hashExternalIdentity } from "../feishu/feishuEvents.mjs";
 export class TestDeliveryTransport {
   constructor() {
     this.messages = new Map();
+    this.remainingFailures = 0;
   }
 
   async send(message) {
+    if (
+      this.remainingFailures > 0 &&
+      message.idempotencyKey?.endsWith(":final")
+    ) {
+      this.remainingFailures -= 1;
+      throw Object.assign(new Error("TEST_DELIVERY_FAILED"), {
+        errorCode: "TEST_DELIVERY_FAILED",
+      });
+    }
     const messages = this.messages.get(message.destinationRef) ?? [];
     if (!messages.some((item) => item.idempotencyKey === message.idempotencyKey)) {
       messages.push(Object.freeze({
@@ -23,13 +33,30 @@ export class TestDeliveryTransport {
   list(destinationRef) {
     return Object.freeze([...(this.messages.get(destinationRef) ?? [])]);
   }
+
+  failNext(count) {
+    if (!Number.isInteger(count) || count < 1 || count > 100) {
+      throw Object.assign(new Error("TEST_FAILURE_COUNT_INVALID"), {
+        errorCode: "TEST_FAILURE_COUNT_INVALID",
+      });
+    }
+    this.remainingFailures = count;
+  }
 }
 
 export class TestIngress {
-  constructor({ runManager, deliveryTransport, inboundEventStore }) {
+  constructor({
+    runManager,
+    deliveryTransport,
+    inboundEventStore,
+    stateStore = null,
+    projectResolver = null,
+  }) {
     this.runManager = runManager;
     this.deliveryTransport = deliveryTransport;
     this.inboundEventStore = inboundEventStore;
+    this.stateStore = stateStore;
+    this.projectResolver = projectResolver;
   }
 
   async submit(input) {
@@ -79,6 +106,48 @@ export class TestIngress {
     );
     return this.deliveryTransport.list(`test:${externalIdentityHash}`);
   }
+
+  async state(userKey) {
+    if (!this.stateStore) {
+      throw Object.assign(new Error("TEST_STATE_UNAVAILABLE"), {
+        errorCode: "TEST_STATE_UNAVAILABLE",
+      });
+    }
+    const externalIdentityHash = hashExternalIdentity(
+      requiredTestValue(userKey, "TEST_USER_KEY_MISSING"),
+    );
+    return Object.freeze({
+      ...(await this.stateStore.snapshot(externalIdentityHash)),
+      runtime: this.runManager.inspectState(),
+    });
+  }
+
+  async projectAccess(input) {
+    if (!this.stateStore || !this.projectResolver) {
+      throw Object.assign(new Error("TEST_PROJECT_ACCESS_UNAVAILABLE"), {
+        errorCode: "TEST_PROJECT_ACCESS_UNAVAILABLE",
+      });
+    }
+    const externalIdentityHash = hashExternalIdentity(
+      requiredTestValue(input.userKey, "TEST_USER_KEY_MISSING"),
+    );
+    const projectId = requiredTestValue(input.projectId, "TEST_PROJECT_ID_MISSING");
+    const userId = await this.stateStore.userId(externalIdentityHash);
+    if (!userId) {
+      return Object.freeze({ available: false, errorCode: "PROJECT_UNAVAILABLE" });
+    }
+    try {
+      await this.projectResolver.resolve(userId, projectId);
+      return Object.freeze({ available: true });
+    } catch {
+      return Object.freeze({ available: false, errorCode: "PROJECT_UNAVAILABLE" });
+    }
+  }
+
+  failDeliveries(input) {
+    this.deliveryTransport.failNext(Number.parseInt(input.count, 10));
+    return Object.freeze({ configured: true });
+  }
 }
 
 function publicResult(result) {
@@ -89,6 +158,9 @@ function publicResult(result) {
       projectId: result.project.id,
       conversationId: result.conversation.id,
     });
+  }
+  if (result.status === "command_completed" || result.status === "command_rejected") {
+    return Object.freeze({ status: result.status, body: result.body });
   }
   return Object.freeze({
     status: result.status,

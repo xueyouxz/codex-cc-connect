@@ -27,6 +27,7 @@ async function main() {
     versionService: {
       databaseRevision: () => database.schemaRevision(),
     },
+    metricsService: runtime.metrics,
     testIngress: runtime.testIngress,
   });
 

@@ -97,6 +97,41 @@ Gateway: 127.0.0.1:18080
 
 ## 6. 常见处理
 
+### Codex 候选版本演练
+
+阶段 4 测试 stack 由 `aiagent` 执行以下流程。`TARGET_CODEX_VERSION` 可设为明确版本或 `latest`；正式 apply 前必须保留 `test` 成功结果。契约查询和项目路径使用固定测试值，不使用真实用户项目。
+
+```bash
+export CODEX_NPM_PREFIX=/lv_home/ai-agent/codex-npm
+export CODEX_UPDATE_ROOT=/lv_home/ai-agent/codex-updates-test
+export STACK_ENV=/etc/agent-gateway/stack-test.env
+export COMPOSE_FILE=/etc/agent-gateway/compose.yaml
+export COMPOSE_OVERRIDE=/lv_home/ai-agent/build/stage2-podman34.override.yaml
+export EXPECTED_COMPOSE_PROJECT=codex-cc-connect-test
+export GATEWAY_HEALTH_URL=http://127.0.0.1:18080/health/ready
+export CODEX_UPDATE_TEST_COMMAND=/path/to/codex-cc-connect/scripts/test-codex-update-candidate.sh
+export CODEX_CANDIDATE_EXECUTION_MODE=running-gateway
+export CONTRACT_PROJECT_ROOT=/srv/scholaraio/projects/<test-user-id>/<test-project-id>
+export SCHOLARAIO_WORKSPACE_DIR=/srv/scholaraio/projects/<test-user-id>
+export CONTRACT_PAPER_QUERY='<fixed-test-paper-query>'
+export CONTRACT_WEB_QUERY='<fixed-test-web-query>'
+
+scripts/update-codex.sh check "$TARGET_CODEX_VERSION"
+scripts/update-codex.sh install "$TARGET_CODEX_VERSION"
+scripts/update-codex.sh test "$TARGET_CODEX_VERSION"
+scripts/update-codex.sh apply "$TARGET_CODEX_VERSION"
+scripts/update-codex.sh rollback
+```
+
+通过 `sudo -u aiagent` 启动阶段 4 脚本前必须先进入 `/tmp`，避免继承维护者 checkout 的不可遍历 cwd：
+
+```bash
+cd /tmp
+sudo -u aiagent /bin/bash /tmp/run-codex-stage4-2-final.sh
+```
+
+影响：`check/install/test` 不修改当前共享 prefix；`apply/rollback` 会短暂停止并重建测试 Gateway，queued job 保留，running job 按既有重启语义进入明确状态。验收：健康端点 ready、容器内 `codex --version` 与目标一致、契约全部 PASS、Gateway 镜像 ID 不变。失败时 `apply` 自动恢复旧 prefix；成功后需要回退时执行 `rollback`。
+
 | 问题 | 处理 |
 |---|---|
 | `cannot chdir` | 让 `aiagent` 先进入 `/tmp` 再执行脚本 |

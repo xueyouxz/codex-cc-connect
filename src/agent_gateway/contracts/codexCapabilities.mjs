@@ -15,6 +15,8 @@ export function runTurn(
   prompt,
   timeoutMs = 120000,
   onDelta = null,
+  reporter = null,
+  name = "turn",
 ) {
   return new Promise((resolve, reject) => {
     let output = "";
@@ -38,6 +40,11 @@ export function runTurn(
         cleanup();
         resolve(output);
       } else if (event.type === "error" || event.type === "process_exited") {
+        reporter?.onFailure?.(
+          name,
+          event.errorCategory ?? event.errorCode ?? "unknown",
+          event.httpStatusCode ?? null,
+        );
         fail("CONTRACT_CODEX_TURN_FAILED");
       }
     };
@@ -102,6 +109,8 @@ export async function runCapabilityContracts({
       prompt,
       120000,
       (delta) => reporter?.onDelta?.(name, delta),
+      reporter,
+      name,
     );
     reporter?.onTurnComplete?.(name);
     return output;

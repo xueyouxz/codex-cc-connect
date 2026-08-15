@@ -145,6 +145,7 @@ test("Provider bridge configuration is explicit and restricted", () => {
   assert.equal(config.providerId, "zjutvis");
   assert.equal(config.upstream.href, "https://api.zjutvis.cn/v1");
   assert.equal(config.port, 18081);
+  assert.equal(config.diagnostics, false);
   assert.throws(
     () =>
       loadProviderBridgeConfig({
@@ -160,6 +161,7 @@ test("Provider bridge configuration is explicit and restricted", () => {
 
 test("Provider bridge forwards only the configured upstream path", async () => {
   const requests = [];
+  const diagnostics = [];
   const config = {
     providerId: "zjutvis",
     upstream: new URL("https://api.zjutvis.cn/v1"),
@@ -175,7 +177,7 @@ test("Provider bridge forwards only the configured upstream path", async () => {
       callback(upstreamResponse);
     });
     return transport;
-  });
+  }, (event, fields) => diagnostics.push({ event, fields }));
   const request = new PassThrough();
   request.method = "POST";
   request.url = "/v1/responses";
@@ -197,6 +199,10 @@ test("Provider bridge forwards only the configured upstream path", async () => {
   assert.equal(requests[0].hostname, "api.zjutvis.cn");
   assert.equal(requests[0].path, "/v1/responses");
   assert.equal(requests[0].headers.authorization, "Bearer redacted");
+  assert.deepEqual(diagnostics, [
+    { event: "request_forwarded", fields: { method: "POST" } },
+    { event: "upstream_response", fields: { status: 200 } },
+  ]);
 
   const missingRequest = new PassThrough();
   missingRequest.method = "GET";
@@ -259,6 +265,54 @@ test("resume uses the stored thread and fixed cwd", async () => {
   assert.equal(request.params.cwd, project.path);
 });
 
+test("Codex error notifications expose only stable diagnostic fields", () => {
+  assert.deepEqual(
+    normalizeCodexNotification({
+      method: "error",
+      params: {
+        threadId: "thread-one",
+        turnId: "turn-one",
+        error: {
+          message: "must-not-be-exposed",
+          codexErrorInfo: {
+            httpConnectionFailed: { httpStatusCode: 502 },
+          },
+        },
+      },
+    }),
+    {
+      type: "error",
+      threadId: "thread-one",
+      turnId: "turn-one",
+      errorCode: "CODEX_NOTIFICATION_ERROR",
+      errorCategory: "httpConnectionFailed",
+      httpStatusCode: 502,
+    },
+  );
+});
+
+test("startup probe does not persist an empty thread", async () => {
+  const persisted = [];
+  const { manager } = managerFixture();
+  manager.conversationStore = {
+    async markRunning(...args) {
+      persisted.push(args);
+    },
+    async markStopped() {},
+  };
+
+  const result = await manager.open({
+    conversationId: "conversation-probe",
+    project,
+    projectEnvironment,
+    persistThread: false,
+  });
+
+  assert.equal(result.threadId, "thread-one");
+  assert.deepEqual(persisted, []);
+  await manager.close("conversation-probe");
+});
+
 test("Provider environment is explicit and required", () => {
   assert.throws(() =>
     buildCodexEnvironment(
@@ -294,6 +348,32 @@ test("Codex notifications normalize without raw payloads", () => {
       threadId: "thread-one",
       turnId: "turn-one",
       status: "completed",
+    },
+  );
+  assert.deepEqual(
+    normalizeCodexNotification({
+      method: "turn/completed",
+      params: {
+        thread: { id: "thread-one" },
+        turn: {
+          id: "turn-two",
+          status: "failed",
+          error: {
+            message: "must-not-be-exposed",
+            codexErrorInfo: {
+              responseStreamDisconnected: { httpStatusCode: 502 },
+            },
+          },
+        },
+      },
+    }),
+    {
+      type: "turn_completed",
+      threadId: "thread-one",
+      turnId: "turn-two",
+      status: "failed",
+      errorCategory: "responseStreamDisconnected",
+      httpStatusCode: 502,
     },
   );
 });

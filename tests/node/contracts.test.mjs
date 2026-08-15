@@ -35,3 +35,35 @@ test("contract turn collects only normalized message deltas", async () => {
   assert.equal(output, "CONTRACT_RESULT");
   assert.deepEqual(streamed, ["CONTRACT_RESULT"]);
 });
+
+test("contract turn reports only stable failure diagnostics", async () => {
+  const manager = new FakeManager();
+  manager.send = async (conversationId) => {
+    queueMicrotask(() =>
+      manager.emit("event", {
+        conversationId,
+        type: "error",
+        errorCode: "CODEX_NOTIFICATION_ERROR",
+        errorCategory: "responseStreamConnectionFailed",
+        httpStatusCode: 503,
+      }),
+    );
+  };
+  const failures = [];
+  await assert.rejects(
+    runTurn(
+      manager,
+      "conversation-one",
+      "test prompt",
+      1000,
+      null,
+      {
+        onFailure(...fields) {
+          failures.push(fields);
+        },
+      },
+      "paper_search",
+    ),
+  );
+  assert.deepEqual(failures, [["paper_search", "responseStreamConnectionFailed", 503]]);
+});

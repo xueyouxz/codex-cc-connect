@@ -7,10 +7,7 @@ export class ConversationProvisioner {
   }
 
   async ensure(event, { forceNew = false, openProcess = true } = {}) {
-    const user = await this.userStore.findOrCreate({
-      externalIdentityHash: event.externalIdentityHash,
-      displayName: event.displayName,
-    });
+    const user = await this.findOrCreateUser(event);
     let conversation = forceNew
       ? null
       : await this.conversationStore.findLatestForUser(user.id);
@@ -38,5 +35,34 @@ export class ConversationProvisioner {
     }
 
     return Object.freeze({ user, project, conversation, created });
+  }
+
+  async start(event, { projectId = null, openProcess = false } = {}) {
+    const user = await this.findOrCreateUser(event);
+    const project = projectId
+      ? await this.projectResolver.resolve(user.id, projectId)
+      : await this.projectResolver.create(user.id);
+    const conversation = await this.conversationStore.create({
+      userId: user.id,
+      projectId: project.id,
+    });
+
+    if (openProcess) {
+      await this.processManager.open({
+        conversationId: conversation.id,
+        project,
+        projectEnvironment: this.projectResolver.scholarAioEnvironment(project),
+        threadId: conversation.threadId,
+      });
+    }
+
+    return Object.freeze({ user, project, conversation, created: true });
+  }
+
+  async findOrCreateUser(event) {
+    return this.userStore.findOrCreate({
+      externalIdentityHash: event.externalIdentityHash,
+      displayName: event.displayName,
+    });
   }
 }
