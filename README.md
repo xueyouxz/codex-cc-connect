@@ -2,19 +2,21 @@
 
 本仓库用于在目标服务器实现和部署飞书多用户 Codex Gateway。
 
-当前状态：阶段 2 的 Agent 任务 `2.1` 至 `2.5` 已实现并通过本地验证，当前唯一任务为用户操作 `2.6`。需要在独立测试 stack 中重建 Gateway、应用 revision `002` 至 `004`，并使用非飞书入口完成三个内部测试用户的业务归属、进程生命周期、可恢复投递和真实 Codex 闭环验收。
+当前状态：阶段 2 的任务 `2.1` 至 `2.5` 已实现并通过本地验证，当前任务 `2.6` 按 `L1 fast` 由 Agent 推进。先在独立测试 stack 中冷构建 Gateway、应用 revision `002` 至 `004` 并完成 quick smoke，再运行三个内部测试用户的业务归属、进程生命周期、可恢复投递和真实 Codex acceptance。
 
 ## 阅读顺序
 
 1. [AGENTS.md](AGENTS.md)：服务器 Agent 的执行规则。
 2. [当前需求](docs/REQUIREMENTS.md)：用户、项目、Codex 进程和部署决策。
 3. [ScholarAIO 集成模型](docs/SCHOLARAIO_INTEGRATION.md)：上游事实和多用户项目扩展。
-4. [执行状态](execution/status.yaml)：当前唯一任务。
+4. [执行状态](execution/status.yaml)：当前阶段目标、执行模式、阻塞和下一动作。
 5. [MVP 执行计划](plans/feishu-multi-user-agent-mvp.md)：实施与验收顺序。
 6. [当前架构](docs/ARCHITECTURE.md)：Gateway module、Codex 子进程、Compose 和数据设计。
 7. [服务器复核清单](docs/SERVER_REVALIDATION.md)：任务 `-1.3` 的只读检查范围。
 8. [上传与接管](docs/UPLOAD_AND_HANDOFF.md)：服务器交接步骤。
 9. [Codex Provider 传输故障](docs/CODEX_PROVIDER_TRANSPORT_TROUBLESHOOTING.md)：阶段 1 Provider 问题、诊断过程和 loopback bridge 方案。
+10. [快速开发流程](docs/DEVELOPMENT_WORKFLOW.md)：保护分级、quick/acceptance、测试数据和失败现场处理。
+11. [用户操作手册](docs/USER_OPERATIONS.md)：`L2`、`L3` 管理员操作、验收、回滚和非命令操作规范。
 
 [HTML 计划查看器](plans/feishu-multi-user-agent-mvp.html) 用于浏览和复制 Agent Prompt。页面勾选只保存在浏览器，不构成验收证据。
 
@@ -31,6 +33,7 @@
 - Codex 使用共享 `@openai/codex` npm prefix，更新一次后新进程统一使用新版本。
 - Compose 运行 `agent-gateway` 和 `postgres`。
 - 只设置全局 Codex 进程上限和队列上限。
+- 阶段 0 至阶段 4 默认使用 `L1 fast`：独立测试 stack 和 disposable 测试数据可直接重建，完整备份和全量验收集中在阶段关闭与生产发布前。
 
 ## 目录
 

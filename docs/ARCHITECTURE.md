@@ -240,6 +240,14 @@ Gateway 源码 checkout 由 `zhangxueyou` 维护，不挂载到运行容器。�
 
 测试与生产使用不同 `COMPOSE_PROJECT_NAME`。
 
+### 开发运行模式
+
+- 阶段 0 至阶段 4 的独立测试 stack 属于 `L1`，其 PostgreSQL 数据根和固定测试项目可以标记为 disposable。
+- quick 模式直接冷构建或重建 Gateway，验证 migration、health、database revision 和当前 contract，不在每次循环执行完整备份恢复。
+- acceptance 模式在阶段关闭前运行多用户、负向、幂等、重启恢复、outbox 和日志脱敏等完整场景。
+- 测试失败后保留容器、数据库和日志现场，从失败步骤继续；只有环境状态不可信时才 fresh rebuild。
+- 上述简化不适用于生产消费者、共享论文库、真实用户项目、宿主运行时和生产配置。
+
 ### 长期容器网络基线
 
 - Podman `3.4.4` 与当前 CNI plugin 组合只作为阶段 1 至阶段 4 的非生产兼容环境，不作为生产长期网络基线。

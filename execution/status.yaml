@@ -1,10 +1,22 @@
 schema_version: 1
 plan: plans/feishu-multi-user-agent-mvp.md
-plan_revision: 2026-08-04-server-gap-analysis-1
+plan_revision: 2026-08-15-fast-development-1
 environment: stage-2
+environment_class: L1
+execution_mode: fast
 current_stage: 2
 current_task: "2.6"
-current_status: pending
+current_status: iterating
+test_resources:
+  disposable_database: true
+  disposable_projects: true
+  production_connection_enabled: false
+current_blocker:
+  code: TEST_STACK_REBUILD_PENDING
+  summary: "阶段 2 冷构建测试 Gateway 的数据库网络和启动链路仍在排障"
+last_failed_step: "stage2_test_stack_rebuild"
+next_action: "完成 control 网络 DNS/TCP 快速诊断后重建 Gateway，并运行 revision 004 smoke"
+operator_required: false
 completed_tasks:
   - "-1.1"
   - "-1.2"
@@ -49,10 +61,12 @@ stage_approvals:
     approved_by: "server-codex"
     approved_at: "2026-08-05T22:50:21+08:00"
     evidence: execution/evidence/1.7.md
-last_updated_at: "2026-08-06T21:29:50+08:00"
+last_updated_at: "2026-08-15T16:10:19+08:00"
 last_updated_by: "server-codex"
 notes:
-  - "任务 2.5 已完成进度合并、最终回复 durable outbox、加密 routing reference、失败重试、恢复处理、Gateway runtime 装配和非飞书测试入口；当前唯一任务推进到用户操作 2.6/pending。"
+  - "执行模型已调整为分级保护：阶段 0 至阶段 4 默认 L1 fast，disposable 测试数据库和固定测试项目可直接重建；阶段 acceptance 和阶段 5 生产发布继续使用严格检查。"
+  - "任务 2.6 已从等待用户操作调整为 Agent iterating；当前优先完成测试 stack 冷构建、数据库网络和 revision 004 quick smoke，失败后保留现场继续诊断。"
+  - "任务 2.5 已完成进度合并、最终回复 durable outbox、加密 routing reference、失败重试、恢复处理、Gateway runtime 装配和非飞书测试入口；当前阶段目标为 Agent 操作 2.6/iterating。"
   - "任务 2.6 需要重建独立测试 Gateway、应用数据库 revision 002 至 004、在受限测试配置启用 TEST_INGRESS_ENABLED=true，并运行三个内部测试用户的真实 Codex 闭环。"
   - "任务 2.4 已完成 Codex 增量、完成、取消、超时和异常退出到 job/job_history 的一致状态转换；当前唯一任务推进到 2.5/pending。"
   - "任务 2.3 已完成 job 入站事件幂等映射、全局 Codex 进程上限、queued job 原子 claim 和队列上限；当前唯一任务推进到 2.4/pending。"

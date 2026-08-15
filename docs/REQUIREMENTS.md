@@ -83,9 +83,19 @@
 - Gateway 重启后 queued job 继续调度；running job 进入明确的 failed 或 uncertain 状态；最终回复由 durable outbox 重试且不得重复发送。
 - 生产切换允许短时维护窗口，但必须在切换清单中明确入口停止、未完成任务处理、消息补偿、失败条件和回滚顺序。
 
+### 开发验证约束
+
+- 阶段 0 至阶段 4 使用独立测试 Compose、专用测试数据库和固定测试项目，默认按 `L1 fast` 执行。
+- disposable 测试数据库和固定测试项目可以直接重建，不要求每次开发循环都执行备份、恢复和全量验收。
+- quick 验证只运行当前目标相关测试、健康检查、database revision 和 smoke contract；阶段关闭前再运行完整 acceptance。
+- 快速模式仍必须确认飞书连接关闭、测试端口绑定 loopback、目标数据根和 Compose project 精确匹配。
+- 共享测试数据、宿主运行时和生产配置变更提升到 `L2` 或 `L3`，恢复相应审批、备份和回滚要求。
+- 开发失败后默认保留测试容器和日志现场，不自动回滚 migration 或恢复旧测试 stack。
+
 ## 6. 变更原则
 
 - Codex 版本变化只更新共享 npm prefix 和版本记录。
 - ScholarAIO 升级时先验证 `data/libraries/papers/`、workspace 契约和 Gateway 的项目根扩展。
 - 部署环境变化优先修改 Compose、路径和配置，不改用户、项目、conversation 和 job 语义。
+- 开发阶段优先缩短修改、冷构建、smoke 和 contract 的反馈闭环；完整保护集中在共享数据变更、阶段 acceptance 和生产发布。
 - 后续功能的实现条件见 [扩展分析](EXTENSIBILITY.md)。
