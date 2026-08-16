@@ -222,6 +222,32 @@ test("provider persistence validation exposes safe check and plan modes", () => 
   assert.doesNotMatch(`${planResult.stdout}${planResult.stderr}`, /ZJUTVIS_API_KEY=/);
 });
 
+test("Podman Netavark install pins versions and protects production consumer", async () => {
+  const content = await readFile(path.join(repositoryRoot, "scripts/install-podman-netavark.sh"), "utf8");
+  assert.match(content, /--check\|--plan\|--run/);
+  assert.match(content, /PODMAN_VERSION=4:4\.6\.2/);
+  assert.match(content, /NETAVARK_VERSION=1\.3\.0/);
+  assert.match(content, /AARDVARK_VERSION=1\.6\.0/);
+  assert.match(content, /SOURCE_FINGERPRINT=2472D6D0D2F66AF87ABA8DA34D64390375060AA4/);
+  assert.match(content, /network_backend = \"netavark\"/);
+  assert.match(content, /production_consumer_action=none/);
+  assert.match(content, /host_reboot_action=none/);
+  assert.doesNotMatch(content, /systemctl (?:stop|restart) ai-agent\.service/);
+});
+
+test("Podman Netavark validation covers the production network contract", async () => {
+  const content = await readFile(path.join(repositoryRoot, "scripts/validate-podman-netavark.sh"), "utf8");
+  assert.match(content, /PROJECT=codex-cc-connect-netavark/);
+  assert.match(content, /\.Host\.NetworkBackend/);
+  assert.match(content, /service_dns=ok/);
+  assert.match(content, /postgres_external_route=none/);
+  assert.match(content, /postgres_host_port=none/);
+  assert.match(content, /PASS podman_netavark_stack_restart/);
+  assert.match(content, /PASS podman_netavark_exact_cleanup/);
+  assert.match(content, /FEISHU_CONNECTION_ENABLED=false/);
+  assert.doesNotMatch(content, /systemctl (?:stop|restart) ai-agent\.service/);
+});
+
 test("compose wrappers default to the current user's rootless Podman socket", async () => {
   for (const file of ["scripts/stack.sh", "scripts/compose-pg-dump.sh", "scripts/compose-psql.sh", "scripts/compose-pg-restore.sh"]) {
     const content = await readFile(path.join(repositoryRoot, file), "utf8");

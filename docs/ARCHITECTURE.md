@@ -261,11 +261,11 @@ Gateway 源码 checkout 由 `zhangxueyou` 维护，不挂载到运行容器。�
 
 ### 长期容器网络基线
 
-- Podman `3.4.4` 与当前 CNI plugin 组合只作为阶段 1 至阶段 4 的非生产兼容环境，不作为生产长期网络基线。
-- 生产切换前升级到受维护的 Podman `4.x` 或更高版本，并使用 Netavark/Aardvark DNS；具体版本由管理员安装时固定并记录。
-- 升级后必须在独立测试 Compose project 验证 `control` 内部网络、`egress` 出网网络、服务名解析、PostgreSQL 无宿主端口且无外部路由，以及 stack 重启和清理。
-- 升级完成前，测试脚本可以预建精确命名的 external 网络并只修正明确测试 conflist；不得把该转换复制为生产配置，不得手工维护生产 CNI conflist。
-- 如果运行时升级或上述网络契约未通过，阶段 5 生产切换保持 `NO-GO`。
+- Podman `3.4.4` 与 CNI plugin 组合只用于阶段 1 至阶段 4 的历史非生产兼容验证，不作为生产长期网络基线。
+- `aiagent` rootless runtime 已固定为 Podman `4.6.2`、Netavark `1.3.0` 和 Aardvark DNS `1.6.0`；APT 只对明确容器包设置来源 pin，旧 Podman、Conmon 和 crun deb 与 rootless 配置保存在受限备份中。
+- 独立 Compose project `codex-cc-connect-netavark` 已验证 `control` 内部网络、`egress` 默认路由、Aardvark 服务名解析、Gateway 到 PostgreSQL、PostgreSQL 无宿主端口且无外部路由、stack 重建和精确清理。
+- 阶段 1 至阶段 4 的 external CNI 网络、固定数据库 IP 和手工默认路由只保留为历史测试兼容入口，不得用于生产 stack。
+- 宿主重启演练仍延期；完成前阶段 5 生产切换保持 `NO-GO`。
 
 ## 11. 迁移、恢复与切换
 

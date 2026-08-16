@@ -4,6 +4,8 @@
 
 当前仓库尚未实现执行计划中的部署和验收脚本。Agent 在对应任务中创建、测试并记录证据后，才能把脚本作为执行入口。
 
+任务 `5.1` 使用 `install-podman-netavark.sh`、`validate-podman-netavark.sh` 和 `rollback-podman-netavark.sh` 完成生产前长期网络基线。安装入口固定 Ubuntu 22.04 amd64 的 Podman `4.6.2`、Netavark `1.3.0` 和 Aardvark DNS `1.6.0`，先备份 rootless Podman 状态、容器配置、APT 配置和旧包，再停止独立测试 stack、切换 `aiagent` 网络后端并验证生产消费者 PID 与重启次数不变。验收入口使用 `codex-cc-connect-netavark` disposable Compose project，验证内部 control、egress 默认路由、服务 DNS、Gateway 到 PostgreSQL、PostgreSQL 无宿主端口和外部路由、stack 重建与精确清理。回滚入口只接受固定备份前缀，恢复 `aiagent` 容器配置并使用已保存 deb 降级 Podman、Conmon 和 crun。三个入口都不连接生产飞书、不启停 `ai-agent.service`、不重启宿主。
+
 任务 `0.5` 已实现 `prepare-stage0-artifacts.sh`，用于只读检查或离线准备阶段 0 probe、ScholarAIO 本地部署副本和 PostgreSQL 镜像。管理员已要求本任务不更新 Codex；共享 Codex 由管理员从现有版本离线复制，脚本只验证，不执行 npm。`--apply` 不拉取镜像，也不启动 Compose。运行前必须预加载 canonical PostgreSQL 和 Node 镜像。
 
 任务 `0.6` 使用 `validate-stage0-compose.sh`。`--dry-run` 只输出脱敏检查计划；`--run` 必须由管理员确认后以 `aiagent` 执行，会启动独立测试 Compose project、运行一次 Codex 文件写入、验证启停与限制，并通过 trap 自动停止测试 stack。脚本不读取或输出飞书 App 凭据，不操作 `ai-agent.service`。Provider credential 持久化在 `/etc/agent-gateway/provider.env`；Gateway 通过 Compose `env_file` 读取，交互式 Codex 通过 `codex-with-provider.sh` 读取，不再要求终端执行 `export ZJUTVIS_API_KEY=...`。

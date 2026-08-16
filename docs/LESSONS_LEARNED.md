@@ -49,6 +49,8 @@ export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
 - Codex 候选契约优先复用已修复路由的 running Gateway network namespace。
 - CNI 路由修复只属于测试兼容方案，不复制到生产。
 - 阶段 5 生产切换前必须升级并验证 Podman `4.x+`、Netavark/Aardvark、服务 DNS、内部网络和 egress。
+- OBS Jammy 包把 `netavark` 和 `aardvark-dns` 安装到 `/usr/libexec/podman/`，验收脚本不得假设它们位于 `PATH`。
+- Podman 包升级后先执行 `systemctl --user daemon-reload`，再重启 `aiagent` 的 `podman.socket`。
 
 ## 4. 脚本调用方式不能假设可执行位
 

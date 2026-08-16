@@ -11,9 +11,9 @@ test_resources:
   disposable_database: true
   disposable_projects: true
   production_connection_enabled: false
-current_blocker: "Provider credential 轮换、持久化验收和 Gateway HEAD 重新冻结已完成；5.1 仍需安排 Podman 4.x+ 网络基线与宿主重启维护窗口"
+current_blocker: "Provider 持久化和 Podman 4.6.2/Netavark/Aardvark 网络基线均已通过；5.1 仅剩用户明确延期的宿主重启维护窗口"
 last_failed_step: null
-next_action: "用户安排 Podman 4.x+ 网络基线与宿主重启维护窗口；Agent随后生成精确升级、验收和回滚清单"
+next_action: "用户安排宿主重启维护窗口；Agent随后生成精确重启、启动恢复验收和回滚清单"
 operator_required: true
 completed_tasks:
   - "-1.1"
@@ -89,9 +89,12 @@ stage_approvals:
     approved_by: "zhangxueyou"
     approved_at: "2026-08-15T21:30:00+08:00"
     evidence: execution/evidence/4.7.md
-last_updated_at: "2026-08-16T14:21:07+08:00"
+last_updated_at: "2026-08-16T15:48:59+08:00"
 last_updated_by: "server-codex"
 notes:
+  - "5.1 Podman 长期网络阻塞已解除：固定 Podman 4.6.2、Netavark 1.3.0、Aardvark DNS 1.6.0，独立 Compose project 的 control/egress、服务 DNS、Gateway-PostgreSQL、无 PostgreSQL 宿主端口和外部路由、重建及精确清理全部通过。"
+  - "Podman 升级和 Netavark 验收期间 ai-agent.service MainPID=1289434、NRestarts=0，未启停生产消费者、未连接生产飞书、未重启宿主。"
+  - "安装入口首次在包安装完成后因 OBS helper 位于 /usr/libexec/podman 而误判失败；修正路径并执行 user daemon-reload 后续跑验收通过，不是 package、backend 或网络契约失败。"
   - "5.1 Provider credential 阻塞已解除：用户确认轮换完成；root:aiagent 0640 受限文件、aiagent CLI wrapper、Compose env 注入、测试 Gateway 重建和真实 Provider bridge smoke 全部通过，证据见 execution/evidence/5.1-blocker.md。"
   - "Provider credential 持久化实现已经用户审核并授权提交；包含本次实现的当前 Git HEAD 作为新的 Gateway 发布冻结点。"
   - "Provider persistence 首次 smoke 的 codex-turn 失败是验证脚本遗漏正式 Gateway bridge 参数；修正为关闭请求压缩并覆盖 loopback base_url 后通过，不是 credential 或鉴权失败。"
