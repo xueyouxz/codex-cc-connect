@@ -107,7 +107,7 @@ Interface 隐藏：
 - 子进程启动、标准输入输出、流式解析和异常回收。
 - conversation 与 Codex thread 的恢复。
 - 子进程环境变量和 ScholarAIO 用户项目根。
-- Gateway 从受限配置构造最小 Provider 环境并显式传给 Codex 子进程；目标服务器当前 Provider 使用 `ZJUTVIS_API_KEY`，不得依赖人工终端中的临时 `export` 或继承未声明的宿主环境。
+- Provider credential 持久化在 root 管理的 `/etc/agent-gateway/provider.env`。Gateway 通过 Compose `env_file` 获得 `ZJUTVIS_API_KEY`，再构造最小 Provider 环境并显式传给 Codex 子进程；宿主交互式 Codex 通过受限 wrapper 按次读取同一文件。不得依赖人工终端中的临时 `export`、shell profile 明文或继承未声明的宿主环境。
 - Provider 与 Codex Rust HTTPS transport 不兼容时，Gateway 可显式启用只监听容器 loopback 的 Node HTTPS bridge。bridge 固定转发到受限配置中的 HTTPS upstream，不记录鉴权、请求正文或响应正文，并通过 Codex provider `base_url` override 供子进程使用；兼容模式同时关闭 Codex 请求压缩。
 
 启动参数的核心约束：

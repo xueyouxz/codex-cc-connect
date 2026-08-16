@@ -9,7 +9,7 @@
 | Gateway/PostgreSQL 启停与状态 | `aiagent` 运行，`zhangxueyou` 审核宿主 unit | `stack.sh --plan/--run up|down|restart|status` | `/health/ready` 和 Compose `ps` | 保留容器日志；生产切换前不得停止 `ai-agent.service` |
 | Gateway 健康巡检 | systemd timer，以 `aiagent` 运行 | `agent-gateway-health.timer` | unit 最近一次退出码为 0 | `stack.sh --run status`，再查看受限运维日志 |
 | Codex npm 更新 | `zhangxueyou` 发起，`aiagent` 执行测试 stack 更新 | `update-codex.sh check/install/test/apply/rollback` | 版本、三项契约和 Gateway 健康 | apply 自动恢复；需要时显式 `rollback` |
-| Provider/飞书密钥轮换 | 飞书或 Provider 管理员输入，`zhangxueyou` 更新受限配置 | 只修改 `/etc/agent-gateway` | 重建 Gateway 后健康和脱敏 smoke | 恢复轮换前受限配置备份；不得把值写入 Git 或日志 |
+| Provider/飞书密钥轮换 | 飞书或 Provider 管理员输入，`zhangxueyou` 更新受限配置 | Provider 固定使用 `/etc/agent-gateway/provider.env` | 重建 Gateway 后健康、交互式 Codex 版本和脱敏 smoke | 恢复轮换前受限配置备份；不得把值写入 Git、shell profile 或日志 |
 | 每日备份 | systemd timer，以 `aiagent` 运行 | `agent-gateway-backup.timer` | 新目录、`SHA256SUMS` 和 unit 退出码 | 失败不删除最近成功备份；按恢复脚本在空目标演练 |
 | 备份恢复 | `zhangxueyou` 审核，管理员执行 | `restore-stage3.sh --check/--plan/--run` | 空数据库和空目录恢复、校验和、RPO/RTO | 不覆盖已有目标；失败保留恢复现场 |
 | systemd、logrotate 和宿主 Podman | 管理员 | 审核后安装 `deploy/systemd`、`deploy/logrotate` | `systemctl status`、timer 列表和日志轮转 dry-run | 禁用新增 unit，恢复安装前文件 |
@@ -20,11 +20,57 @@
 
 ```bash
 sudo install -d -o root -g aiagent -m 0750 /usr/local/libexec/agent-gateway
-sudo install -o root -g aiagent -m 0750 scripts/stack.sh scripts/compose-pg-dump.sh scripts/compose-psql.sh scripts/compose-pg-restore.sh scripts/backup-stage3.sh scripts/restore-stage3.sh /usr/local/libexec/agent-gateway/
+sudo install -o root -g aiagent -m 0750 scripts/stack.sh scripts/codex-with-provider.sh scripts/compose-pg-dump.sh scripts/compose-psql.sh scripts/compose-pg-restore.sh scripts/backup-stage3.sh scripts/restore-stage3.sh /usr/local/libexec/agent-gateway/
 sudo install -o root -g aiagent -m 0640 deploy/operations.env.example /etc/agent-gateway/operations.env
+sudo install -d -o aiagent -g aiagent -m 0750 /home/aiagent/.local/bin
+sudo ln -sfn /usr/local/libexec/agent-gateway/codex-with-provider.sh /home/aiagent/.local/bin/codex
+sudo chown -h aiagent:aiagent /home/aiagent/.local/bin/codex
 ```
 
 安装前必须把 `operations.env` 中的 production project、Compose 文件、loopback 端口和数据路径改为已审核值。该文件不保存 Provider 或飞书密钥；真实密钥继续放在 Compose 引用的独立受限 env 文件。
+
+### Provider credential 持久化
+
+不要再执行 `export ZJUTVIS_API_KEY=...`，也不要把密钥写入 `.bashrc`、`.profile`、Codex 配置或命令历史。由管理员通过不回显输入创建固定受限文件：
+
+推荐由 `zhangxueyou` 在 Gateway checkout 中使用固定入口，避免以 `aiagent` 进入不可遍历的维护者 Home，也避免复制长 sudo 命令时发生粘贴损坏：
+
+```bash
+cd /home/zhangxueyou/codex-cc-connect
+bash scripts/install-provider-persistence.sh --check
+bash scripts/install-provider-persistence.sh --plan
+bash scripts/install-provider-persistence.sh --run
+```
+
+`--run` 才会请求 sudo 和不回显输入已轮换 credential；它不启停 `ai-agent.service`、不重启 Gateway，并为测试 stack 配置与已有 Provider 文件生成带时间戳备份。以下分步命令仅用于审核该入口的等价行为：
+
+安装成功后，由 `zhangxueyou` 使用固定 L1 验证入口重建独立测试 Gateway，并在固定 disposable 项目执行一次真实 Codex 文件写入：
+
+```bash
+bash scripts/validate-provider-persistence.sh --check
+bash scripts/validate-provider-persistence.sh --plan
+bash scripts/validate-provider-persistence.sh --run
+```
+
+该入口要求测试飞书连接保持关闭，不操作 `ai-agent.service`。成功后删除固定测试项目；失败时保留该项目和容器日志现场，只输出稳定错误类别，不输出 credential 或模型原始结果。
+
+```bash
+sudo install -d -o root -g aiagent -m 0750 /etc/agent-gateway
+read -rsp 'ZJUTVIS_API_KEY: ' provider_key; printf '\n'
+printf 'ZJUTVIS_API_KEY=%s\n' "$provider_key" | sudo sh -c 'umask 027; cat > /etc/agent-gateway/provider.env; chown root:aiagent /etc/agent-gateway/provider.env; chmod 0640 /etc/agent-gateway/provider.env'
+unset provider_key
+```
+
+目标：`/etc/agent-gateway/provider.env`。影响：替换 Provider credential 文件；不会自动输出密钥，也不会修改 Git。验收：
+
+```bash
+sudo stat -c '%U:%G %a %n' /etc/agent-gateway/provider.env
+sudo -u aiagent env -u ZJUTVIS_API_KEY HOME=/home/aiagent /home/aiagent/.local/bin/codex --version
+```
+
+预期权限为 `root:aiagent 640`，Codex 返回版本且终端无需预先 `export`。Ubuntu 默认的 `aiagent` login profile 会在目录存在时把 `~/.local/bin` 加入 `PATH`；安装后仍需使用 `sudo -u aiagent /bin/bash -lc 'command -v codex'` 确认实际命中 `/home/aiagent/.local/bin/codex`。Gateway 的 `stack.env` 必须设置 `PROVIDER_ENV_FILE=/etc/agent-gateway/provider.env`；credential 修改后需要重建 Gateway 容器，使 Compose 重新读取 env 文件，再执行健康和脱敏 Provider smoke。系统重启后文件继续存在，systemd/Compose 和交互式 wrapper 都会重新读取，无需人工注入。
+
+回滚：从受限备份恢复旧 `/etc/agent-gateway/provider.env`，保持 `root:aiagent 0640`，然后重建 Gateway。不要在回滚命令、日志或 evidence 中记录文件内容。
 
 所有变更先执行：
 

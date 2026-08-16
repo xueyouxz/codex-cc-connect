@@ -11,9 +11,9 @@ test_resources:
   disposable_database: true
   disposable_projects: true
   production_connection_enabled: false
-current_blocker: "Gateway 发布冻结由本次 Git commit 形成；5.1 仍需确认 Provider credential 已轮换，并安排 Podman 4.x+ 网络基线与宿主重启维护窗口"
+current_blocker: "Provider credential 轮换、持久化验收和 Gateway HEAD 重新冻结已完成；5.1 仍需安排 Podman 4.x+ 网络基线与宿主重启维护窗口"
 last_failed_step: null
-next_action: "用户确认 credential 轮换状态和 Podman 4.x+ 网络基线与宿主重启维护窗口；Agent随后生成精确升级和回滚清单"
+next_action: "用户安排 Podman 4.x+ 网络基线与宿主重启维护窗口；Agent随后生成精确升级、验收和回滚清单"
 operator_required: true
 completed_tasks:
   - "-1.1"
@@ -89,12 +89,15 @@ stage_approvals:
     approved_by: "zhangxueyou"
     approved_at: "2026-08-15T21:30:00+08:00"
     evidence: execution/evidence/4.7.md
-last_updated_at: "2026-08-15T21:30:00+08:00"
+last_updated_at: "2026-08-16T14:21:07+08:00"
 last_updated_by: "server-codex"
 notes:
+  - "5.1 Provider credential 阻塞已解除：用户确认轮换完成；root:aiagent 0640 受限文件、aiagent CLI wrapper、Compose env 注入、测试 Gateway 重建和真实 Provider bridge smoke 全部通过，证据见 execution/evidence/5.1-blocker.md。"
+  - "Provider credential 持久化实现已经用户审核并授权提交；包含本次实现的当前 Git HEAD 作为新的 Gateway 发布冻结点。"
+  - "Provider persistence 首次 smoke 的 codex-turn 失败是验证脚本遗漏正式 Gateway bridge 参数；修正为关闭请求压缩并覆盖 loopback base_url 后通过，不是 credential 或鉴权失败。"
   - "用户要求把实施踩坑沉淀到文档并明确授权创建 Git commit；新增 docs/LESSONS_LEARNED.md 作为后续防复发入口。"
   - "阶段 4 非重启验收完整通过：真实备份恢复、更新失败、磁盘失败、restart recovery、82 项测试和生产消费者保护均通过；宿主重启延期，阶段结论 approved_with_follow_up。"
-  - "当前进入阶段 5/L3 strict；5.1 因工作区未提交、Provider credential 轮换未确认和 Podman 4.x+ Netavark/Aardvark 生产前置未完成而阻塞。"
+  - "当前处于阶段 5/L3 strict；Provider 持久化改动已重新形成 Gateway 发布冻结 HEAD，5.1 仅因 Podman 4.x+ Netavark/Aardvark 生产前置和宿主重启维护窗口未完成而阻塞。"
   - "4.7 restart timeout 不是排队卡住：1 个 Codex turn 在约 1-2 秒快速 failed，验收错过 running 后空等；已保留稳定失败类别并对意外 terminal fail-fast。"
   - "4.7 真实备份、SHA 校验、空数据库/空目录恢复和清理已通过；restart recovery acceptance 在 inbound idempotency 后 job timeout，Gateway loopback 不可达。"
   - "4.7 恢复父目录 guard 已收紧为安全复用：仅固定路径、目录、aiagent:aiagent 且完全为空时允许继续；非空或属主异常仍阻止。"
@@ -113,7 +116,7 @@ notes:
   - "任务 4.2 已通过：0.147.0 三项真实能力契约、共享 prefix apply、Gateway 镜像不变、统一实际版本和 rollback 到 0.146.0 全部成功；当前推进 4.3。"
   - "4.2 最终脚本首次运行在 preflight 后因 aiagent 继承维护者 checkout cwd 而 cannot chdir；已在脚本入口固定 cd /tmp，未发生候选测试或版本切换。"
   - "0.147.0 候选失败根因是临时 compose run 容器的 Podman 3.4/CNI 默认路由错误，bridge 连上游返回 EHOSTUNREACH；候选测试已增加 running-gateway 模式并通过全量回归。"
-  - "0.147.0 错误分类为 responseStreamDisconnected/http 502；bridge 已增加默认关闭且不含地址、头、正文或鉴权的 upstream 状态诊断。用户意外披露的真实 Provider credential 必须轮换。"
+  - "0.147.0 错误分类为 responseStreamDisconnected/http 502；bridge 已增加默认关闭且不含地址、头、正文或鉴权的 upstream 状态诊断。用户意外披露的真实 Provider credential 已于 5.1 确认轮换并完成持久化验收。"
   - "双版本 schema 规范化比较确认 initialize/thread/turn 现用字段兼容；已增加不含 message、URL、prompt 和正文的 codexErrorInfo 类别诊断，等待 0.147.0 候选重测。"
   - "修复门禁后的 0.147.0 候选契约稳定返回 CONTRACT_CODEX_TURN_FAILED；当前版本保持 0.146.0，等待导出双版本 app-server schema 诊断协议或 Provider 变化。"
   - "4.2 更新与回退动作成功且 Gateway 镜像不变，但候选契约实际输出 CONTRACT_CODEX_TURN_FAILED；已修复 Compose 退出码假阳性、强制三项 PASS 并清除旧测试标记，等待只读候选重测。"

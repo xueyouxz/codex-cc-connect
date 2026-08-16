@@ -119,6 +119,109 @@ test("operations templates contain no credential values", async () => {
   }
 });
 
+test("Codex wrapper loads the provider credential from a restricted file", async (context) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "codex-provider-test-"));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const providerEnv = path.join(root, "provider.env");
+  const fakeCodex = path.join(root, "codex");
+  await writeFile(providerEnv, "ZJUTVIS_API_KEY=<REDACTED>\n");
+  await chmod(providerEnv, 0o640);
+  await writeFile(fakeCodex, "#!/usr/bin/env bash\n[[ \${ZJUTVIS_API_KEY:-} == '<REDACTED>' ]]\nprintf 'codex-wrapper-ok'\n");
+  await chmod(fakeCodex, 0o755);
+
+  const result = spawnSync("bash", ["scripts/codex-with-provider.sh", "--version"], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH,
+      PROVIDER_ENV_FILE: providerEnv,
+      CODEX_REAL_BIN: fakeCodex,
+      ZJUTVIS_API_KEY: "<OLD_REDACTED>"
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, "codex-wrapper-ok");
+  assert.doesNotMatch(`${result.stdout}${result.stderr}`, /REDACTED/);
+});
+
+test("Codex wrapper rejects writable or incomplete provider files", async (context) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "codex-provider-invalid-test-"));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const providerEnv = path.join(root, "provider.env");
+  const fakeCodex = path.join(root, "codex");
+  await writeFile(fakeCodex, "#!/usr/bin/env bash\nexit 0\n");
+  await chmod(fakeCodex, 0o755);
+  await writeFile(providerEnv, "ZJUTVIS_API_KEY=<REDACTED>\n");
+  await chmod(providerEnv, 0o660);
+
+  const writableResult = spawnSync("bash", ["scripts/codex-with-provider.sh"], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    env: { PATH: process.env.PATH, PROVIDER_ENV_FILE: providerEnv, CODEX_REAL_BIN: fakeCodex },
+  });
+  assert.notEqual(writableResult.status, 0);
+  assert.match(writableResult.stderr, /CODEX_PROVIDER_ENV_FILE_PERMISSIONS_INVALID/);
+
+  await writeFile(providerEnv, "OTHER_KEY=value\n");
+  await chmod(providerEnv, 0o640);
+  const missingResult = spawnSync("bash", ["scripts/codex-with-provider.sh"], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    env: { PATH: process.env.PATH, PROVIDER_ENV_FILE: providerEnv, CODEX_REAL_BIN: fakeCodex },
+  });
+  assert.notEqual(missingResult.status, 0);
+  assert.match(missingResult.stderr, /CODEX_PROVIDER_CREDENTIAL_INVALID/);
+});
+
+test("provider persistence installer exposes safe check and plan modes", () => {
+  const environment = {
+    PATH: process.env.PATH,
+    EXPECTED_OPERATOR: os.userInfo().username,
+  };
+  const checkResult = spawnSync("bash", ["scripts/install-provider-persistence.sh", "--check"], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    env: environment,
+  });
+  assert.equal(checkResult.status, 0, checkResult.stderr);
+  assert.match(checkResult.stdout, /PASS provider_persistence_check/);
+
+  const planResult = spawnSync("bash", ["scripts/install-provider-persistence.sh", "--plan"], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    env: environment,
+  });
+  assert.equal(planResult.status, 0, planResult.stderr);
+  assert.match(planResult.stdout, /provider_env=\/etc\/agent-gateway\/provider\.env/);
+  assert.match(planResult.stdout, /production_consumer_action=none/);
+  assert.doesNotMatch(`${planResult.stdout}${planResult.stderr}`, /ZJUTVIS_API_KEY=/);
+});
+
+test("provider persistence validation exposes safe check and plan modes", () => {
+  const environment = {
+    PATH: process.env.PATH,
+    EXPECTED_OPERATOR: os.userInfo().username,
+  };
+  const checkResult = spawnSync("bash", ["scripts/validate-provider-persistence.sh", "--check"], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    env: environment,
+  });
+  assert.equal(checkResult.status, 0, checkResult.stderr);
+  assert.match(checkResult.stdout, /PASS provider_persistence_validation_check/);
+
+  const planResult = spawnSync("bash", ["scripts/validate-provider-persistence.sh", "--plan"], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    env: environment,
+  });
+  assert.equal(planResult.status, 0, planResult.stderr);
+  assert.match(planResult.stdout, /compose_project=codex-cc-connect-test/);
+  assert.match(planResult.stdout, /production_consumer_action=none/);
+  assert.match(planResult.stdout, /feishu_connection_expected=false/);
+  assert.doesNotMatch(`${planResult.stdout}${planResult.stderr}`, /ZJUTVIS_API_KEY=/);
+});
+
 test("compose wrappers default to the current user's rootless Podman socket", async () => {
   for (const file of ["scripts/stack.sh", "scripts/compose-pg-dump.sh", "scripts/compose-psql.sh", "scripts/compose-pg-restore.sh"]) {
     const content = await readFile(path.join(repositoryRoot, file), "utf8");

@@ -2,7 +2,7 @@
 
 本仓库用于在目标服务器实现和部署飞书多用户 Codex Gateway。
 
-当前状态：阶段 4 非重启 acceptance 已通过，初始容量冻结为 `2/20`，Gateway 发布版本由当前 Git `HEAD` 表示，宿主重启延期。当前进入阶段 5 `L3 strict`，任务 `5.1` 因 Provider credential 轮换未确认以及 Podman 4.x+ 生产网络基线未完成而保持 `NO-GO`。
+当前状态：阶段 4 非重启 acceptance 已通过，初始容量冻结为 `2/20`，宿主重启延期。当前进入阶段 5 `L3 strict`；Provider credential 轮换、受限文件持久化、CLI/Gateway 自动注入和真实 Provider smoke 已通过，包含本次实现的 Gateway 发布版本由当前 Git `HEAD` 表示。任务 `5.1` 仍需完成 Podman 4.x+ 生产网络基线与宿主重启维护窗口，因此生产切换保持 `NO-GO`。
 
 ## 阅读顺序
 
