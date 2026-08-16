@@ -292,7 +292,7 @@
 | 4.4 | Agent 操作 | 编写逐级增加 Codex 进程数和多用户长短任务混合的容量验证脚本 | 找到服务器可用上限并检查基本公平性 | 从低数量开始，记录成功率、排队时间、资源使用和各测试用户最终获得执行的结果 |
 | 4.5 | Agent 操作 | 在独立测试 stack 执行真实任务容量验证并生成全局上限建议 | 冻结参数依据 | 建议值来自报告；达到阈值后 job 排队；单个用户的长任务不会使其他用户永久得不到执行机会 |
 | 4.6 | Agent 操作 | 实现 systemd Compose wrapper、日志轮转、健康检查、定时备份和运维责任清单 | 建立日常运维入口 | 启停、状态、升级、密钥轮换、备份、恢复和故障判断有明确执行人及可重复命令 |
-| 4.7 | 用户操作 | 审核容量上限建议，并执行宿主重启、Codex 更新失败、磁盘异常和备份恢复等需要管理员权限的演练 | 验证参数和运行恢复 | 已批准全局上限；queued 保留；running 进入明确状态；conversation 在下一条消息时重建进程；故障提示不泄露配置；恢复符合 RPO 和 RTO |
+| 4.7 | 用户操作 | 审核容量上限建议，并执行不含宿主重启的 Codex 更新失败、磁盘异常和备份恢复等管理员演练 | 验证参数和运行恢复 | 已批准全局上限；queued 保留；running 进入明确状态；conversation 在下一条消息时重建进程；故障提示不泄露配置；恢复符合 RPO 和 RTO；宿主重启延期到项目收尾 `6.5` |
 
 ### 阶段验收
 
@@ -320,12 +320,13 @@
 
 ### 阶段验收
 
-- [ ] 统一验收报告全部通过。
-- [ ] 生产切换全程只有一个飞书消费者。
-- [ ] 切换期间的未完成任务、延迟或重复消息和最终回复有明确处理结果。
-- [ ] 真实飞书 smoke test 至少完成一个 Codex 任务，而不只验证健康端点或机器人在线。
-- [ ] 回滚路径已演练且不删除新数据。
-- [ ] 生产状态和证据可追溯到冻结版本。
+- [x] 统一验收报告全部通过。
+- [x] 生产切换全程只有一个飞书消费者。
+- [x] 切换期间的未完成任务、延迟或重复消息和最终回复有明确处理结果。
+- [x] 真实飞书 smoke test 至少完成一个 Codex 任务，而不只验证健康端点或机器人在线。
+- [x] 回滚路径已演练且不删除新数据。
+- [x] 宿主重启恢复验收已明确转移到项目收尾 `6.5`，不阻塞阶段 5 关闭。
+- [x] 生产状态和证据可追溯到冻结版本及阶段 5 热修复证据。
 
 ---
 
@@ -339,38 +340,41 @@
 | 6.2 | Agent 操作 | 为 model/provider/权限、群聊、附件、OAuth、插件、多 Agent、审批、扩容和用户级执行隔离生成 backlog | 让扩展按需实施 | 每项有触发条件、依赖、数据变更和验收标准；只有用户不再彼此信任、项目需要保密隔离或系统对外开放时才启动隔离重构 |
 | 6.3 | 用户操作 | 选择需要进入下一版本的扩展 | 控制后续范围 | 只对存在真实需求和资源的项目排期 |
 | 6.4 | Agent 操作 | 更新最终运维文档、数据字典、备份清单和故障处理入口 | 完成可维护交付 | 新管理员可使用文档完成启停、Codex 更新、ScholarAIO 升级、备份和回滚 |
-| 6.5 | 用户操作 | 确认项目收尾和后续责任 | 关闭 MVP | 验收证据、运维责任、当前版本和 backlog 已确认 |
+| 6.5 | 用户操作 | 在最终文档和备份清单完成后安排宿主重启并执行生产恢复验收 | 验证完整交付在宿主重启后的自恢复能力 | 重启前记录消费者、任务、版本、数据库 revision 和最新备份；重启后 Gateway、PostgreSQL、rootless Podman 网络、queued/outbox、飞书连接和最终回复恢复正常，running 按既定语义进入明确状态；失败时按生产回滚入口恢复旧消费者 |
+| 6.6 | 用户操作 | 确认项目收尾和后续责任 | 关闭 MVP | 宿主重启恢复证据、其他验收证据、运维责任、当前版本和 backlog 已确认 |
 
 ### 阶段验收
 
-- [ ] 当前 module 的路径、进程和状态责任清晰。
-- [ ] 扩展 backlog 包含触发条件和验收标准。
-- [ ] 运维文档覆盖 Codex npm、ScholarAIO、PostgreSQL 和 Gateway。
-- [ ] MVP 完成状态有完整证据。
+- [x] 当前 module 的路径、进程和状态责任清晰。
+- [x] 扩展 backlog 包含触发条件和验收标准。
+- [x] 运维文档覆盖 Codex npm、ScholarAIO、PostgreSQL 和 Gateway。
+- [x] 宿主重启后生产 Gateway、PostgreSQL、网络、飞书连接和任务恢复符合既定语义。
+- [x] MVP 完成状态有完整证据。
 
 ---
 
 ## 最终验收标准
 
-- [ ] 飞书应用可用范围内用户可以直接使用 Gateway。
-- [ ] 产品只面向少量彼此信任的内部用户，不把项目路由独立描述为安全隔离。
-- [ ] 用户可以在 `scholaraio/projects/<user-id>/` 下拥有多个业务和路由独立的项目，不能通过命令绑定其他用户项目。
-- [ ] `/new` 默认创建新项目，`/new <project-id>` 可使用已有项目。
-- [ ] 每个 conversation 只有一个 Codex 进程，其 cwd 为绑定项目。
-- [ ] Codex 可以检索 ScholarAIO 论文库、访问公网和完整操作当前项目文件。
-- [ ] 共享 Codex npm 包可更新到新版本，重建后的 conversation 进程统一使用该版本。
-- [ ] 全局 Codex 进程数和队列数不超过配置上限。
-- [ ] queued、running、outbox、取消和 `/retry` 的用户可见语义明确，running job 不自动重放。
-- [ ] Gateway/PostgreSQL Compose、ScholarAIO checkout 及数据、Codex npm 和受限配置可以备份、恢复和迁移。
-- [ ] 普通日志不包含密钥、飞书身份明文、消息正文、项目文件内容或 Codex 原始输出。
-- [ ] 生产切换和回滚时任一时刻只有一个飞书消费者。
+- [x] 飞书应用可用范围内用户可以直接使用 Gateway。
+- [x] 产品只面向少量彼此信任的内部用户，不把项目路由独立描述为安全隔离。
+- [x] 用户可以在 `scholaraio/projects/<user-id>/` 下拥有多个业务和路由独立的项目，不能通过命令绑定其他用户项目。
+- [x] `/new` 默认创建新项目，`/new <project-id>` 可使用已有项目。
+- [x] 每个 conversation 只有一个 Codex 进程，其 cwd 为绑定项目。
+- [x] Codex 可以检索 ScholarAIO 论文库、访问公网和完整操作当前项目文件。
+- [x] 共享 Codex npm 包可更新到新版本，重建后的 conversation 进程统一使用该版本。
+- [x] 全局 Codex 进程数和队列数不超过配置上限。
+- [x] queued、running、outbox、取消和 `/retry` 的用户可见语义明确，running job 不自动重放。
+- [x] Gateway/PostgreSQL Compose、ScholarAIO checkout 及数据、Codex npm 和受限配置可以备份、恢复和迁移。
+- [x] 普通日志不包含密钥、飞书身份明文、消息正文、项目文件内容或 Codex 原始输出。
+- [x] 生产切换和回滚时任一时刻只有一个飞书消费者。
+- [x] 项目收尾阶段完成宿主重启恢复验收并保留脱敏证据。
   </script>
 
   <script>
     "use strict";
 
     const STORAGE_PREFIX = "feishu-agent-scholaraio-plan:v2";
-    const PLAN_COUNTS = Object.freeze({ phases: 8, tasks: 52, agent: 35, user: 17 });
+    const PLAN_COUNTS = Object.freeze({ phases: 8, tasks: 53, agent: 35, user: 18 });
 
     const USER_GUIDES = {
       "-1.2": {
@@ -484,6 +488,13 @@
         ]
       },
       "6.5": {
+        steps: [
+          "仅在最终运维文档和备份清单完成后安排宿主重启维护窗口。",
+          "重启前记录消费者、任务、版本、数据库 revision 和最新备份。",
+          "重启后验证 systemd、Podman、Compose、PostgreSQL、Gateway、飞书长连接和消息恢复；失败时执行生产回滚。"
+        ]
+      },
+      "6.6": {
         steps: [
           "审核最终证据、运维文档、当前版本和 backlog。",
           "确认 Gateway、ScholarAIO、Codex npm 和 PostgreSQL 的运维责任。",

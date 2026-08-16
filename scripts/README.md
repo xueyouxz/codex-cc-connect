@@ -2,7 +2,7 @@
 
 脚本新增或修改前必须阅读 `docs/LESSONS_LEARNED.md`。提交前检查 Bash 语法、可执行位、身份切换 cwd、rootless Podman socket、临时文件属主和业务 PASS/FAIL 双重门禁。
 
-当前仓库尚未实现执行计划中的部署和验收脚本。Agent 在对应任务中创建、测试并记录证据后，才能把脚本作为执行入口。
+当前阶段所需的部署、验收、备份、恢复、生产切换和宿主重启准备脚本已实现。只有文档明确列出的入口可以用于生产；新增或修改脚本仍需在对应任务中测试并记录证据。
 
 任务 `5.1` 使用 `install-podman-netavark.sh`、`validate-podman-netavark.sh` 和 `rollback-podman-netavark.sh` 完成生产前长期网络基线。安装入口固定 Ubuntu 22.04 amd64 的 Podman `4.6.2`、Netavark `1.3.0` 和 Aardvark DNS `1.6.0`，先备份 rootless Podman 状态、容器配置、APT 配置和旧包，再停止独立测试 stack、切换 `aiagent` 网络后端并验证生产消费者 PID 与重启次数不变。验收入口使用 `codex-cc-connect-netavark` disposable Compose project，验证内部 control、egress 默认路由、服务 DNS、Gateway 到 PostgreSQL、PostgreSQL 无宿主端口和外部路由、stack 重建与精确清理。回滚入口只接受固定备份前缀，恢复 `aiagent` 容器配置并使用已保存 deb 降级 Podman、Conmon 和 crun。三个入口都不连接生产飞书、不启停 `ai-agent.service`、不重启宿主。
 
@@ -36,7 +36,21 @@
 
 如果 `5.3` 已通过真实备份恢复，但在阶段 2/3 acceptance 失败，使用 `resume-stage5-3-acceptance.sh` 从冷构建、disposable 数据库 reset 和 restart recovery 继续，不重复生成或恢复大备份。成功后入口确认队列上限和 delivery retry 恢复，并再次检查生产消费者未变化。
 
-任务 `5.4` 使用 `prepare-gateway-node-dependencies.sh` 固定并检查飞书官方 Node SDK `1.73.0`，生产镜像从已校验的本地 `node_modules` 离线复制依赖，不在 Podman build 中访问 registry。`prepare-stage5-production.sh --check/--plan/--run` 构建 `stage5-candidate` 镜像并安装不激活的生产 Compose、受限 env、运维脚本和 systemd unit；`--run` 只提示输入真实飞书 App ID/Secret，不启动新 Gateway、不停止 `ai-agent.service`。`cutover-stage5-production.sh` 固化单消费者切换和回滚，只有 root 管理的 `/etc/agent-gateway/host-reboot.accepted` 明确包含 `HOST_REBOOT_ACCEPTED=true` 才允许继续；真实飞书 smoke 仍由任务 `5.5` 的管理员在维护窗口执行。
+任务 `5.4` 使用 `prepare-gateway-node-dependencies.sh` 固定并检查飞书官方 Node SDK `1.73.0`，生产镜像从已校验的本地 `node_modules` 离线复制依赖，不在 Podman build 中访问 registry。`prepare-stage5-production.sh --check/--plan/--run` 构建 `stage5-candidate` 镜像并安装不激活的生产 Compose、受限 env、运维脚本和 systemd unit；`--run` 只提示输入真实飞书 App ID/Secret，不启动新 Gateway、不停止 `ai-agent.service`。`cutover-stage5-production.sh` 固化单消费者切换和回滚；真实飞书 smoke 由任务 `5.5` 的管理员在维护窗口执行。宿主重启恢复验收调整到整个项目收尾 `6.5`，不作为阶段 5 硬门禁。
+
+任务 `5.5` 生产 transport 热修复使用 `rebuild-stage5-production-gateway.sh --check/--plan/--run`。该入口固定读取现有受限生产配置，只构建新镜像、备份 `stack.env`、更新 `GATEWAY_IMAGE` 并以 `--no-deps --force-recreate agent-gateway` 重建 Gateway；不会提示或修改飞书 App Secret、数据库 credential、PostgreSQL、ScholarAIO 和旧消费者状态。
+
+若生产 Provider 指标出现请求全部为 5xx，先使用 `fix-stage5-production-codex-config.sh --check/--plan` 判断 `codex.toml` 是否仍为模板模型。`--run` 只提示输入已批准模型、备份并更新 `codex.toml`，在新 Gateway active 时只重建 Gateway；不修改飞书、Provider 或数据库 credential。首次生产准备脚本也必须渲染明确模型并拒绝 `replace-me`。
+
+模型修复后如 Provider 仍全部返回 5xx，使用 `diagnose-stage5-provider.sh --check/--plan/--run`。该入口在运行中的生产 Gateway 容器内使用现有 credential，分别执行 Provider Node HTTPS 直连和 loopback bridge 的固定最小请求；只输出模型状态、credential 是否存在、HTTP 状态码、当前模型是否出现在模型列表以及经过字符白名单过滤的错误 type/code，不输出 key、请求正文或响应正文，不修改配置、数据库、项目和服务状态。
+
+若最小直连与 bridge 请求均为 2xx，但真实 Codex job 仍失败，重建 Gateway 热修复镜像以启用脱敏 bridge 错误指标。`/metrics` 的 upstream 区域只增加最后 HTTP 状态及白名单化的 `lastErrorType`、`lastErrorCode`，不会保存或暴露 Provider 响应正文。热修复镜像指纹覆盖完整 `src/agent_gateway`，避免非飞书源码更新复用旧镜像标签。
+
+若 Provider 返回 `no_available_providers` 且能力矩阵全部为 2xx，bridge 进一步记录真实请求的脱敏形状：总字节数、是否成功解析、模型、stream 标志、工具数量、input item 数量、instructions/input 字节数、include 数量、reasoning 枚举以及若干布尔参数。指标不保存 instructions、input、工具定义、prompt cache key 或 previous response ID 的值，用于判断 Provider 是否只拒绝大请求或完整 Codex 工具集合。
+
+模型配置更新后，已有 Codex thread 可能在 `thread/resume` 时保留旧模型快照。Gateway 必须从挂载的 `CODEX_HOME/config.toml` 读取并拒绝占位模型，同时在 Codex CLI 参数、`thread/start`、`thread/resume` 和 `turn/start` 显式传入当前模型。这样无需删除 conversation 或 thread 记录，也能让旧 conversation 在下一次启动时切换到已批准模型。
+
+任务 `6.5` 使用 `accept-stage6-host-reboot.sh --check/--plan/--run pre|post`。`pre` 安装生产健康/备份 timers 和 logrotate，固化旧消费者 disabled、新 Gateway enabled，创建并验证最新备份，但不会执行 `systemctl reboot`；管理员在 PASS 后单独重启。`post` 只读验证消费者、timers、readiness、version 和脱敏任务指标，真实飞书 `/status` 与只读任务由管理员完成。失败时使用生产 rollback 入口，保留新数据。
 
 ## 开发模式
 
@@ -66,6 +80,7 @@ update-codex.sh      检查、安装、验证、应用和回退 @openai/codex np
 backup-stack.sh      PostgreSQL、ScholarAIO、Codex 状态和配置备份恢复
 capacity-test.sh     逐级增加全局 Codex 进程数并生成资源报告
 acceptance.sh        首期统一验收
+accept-stage6-host-reboot.sh 宿主重启前启动策略/备份准备与重启后恢复检查
 ```
 
 Codex 可以在 conversation 绑定项目内删除文件。部署和备份脚本不得把 `scholaraio/projects` 作为递归删除目标。

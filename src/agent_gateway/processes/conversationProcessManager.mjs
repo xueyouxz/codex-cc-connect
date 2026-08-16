@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events";
 
 import { JsonRpcClient } from "./jsonRpc.mjs";
 import { normalizeCodexNotification } from "./codexEvents.mjs";
+import { validateCodexModel } from "./codexConfig.mjs";
 import { spawnCodexTransport } from "./spawnCodex.mjs";
 
 const RUNTIME_ENVIRONMENT_KEYS = Object.freeze([
@@ -59,6 +60,7 @@ export class ConversationProcessManager extends EventEmitter {
     transportFactory = spawnCodexTransport,
     conversationStore = null,
     codexArguments = [],
+    model,
   }) {
     super();
     this.codexBin = codexBin;
@@ -67,6 +69,7 @@ export class ConversationProcessManager extends EventEmitter {
     this.transportFactory = transportFactory;
     this.conversationStore = conversationStore;
     this.codexArguments = Object.freeze([...codexArguments]);
+    this.model = validateCodexModel(model);
     this.sessions = new Map();
   }
 
@@ -132,12 +135,14 @@ export class ConversationProcessManager extends EventEmitter {
             cwd: project.path,
             approvalPolicy: "never",
             sandbox: "workspace-write",
+            model: this.model,
           })
         : await client.request("thread/start", {
             cwd: project.path,
             approvalPolicy: "never",
             sandbox: "workspace-write",
             experimentalRawEvents: false,
+            model: this.model,
           });
       session.threadId = threadResult?.thread?.id ?? threadId;
       if (!session.threadId) {
@@ -171,6 +176,7 @@ export class ConversationProcessManager extends EventEmitter {
       threadId: session.threadId,
       cwd: session.project.path,
       input: [{ type: "text", text: prompt }],
+      model: this.model,
     });
     session.activeTurnId = result?.turn?.id ?? null;
     if (!session.activeTurnId) {

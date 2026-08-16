@@ -2,6 +2,14 @@
 
 运行任何宿主或 Compose 命令前先检查 `docs/LESSONS_LEARNED.md`，特别是 `aiagent` cwd、rootless Podman socket、`/tmp` sticky bit 和备份恢复目标保护规则。
 
+最终交付入口：
+
+- 数据字段和敏感级别：`docs/DATA_DICTIONARY.md`。
+- 每日备份内容、恢复基线和缺口：`docs/BACKUP_INVENTORY.md`。
+- 核心 module 责任：`docs/CORE_INTERFACES.md`。
+- 宿主重启验收：`docs/HOST_REBOOT_ACCEPTANCE.md`。
+- 飞书控制台和用户命令：`docs/FEISHU_PRODUCTION_SETUP.md`。
+
 ## 责任边界
 
 | 操作 | 执行人 | 日常入口 | 验收 | 回滚或故障入口 |
@@ -101,7 +109,7 @@ bash scripts/cutover-stage5-production.sh --run cutover
 
 `prepare-stage5-production.sh --run` 的目标是构建含飞书 SDK 的候选镜像并安装未激活配置；影响不包含启停任何生产消费者。验收包括 SDK 可导入、Compose config、受限文件权限和 systemd unit 加载。失败时从输出的 `stage5-config-<timestamp>` 受限备份恢复配置，候选镜像可保留供排查。
 
-切换前必须先完成宿主重启验收，由管理员创建 `root:aiagent 0640` 的 `/etc/agent-gateway/host-reboot.accepted`，文件唯一内容为 `HOST_REBOOT_ACCEPTED=true`。该标记只表示重启门禁已人工验收，不代替维护窗口、无待处理任务和真实飞书 smoke 的批准。
+宿主重启恢复验收调整到整个项目的收尾阶段 `6.5`，在最终运维文档和备份清单完成后执行。阶段 5 不要求 `/etc/agent-gateway/host-reboot.accepted` 标记；切换前仍必须批准维护窗口、确认未完成任务处理方式并准备回滚。
 
 `cutover-stage5-production.sh --run cutover` 会停止独立测试 stack、停止旧 `ai-agent.service`、启动新 `agent-gateway-compose.service` 并验证 loopback readiness 与单消费者状态。任一步失败会尝试停止新 Gateway 并恢复旧消费者。显式回滚入口为：
 
@@ -112,6 +120,35 @@ bash scripts/cutover-stage5-production.sh --run rollback
 ```
 
 回滚保留新 PostgreSQL、ScholarAIO 项目和 outbox 数据，不自动重放中断任务。用户检查项目状态后再使用 `/retry`。
+
+飞书控制台配置、App ID/Secret 获取、权限和用户操作见 [飞书生产配置与使用](FEISHU_PRODUCTION_SETUP.md)。
+
+### 项目收尾宿主重启验收
+
+任务 `6.5` 只在生产决定继续运行、阶段 6 的 interface/backlog/最终运维文档和备份清单完成后执行。当前只切换 active 状态不足以保证宿主重启安全；必须先 disable 旧消费者、enable 新 Gateway，并安装生产健康/备份 timers。准确命令、影响、验收和回滚见 `docs/HOST_REBOOT_ACCEPTANCE.md`。重启验收通过后再执行 `6.6` 最终收尾确认。
+
+### ScholarAIO 升级
+
+ScholarAIO 升级属于共享运行数据相关的 `L2` 操作。先创建最新备份，记录当前 commit，并确认 tracked working tree clean；不要删除或移动 `data/`、`projects/`。
+
+检查和计划：
+
+```bash
+sudo -u aiagent git -C /lv_home/ai-agent/scholaraio status --short --untracked-files=no
+sudo -u aiagent git -C /lv_home/ai-agent/scholaraio rev-parse HEAD
+sudo systemctl start agent-gateway-backup.service
+sudo -u aiagent /bin/bash -c 'set -a; . /etc/agent-gateway/operations.env; set +a; exec /usr/local/libexec/agent-gateway/stack.sh --plan restart'
+```
+
+由管理员审核目标 commit 后执行：
+
+```bash
+sudo -u aiagent git -C /lv_home/ai-agent/scholaraio fetch --tags origin
+sudo -u aiagent git -C /lv_home/ai-agent/scholaraio checkout --detach <approved-commit>
+sudo -u aiagent /bin/bash -c 'set -a; . /etc/agent-gateway/operations.env; set +a; exec /usr/local/libexec/agent-gateway/stack.sh --run restart'
+```
+
+升级只在 active job 为 0 的维护窗口执行。验收：ScholarAIO setup/workspace contract 通过，共享论文库可读，固定测试项目可创建和修改，Gateway readiness 正常。若升级影响运行，checkout 回升级前 commit 并再次执行受控 restart；数据库和用户项目不回滚、不删除。目标 commit、命令输出和失败日志不得包含用户项目内容。
 
 ## 日志与备份
 

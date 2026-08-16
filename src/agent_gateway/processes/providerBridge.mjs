@@ -2,6 +2,8 @@ import http from "node:http";
 import https from "node:https";
 
 const LOOPBACK_HOST = "127.0.0.1";
+const MAX_ERROR_BODY_BYTES = 64 * 1024;
+const MAX_REQUEST_BODY_BYTES = 16 * 1024 * 1024;
 const HOP_BY_HOP_HEADERS = Object.freeze([
   "connection",
   "keep-alive",
@@ -85,6 +87,67 @@ function matchesUpstreamPath(pathname, upstreamPath) {
   return pathname === upstreamPath || pathname.startsWith(`${upstreamPath}/`);
 }
 
+function safeDiagnosticToken(value) {
+  return typeof value === "string" && /^[A-Za-z0-9._-]+$/.test(value)
+    ? value
+    : "none";
+}
+
+function providerErrorFields(chunks) {
+  try {
+    const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    const error = parsed?.error ?? parsed;
+    return Object.freeze({
+      type: safeDiagnosticToken(error?.type),
+      code: safeDiagnosticToken(error?.code),
+    });
+  } catch {
+    return Object.freeze({ type: "none", code: "none" });
+  }
+}
+
+function serializedBytes(value) {
+  try {
+    return Buffer.byteLength(JSON.stringify(value));
+  } catch {
+    return 0;
+  }
+}
+
+function providerRequestShape(chunks, totalBytes, truncated) {
+  const fallback = Object.freeze({
+    requestBytes: totalBytes,
+    requestParsed: false,
+    requestTruncated: truncated,
+  });
+  if (truncated) return fallback;
+  try {
+    const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return Object.freeze({
+      requestBytes: totalBytes,
+      requestParsed: true,
+      requestTruncated: false,
+      model: safeDiagnosticToken(parsed?.model),
+      stream: parsed?.stream === true,
+      toolCount: Array.isArray(parsed?.tools) ? parsed.tools.length : 0,
+      inputItemCount: Array.isArray(parsed?.input) ? parsed.input.length : 1,
+      instructionsBytes: typeof parsed?.instructions === "string"
+        ? Buffer.byteLength(parsed.instructions)
+        : 0,
+      inputBytes: serializedBytes(parsed?.input),
+      includeCount: Array.isArray(parsed?.include) ? parsed.include.length : 0,
+      reasoningEffort: safeDiagnosticToken(parsed?.reasoning?.effort),
+      reasoningSummary: safeDiagnosticToken(parsed?.reasoning?.summary),
+      store: parsed?.store === true,
+      parallelToolCalls: parsed?.parallel_tool_calls === true,
+      previousResponseIdPresent: typeof parsed?.previous_response_id === "string",
+      promptCacheKeyPresent: typeof parsed?.prompt_cache_key === "string",
+    });
+  } catch {
+    return fallback;
+  }
+}
+
 function diagnosticReporter(enabled, output = process.stderr) {
   if (!enabled) {
     return () => {};
@@ -111,6 +174,33 @@ export function createProviderBridgeHandler(
       response.end("not found");
       return;
     }
+    const requestChunks = [];
+    let requestBytes = 0;
+    let requestCapturedBytes = 0;
+    let requestTruncated = false;
+    request.on("data", (chunk) => {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      requestBytes += buffer.length;
+      if (requestTruncated) return;
+      const remainingBytes = MAX_REQUEST_BODY_BYTES - requestCapturedBytes;
+      if (buffer.length > remainingBytes) {
+        if (remainingBytes > 0) {
+          requestChunks.push(buffer.subarray(0, remainingBytes));
+          requestCapturedBytes += remainingBytes;
+        }
+        requestTruncated = true;
+        return;
+      }
+      requestChunks.push(buffer);
+      requestCapturedBytes += buffer.length;
+    });
+    request.once("end", () =>
+      report("request_shape", providerRequestShape(
+        requestChunks,
+        requestBytes,
+        requestTruncated,
+      )),
+    );
     const upstreamRequest = requestHttps(
       {
         hostname: config.upstream.hostname,
@@ -124,12 +214,13 @@ export function createProviderBridgeHandler(
         },
       },
       (upstreamResponse) => {
+        const status = upstreamResponse.statusCode ?? 502;
         report("upstream_response", {
-          status: upstreamResponse.statusCode ?? 502,
+          status,
         });
         upstreamResponse.once("aborted", () =>
           report("upstream_response_aborted", {
-            status: upstreamResponse.statusCode ?? 502,
+            status,
           }),
         );
         upstreamResponse.once("error", (error) =>
@@ -137,8 +228,23 @@ export function createProviderBridgeHandler(
             code: error?.code ?? "unknown",
           }),
         );
+        if (status >= 400) {
+          const errorChunks = [];
+          let capturedBytes = 0;
+          upstreamResponse.on("data", (chunk) => {
+            if (capturedBytes >= MAX_ERROR_BODY_BYTES) return;
+            const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+            const remainingBytes = MAX_ERROR_BODY_BYTES - capturedBytes;
+            const captured = buffer.subarray(0, remainingBytes);
+            errorChunks.push(captured);
+            capturedBytes += captured.length;
+          });
+          upstreamResponse.once("end", () =>
+            report("upstream_error", providerErrorFields(errorChunks)),
+          );
+        }
         response.writeHead(
-          upstreamResponse.statusCode ?? 502,
+          status,
           sanitizedHeaders(upstreamResponse.headers),
         );
         upstreamResponse.pipe(response);
@@ -178,6 +284,25 @@ export async function startProviderBridge(config, options = {}) {
     responses5xx: 0,
     requestErrors: 0,
     responseAborts: 0,
+    lastResponseStatus: 0,
+    lastErrorType: "none",
+    lastErrorCode: "none",
+    lastRequestBytes: 0,
+    lastRequestParsed: false,
+    lastRequestTruncated: false,
+    lastRequestModel: "none",
+    lastRequestStream: false,
+    lastRequestToolCount: 0,
+    lastRequestInputItemCount: 0,
+    lastRequestInstructionsBytes: 0,
+    lastRequestInputBytes: 0,
+    lastRequestIncludeCount: 0,
+    lastRequestReasoningEffort: "none",
+    lastRequestReasoningSummary: "none",
+    lastRequestStore: false,
+    lastRequestParallelToolCalls: false,
+    lastRequestPreviousResponseIdPresent: false,
+    lastRequestPromptCacheKeyPresent: false,
   };
   const diagnostics = diagnosticReporter(config.diagnostics);
   const report = (event, fields) => {
@@ -186,9 +311,37 @@ export async function startProviderBridge(config, options = {}) {
     if (event === "upstream_response_aborted") counters.responseAborts += 1;
     if (event === "upstream_response") {
       const status = Number(fields.status);
+      counters.lastResponseStatus = status;
+      if (status < 400) {
+        counters.lastErrorType = "none";
+        counters.lastErrorCode = "none";
+      }
       if (status >= 500) counters.responses5xx += 1;
       else if (status >= 400) counters.responses4xx += 1;
       else if (status >= 200) counters.responses2xx += 1;
+    }
+    if (event === "upstream_error") {
+      counters.lastErrorType = safeDiagnosticToken(fields.type);
+      counters.lastErrorCode = safeDiagnosticToken(fields.code);
+    }
+    if (event === "request_shape") {
+      counters.lastRequestBytes = Number(fields.requestBytes) || 0;
+      counters.lastRequestParsed = fields.requestParsed === true;
+      counters.lastRequestTruncated = fields.requestTruncated === true;
+      counters.lastRequestModel = safeDiagnosticToken(fields.model);
+      counters.lastRequestStream = fields.stream === true;
+      counters.lastRequestToolCount = Number(fields.toolCount) || 0;
+      counters.lastRequestInputItemCount = Number(fields.inputItemCount) || 0;
+      counters.lastRequestInstructionsBytes = Number(fields.instructionsBytes) || 0;
+      counters.lastRequestInputBytes = Number(fields.inputBytes) || 0;
+      counters.lastRequestIncludeCount = Number(fields.includeCount) || 0;
+      counters.lastRequestReasoningEffort = safeDiagnosticToken(fields.reasoningEffort);
+      counters.lastRequestReasoningSummary = safeDiagnosticToken(fields.reasoningSummary);
+      counters.lastRequestStore = fields.store === true;
+      counters.lastRequestParallelToolCalls = fields.parallelToolCalls === true;
+      counters.lastRequestPreviousResponseIdPresent =
+        fields.previousResponseIdPresent === true;
+      counters.lastRequestPromptCacheKeyPresent = fields.promptCacheKeyPresent === true;
     }
     diagnostics(event, fields);
   };

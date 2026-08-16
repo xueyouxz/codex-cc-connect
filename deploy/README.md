@@ -24,6 +24,8 @@ Provider credential 只保存于 root 管理的 `/etc/agent-gateway/provider.env
 
 阶段 5 生产配置设置 `FEISHU_CONNECTION_ENABLED=true`，并在同一受限 Gateway env 中提供 `FEISHU_APP_ID`、`FEISHU_APP_SECRET` 和 32 字节随机值的 base64 `FEISHU_ROUTING_KEY`。生产模式与 `TEST_INGRESS_ENABLED=true` 互斥。使用 `scripts/prepare-stage5-production.sh` 安装配置，不把真实值写入仓库或命令行。
 
+飞书控制台中的凭证、机器人能力、消息权限、`im.message.receive_v1` 长连接事件和可用范围核对步骤见 `docs/FEISHU_PRODUCTION_SETUP.md`。宿主重启恢复验收位于项目收尾任务 `6.5`，准确入口见 `docs/HOST_REBOOT_ACCEPTANCE.md`。
+
 rootless 容器保留 `mem_limit` 和 `pids_limit`。CPU 不使用 Compose `cpus` 字段，由宿主 `user-1036.slice` 的 `CPUQuota=800%` 统一限制。
 
 Compose 解析：

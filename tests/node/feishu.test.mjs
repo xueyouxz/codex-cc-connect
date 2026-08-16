@@ -41,6 +41,19 @@ test("private text events normalize without exposing external identifiers", () =
   assert.equal(JSON.stringify(event).includes("external-user-one"), false);
 });
 
+test("SDK-flattened private text events normalize", () => {
+  const rawEnvelope = envelope();
+  const flattened = {
+    ...rawEnvelope.header,
+    ...rawEnvelope.event,
+  };
+  const event = normalizePrivateTextEvent(flattened);
+  assert.equal(event.eventKey, "event-one");
+  assert.equal(event.eventType, "im.message.receive_v1");
+  assert.equal(event.text, "hello");
+  assert.equal(JSON.stringify(event).includes("external-user-one"), false);
+});
+
 test("non-private and non-text events are ignored", () => {
   const group = envelope();
   group.event.message.chat_type = "group";
@@ -207,6 +220,35 @@ test("production Feishu runtime wires inbound, sender and shutdown", async () =>
   assert.equal(sent[0].data.receive_id, "external-user-one");
   await runtime.stop();
   assert.equal(connectionClosed, true);
+});
+
+test("official SDK dispatcher output is accepted by the adapter", async () => {
+  const sdk = await import("@larksuiteoapi/node-sdk");
+  const submissions = [];
+  const marks = [];
+  const adapter = new FeishuAdapter({
+    inboundEventStore: {
+      receive: async () => ({ accepted: true, eventId: "inbound-sdk" }),
+      markProcessed: async (eventId) => marks.push(["processed", eventId]),
+      markFailed: async (eventId, errorCode) => marks.push(["failed", eventId, errorCode]),
+    },
+    eventProcessor: async (event) => submissions.push(event),
+  });
+  const dispatcher = new sdk.EventDispatcher({}).register({
+    "im.message.receive_v1": (event) => adapter.handleEnvelope(event),
+  });
+  const sdkEnvelope = {
+    schema: "2.0",
+    ...envelope(),
+  };
+
+  const result = await dispatcher.invoke(sdkEnvelope, { needCheck: false });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(result.status, "accepted");
+  assert.equal(submissions[0].inboundEventId, "inbound-sdk");
+  assert.equal(submissions[0].text, "hello");
+  assert.deepEqual(marks, [["processed", "inbound-sdk"]]);
 });
 
 test("SDK factories expose stable failures", async () => {

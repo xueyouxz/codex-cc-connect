@@ -68,13 +68,16 @@ read -rsp 'FEISHU_APP_SECRET: ' feishu_app_secret
 printf '\n'
 [[ -n $feishu_app_id ]] || fail FEISHU_APP_ID_EMPTY
 [[ -n $feishu_app_secret ]] || fail FEISHU_APP_SECRET_EMPTY
+read -rp 'CODEX_MODEL [gpt-5.6-terra]: ' codex_model
+codex_model=${codex_model:-gpt-5.6-terra}
+[[ $codex_model =~ ^[A-Za-z0-9._-]+$ ]] || fail CODEX_MODEL_INVALID
 database_credential=$(openssl rand -base64 36 | tr -d '\n')
 routing_key=$(openssl rand -base64 32 | tr -d '\n')
 timestamp=$(date -u +%Y%m%dT%H%M%SZ)
 backup_dir=$BACKUP_ROOT/stage5-config-$timestamp
 archive=$(mktemp /tmp/agent-gateway-stage5.XXXXXX.tar)
 work=$(mktemp -d /tmp/agent-gateway-stage5-config.XXXXXX)
-trap 'rm -f "$archive"; rm -rf "$work"; unset feishu_app_id feishu_app_secret database_credential routing_key' EXIT
+trap 'rm -f "$archive"; rm -rf "$work"; unset feishu_app_id feishu_app_secret codex_model database_credential routing_key' EXIT
 
 tar -C "$ROOT" -cf "$archive" \
   package.json package-lock.json node_modules src/agent_gateway \
@@ -142,6 +145,12 @@ POSTGRES_DB=agent_gateway
 POSTGRES_USER=aiagent
 POSTGRES_PASSWORD=${database_credential}
 EOF
+awk -v model="$codex_model" '
+/^model = / { print "model = \"" model "\""; next }
+{ print }
+' "$ROOT/deploy/codex-config.example.toml" >"$work/codex.toml"
+grep -Eq '^model = "[^"[:space:]]+"$' "$work/codex.toml" || fail CODEX_MODEL_RENDER_FAILED
+! grep -Eq '^model = "replace-me"$' "$work/codex.toml" || fail CODEX_MODEL_PLACEHOLDER_REJECTED
 
 sudo install -d -o root -g aiagent -m 0750 "$CONFIG_ROOT" "$LIBEXEC" "$backup_dir"
 for target in "$STACK_ENV" "$GATEWAY_ENV" "$POSTGRES_ENV" "$OPERATIONS_ENV" \
@@ -156,7 +165,7 @@ sudo install -o root -g aiagent -m 0640 "$work/gateway.env" "$GATEWAY_ENV"
 sudo install -o root -g aiagent -m 0640 "$work/postgres.env" "$POSTGRES_ENV"
 sudo install -o root -g aiagent -m 0640 "$ROOT/deploy/operations.env.example" "$OPERATIONS_ENV"
 sudo install -o root -g aiagent -m 0640 "$ROOT/deploy/compose.example.yaml" "$CONFIG_ROOT/compose.yaml"
-sudo install -o root -g aiagent -m 0640 "$ROOT/deploy/codex-config.example.toml" "$CONFIG_ROOT/codex.toml"
+sudo install -o root -g aiagent -m 0640 "$work/codex.toml" "$CONFIG_ROOT/codex.toml"
 sudo install -o root -g aiagent -m 0640 "$ROOT/deploy/scholaraio-config.example.yaml" "$CONFIG_ROOT/scholaraio.yaml"
 sudo install -o root -g aiagent -m 0750 \
   "$ROOT/scripts/stack.sh" "$ROOT/scripts/compose-pg-dump.sh" \

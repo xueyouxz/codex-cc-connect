@@ -2,7 +2,7 @@
 
 本仓库用于在目标服务器实现和部署飞书多用户 Codex Gateway。
 
-当前状态：阶段 5 `L3 strict` 的 `5.1` 至 `5.4` 已完成，初始容量为 `2/20`；生产飞书配置、sender、routing codec、长连接生命周期、官方 SDK 依赖以及切换/回滚入口已接线并通过静态验收，Gateway 候选冻结为 `6a4ff7128c5dc4f0a59444227687e198393eeb5a`。当前任务为 `5.5`；宿主重启门禁、受限生产配置安装及真实飞书 smoke 尚未执行，因此生产切换保持 `NO-GO`。
+当前状态：MVP 已完成并关闭。阶段 5 生产切换、真实飞书 Codex smoke 和稳定观察通过；阶段 6 最终运维交付、宿主重启恢复和真实只读 Codex smoke 通过。用户选择本轮不排期扩展，E1 至 E11 保留 backlog。初始容量为 `2/20`，新 Gateway 为当前生产消费者，旧消费者保持 disabled。
 
 ## 阅读顺序
 
@@ -18,6 +18,11 @@
 10. [快速开发流程](docs/DEVELOPMENT_WORKFLOW.md)：保护分级、quick/acceptance、测试数据和失败现场处理。
 11. [用户操作手册](docs/USER_OPERATIONS.md)：`L2`、`L3` 管理员操作、验收、回滚和非命令操作规范。
 12. [实施踩坑与防复发规则](docs/LESSONS_LEARNED.md)：目标服务器上已发生的问题和强制防错清单。
+13. [飞书生产配置与使用](docs/FEISHU_PRODUCTION_SETUP.md)：App ID/Secret 获取、权限、事件订阅、可用范围和用户操作。
+14. [核心模块接口](docs/CORE_INTERFACES.md)：项目路径、Codex 进程和任务状态责任。
+15. [数据字典](docs/DATA_DICTIONARY.md)：数据库字段、文件数据和敏感级别。
+16. [备份清单](docs/BACKUP_INVENTORY.md)：每日备份内容、恢复基线和定期检查。
+17. [宿主重启验收](docs/HOST_REBOOT_ACCEPTANCE.md)：任务 `6.5` 的精确命令、影响、验收和回滚。
 
 [HTML 计划查看器](plans/feishu-multi-user-agent-mvp.html) 用于浏览和复制 Agent Prompt。页面勾选只保存在浏览器，不构成验收证据。
 

@@ -2,6 +2,10 @@ import path from "node:path";
 
 import { ConversationProcessManager } from "../processes/conversationProcessManager.mjs";
 import {
+  codexModelArguments,
+  loadConfiguredCodexModel,
+} from "../processes/codexConfig.mjs";
+import {
   loadProviderBridgeConfig,
   startProviderBridge,
 } from "../processes/providerBridge.mjs";
@@ -62,6 +66,7 @@ async function main() {
   }
   const configuration = contractConfiguration(process.env);
   const codexVersion = await resolveCodexVersion(configuration.codexBin);
+  const codexModel = await loadConfiguredCodexModel(process.env.CODEX_HOME);
   const providerBridge = await startProviderBridge(
     loadProviderBridgeConfig(process.env),
   );
@@ -69,7 +74,11 @@ async function main() {
     codexBin: configuration.codexBin,
     codexVersion,
     sourceEnvironment: process.env,
-    codexArguments: providerBridge?.codexArguments,
+    codexArguments: Object.freeze([
+      ...(providerBridge?.codexArguments ?? []),
+      ...codexModelArguments(codexModel),
+    ]),
+    model: codexModel,
   });
   const streamOutput = process.env.CONTRACT_STREAM_OUTPUT === "true";
   const diagnostics = process.env.CONTRACT_DIAGNOSTICS === "true";

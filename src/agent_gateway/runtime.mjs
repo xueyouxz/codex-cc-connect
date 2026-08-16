@@ -10,6 +10,10 @@ import { MetricsService } from "./metrics/metricsService.mjs";
 import { PostgresConversationStore } from "./processes/conversationStore.mjs";
 import { ConversationProcessManager } from "./processes/conversationProcessManager.mjs";
 import {
+  codexModelArguments,
+  loadConfiguredCodexModel,
+} from "./processes/codexConfig.mjs";
+import {
   loadProviderBridgeConfig,
   providerBridgeCodexArguments,
   startProviderBridge,
@@ -35,14 +39,19 @@ export async function createGatewayRuntime({
   });
   const bridgeConfig = loadProviderBridgeConfig(environment);
   const bridge = bridgeConfig ? await startProviderBridge(bridgeConfig) : null;
+  const codexModel = await loadConfiguredCodexModel(config.paths.codexHome);
   const processManager = new ConversationProcessManager({
     codexBin: config.paths.codexBin,
     codexVersion: await resolveCodexVersion(config.paths.codexBin),
     sourceEnvironment: environment,
     conversationStore,
-    codexArguments: bridgeConfig
-      ? providerBridgeCodexArguments(bridgeConfig.providerId, bridge.baseUrl)
-      : [],
+    codexArguments: Object.freeze([
+      ...(bridgeConfig
+        ? providerBridgeCodexArguments(bridgeConfig.providerId, bridge.baseUrl)
+        : []),
+      ...codexModelArguments(codexModel),
+    ]),
+    model: codexModel,
   });
   const provisioner = new ConversationProvisioner({
     userStore: new PostgresUserStore(database),

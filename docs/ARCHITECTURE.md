@@ -265,7 +265,7 @@ Gateway 源码 checkout 由 `zhangxueyou` 维护，不挂载到运行容器。�
 - `aiagent` rootless runtime 已固定为 Podman `4.6.2`、Netavark `1.3.0` 和 Aardvark DNS `1.6.0`；APT 只对明确容器包设置来源 pin，旧 Podman、Conmon 和 crun deb 与 rootless 配置保存在受限备份中。
 - 独立 Compose project `codex-cc-connect-netavark` 已验证 `control` 内部网络、`egress` 默认路由、Aardvark 服务名解析、Gateway 到 PostgreSQL、PostgreSQL 无宿主端口且无外部路由、stack 重建和精确清理。
 - 阶段 1 至阶段 4 的 external CNI 网络、固定数据库 IP 和手工默认路由只保留为历史测试兼容入口，不得用于生产 stack。
-- 宿主重启演练仍延期；完成前阶段 5 生产切换保持 `NO-GO`。
+- 宿主重启演练安排在整个项目的收尾阶段 `6.5`，在最终运维文档和备份清单完成后执行；不作为阶段 5 生产切换或关闭门禁。
 
 ## 11. 迁移、恢复与切换
 

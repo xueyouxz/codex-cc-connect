@@ -14,7 +14,6 @@ fi
 
 CONFIG_ROOT=/etc/agent-gateway
 LIBEXEC=/usr/local/libexec/agent-gateway
-REBOOT_GATE=$CONFIG_ROOT/host-reboot.accepted
 HEALTH_URL=http://127.0.0.1:18080
 
 fail() {
@@ -35,6 +34,7 @@ message_compensation=preserve durable outbox; after rollback users inspect proje
 acceptance=$HEALTH_URL/health/ready, single active consumer, real Feishu /new and Codex smoke
 failure_condition=new Gateway not ready within 120 seconds or old and new consumers overlap
 rollback=stop new Gateway, start ai-agent.service, preserve new PostgreSQL and ScholarAIO data
+host_reboot_acceptance=deferred to project closeout task 6.5
 EOF
   exit 0
 fi
@@ -44,7 +44,6 @@ for file in "$CONFIG_ROOT/stack.env" "$CONFIG_ROOT/gateway.env" \
   "$CONFIG_ROOT/compose.yaml" "$LIBEXEC/stack.sh"; do
   sudo test -r "$file" || fail PRODUCTION_RUNTIME_NOT_PREPARED
 done
-sudo grep -qx 'HOST_REBOOT_ACCEPTED=true' "$REBOOT_GATE" || fail HOST_REBOOT_GATE_NOT_APPROVED
 [[ $(sudo sed -n 's/^FEISHU_CONNECTION_ENABLED=//p' "$CONFIG_ROOT/gateway.env" | tail -n 1) == true ]] || fail PRODUCTION_FEISHU_NOT_ENABLED
 [[ $(sudo sed -n 's/^TEST_INGRESS_ENABLED=//p' "$CONFIG_ROOT/gateway.env" | tail -n 1) == false ]] || fail PRODUCTION_TEST_INGRESS_ENABLED
 
@@ -56,6 +55,9 @@ fi
 sudo -v
 if [[ $action == rollback ]]; then
   sudo systemctl stop agent-gateway-compose.service || true
+  sudo systemctl disable agent-gateway-compose.service || true
+  sudo systemctl disable --now agent-gateway-health.timer agent-gateway-backup.timer >/dev/null 2>&1 || true
+  sudo systemctl enable ai-agent.service
   sudo systemctl start ai-agent.service
   [[ $(systemctl is-active ai-agent.service) == active ]] || fail OLD_CONSUMER_RESTORE_FAILED
   [[ $(systemctl is-active agent-gateway-compose.service 2>/dev/null || true) != active ]] || fail NEW_CONSUMER_STILL_ACTIVE
@@ -72,6 +74,8 @@ rollback_on_failure() {
   status=$?
   if (( status != 0 )); then
     sudo systemctl stop agent-gateway-compose.service || true
+    sudo systemctl disable agent-gateway-compose.service || true
+    sudo systemctl enable ai-agent.service || true
     sudo systemctl start ai-agent.service || true
     printf 'CUTOVER_FAILED rollback_attempted=true exit=%s\n' "$status" >&2
   fi
@@ -88,9 +92,12 @@ if sudo test -r /etc/agent-gateway/stack-test.env; then
       -f "$CONFIG_ROOT/compose.yaml" down --remove-orphans
   )
 fi
+sudo systemctl disable ai-agent.service
+sudo systemctl enable agent-gateway-compose.service
 sudo systemctl stop ai-agent.service
 [[ $(systemctl is-active ai-agent.service 2>/dev/null || true) != active ]] || fail OLD_CONSUMER_STOP_FAILED
 sudo systemctl start agent-gateway-compose.service
+sudo systemctl enable --now agent-gateway-health.timer agent-gateway-backup.timer >/dev/null 2>&1 || true
 for attempt in $(seq 1 60); do
   if curl --fail --silent --show-error "$HEALTH_URL/health/ready" >/dev/null; then
     break

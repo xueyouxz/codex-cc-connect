@@ -229,6 +229,20 @@ test("provider persistence validation exposes safe check and plan modes", () => 
   assert.doesNotMatch(`${planResult.stdout}${planResult.stderr}`, /ZJUTVIS_API_KEY=/);
 });
 
+test("stage 5 Provider diagnostic changes cwd before aiagent commands", async () => {
+  const content = await readFile(
+    path.join(repositoryRoot, "scripts/diagnose-stage5-provider.sh"),
+    "utf8",
+  );
+  const aiagentCommands = content.match(/sudo -u aiagent/g) ?? [];
+  const temporaryDirectories = content.match(/cd \/tmp/g) ?? [];
+  assert.equal(aiagentCommands.length, 2);
+  assert.equal(temporaryDirectories.length, aiagentCommands.length);
+  assert.match(content, /\(\n  cd \/tmp\n  sudo -u aiagent env[\s\S]*podman exec -i/);
+  assert.match(content, /path\.join\(codexHome, "config\.toml"\)/);
+  assert.doesNotMatch(content, /readFileSync\("\/etc\/agent-gateway\/codex\.toml"/);
+});
+
 test("Podman Netavark install pins versions and protects production consumer", async () => {
   const content = await readFile(path.join(repositoryRoot, "scripts/install-podman-netavark.sh"), "utf8");
   assert.match(content, /--check\|--plan\|--run/);
@@ -299,12 +313,78 @@ test("stage 5 production scripts separate preparation, cutover and rollback", as
   assert.match(prepare, /podman build --pull=false/);
   assert.doesNotMatch(prepare, /systemctl stop ai-agent\.service/);
 
-  assert.match(cutover, /HOST_REBOOT_ACCEPTED=true/);
+  assert.doesNotMatch(cutover, /HOST_REBOOT_ACCEPTED=true/);
+  assert.match(cutover, /host_reboot_acceptance=deferred to project closeout task 6\.5/);
   assert.match(cutover, /systemctl stop ai-agent\.service/);
+  assert.match(cutover, /systemctl disable ai-agent\.service/);
+  assert.match(cutover, /systemctl enable agent-gateway-compose\.service/);
   assert.match(cutover, /systemctl start agent-gateway-compose\.service/);
   assert.match(cutover, /systemctl stop agent-gateway-compose\.service/);
+  assert.match(cutover, /systemctl disable agent-gateway-compose\.service/);
+  assert.match(cutover, /systemctl enable ai-agent\.service/);
   assert.match(cutover, /systemctl start ai-agent\.service/);
   assert.match(cutover, /CONSUMER_OVERLAP_DETECTED/);
+});
+
+test("stage 6 reboot acceptance fixes boot ownership before reboot", async () => {
+  const content = await readFile(
+    path.join(repositoryRoot, "scripts/accept-stage6-host-reboot.sh"),
+    "utf8",
+  );
+  assert.match(content, /--check\|--plan\|--run pre\|post/);
+  assert.match(content, /systemctl disable "\$OLD_CONSUMER"/);
+  assert.match(content, /systemctl enable "\$NEW_CONSUMER"/);
+  assert.match(content, /systemctl enable --now "\$HEALTH_TIMER" "\$BACKUP_TIMER"/);
+  assert.match(content, /AIAGENT_LINGER_NOT_ENABLED/);
+  assert.match(content, /PODMAN_SOCKET_NOT_ENABLED/);
+  assert.match(content, /sudo test -S \/run\/user\/1036\/podman\/podman\.sock/);
+  assert.match(content, /ACTIVE_JOBS_MUST_BE_ZERO/);
+  assert.match(content, /FROM outbox GROUP BY status/);
+  assert.match(content, /systemctl start agent-gateway-backup\.service/);
+  assert.match(content, /sha256sum --check SHA256SUMS/);
+  assert.match(content, /NEXT sudo systemctl reboot/);
+  assert.match(content, /real_feishu_smoke=\/status and one read-only Codex task/);
+  assert.doesNotMatch(content, /^\s*sudo systemctl reboot\s*$/m);
+});
+
+test("stage 5 Gateway hotfix rebuild preserves credentials and database", async () => {
+  const content = await readFile(
+    path.join(repositoryRoot, "scripts/rebuild-stage5-production-gateway.sh"),
+    "utf8",
+  );
+  assert.match(content, /credential_action=none/);
+  assert.match(content, /database_action=none/);
+  assert.match(content, /--no-deps --force-recreate agent-gateway/);
+  assert.match(content, /stack_backup=\$STACK_ENV\.hotfix-/);
+  assert.match(content, /stage5_gateway_hotfix_prepared/);
+  assert.match(content, /CONSUMER_OVERLAP_DETECTED/);
+  assert.doesNotMatch(content, /FEISHU_APP_SECRET:/);
+  assert.doesNotMatch(content, /POSTGRES_PASSWORD=/);
+  assert.doesNotMatch(content, /systemctl stop ai-agent\.service/);
+  assert.match(content, /find "\$ROOT\/src\/agent_gateway" -type f/);
+});
+
+test("stage 5 Codex config fix rejects placeholder without rotating credentials", async () => {
+  const content = await readFile(
+    path.join(repositoryRoot, "scripts/fix-stage5-production-codex-config.sh"),
+    "utf8",
+  );
+  assert.match(content, /model_state=placeholder/);
+  assert.match(content, /CODEX_MODEL_PLACEHOLDER_REJECTED/);
+  assert.match(content, /credential_action=none/);
+  assert.match(content, /--no-deps --force-recreate agent-gateway/);
+  assert.doesNotMatch(content, /FEISHU_APP_SECRET:/);
+  assert.doesNotMatch(content, /POSTGRES_PASSWORD=/);
+});
+
+test("stage 5 production preparation renders an approved Codex model", async () => {
+  const content = await readFile(
+    path.join(repositoryRoot, "scripts/prepare-stage5-production.sh"),
+    "utf8",
+  );
+  assert.match(content, /CODEX_MODEL \[gpt-5\.6-terra\]/);
+  assert.match(content, /CODEX_MODEL_PLACEHOLDER_REJECTED/);
+  assert.doesNotMatch(content, /install[^\n]*codex-config\.example\.toml[^\n]*codex\.toml/);
 });
 
 test("compose wrappers default to the current user's rootless Podman socket", async () => {

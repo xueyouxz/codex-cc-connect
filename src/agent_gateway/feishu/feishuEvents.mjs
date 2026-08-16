@@ -22,7 +22,8 @@ function textContent(message) {
 }
 
 export function normalizePrivateTextEvent(envelope, { routingCodec = null } = {}) {
-  const event = envelope?.event;
+  const event = envelope?.event ?? envelope;
+  const header = envelope?.header ?? envelope;
   const message = event?.message;
   const sender = event?.sender;
   if (!event || !message || !sender) {
@@ -35,7 +36,7 @@ export function normalizePrivateTextEvent(envelope, { routingCodec = null } = {}
     return null;
   }
 
-  const eventKey = envelope?.header?.event_id?.trim();
+  const eventKey = header?.event_id?.trim();
   const externalIdentity =
     sender?.sender_id?.open_id?.trim() ?? sender?.sender_id?.user_id?.trim();
   const messageId = message.message_id?.trim();
@@ -47,7 +48,7 @@ export function normalizePrivateTextEvent(envelope, { routingCodec = null } = {}
   const externalIdentityHash = hashExternalIdentity(externalIdentity);
   return Object.freeze({
     eventKey,
-    eventType: envelope?.header?.event_type ?? "im.message.receive_v1",
+    eventType: header?.event_type ?? "im.message.receive_v1",
     externalIdentityHash,
     destinationHash: externalIdentityHash,
     destinationRef: routingCodec?.encode(externalIdentity) ?? null,

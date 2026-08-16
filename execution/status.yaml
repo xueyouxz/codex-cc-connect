@@ -1,20 +1,20 @@
 schema_version: 1
 plan: plans/feishu-multi-user-agent-mvp.md
-plan_revision: 2026-08-15-fast-development-1
-environment: stage-5
+plan_revision: 2026-08-16-mvp-complete
+environment: production
 environment_class: L3
 execution_mode: strict
-current_stage: 5
-current_task: "5.5"
-current_status: blocked
+current_stage: 6
+current_task: "6.6"
+current_status: completed
 test_resources:
   disposable_database: true
   disposable_projects: true
-  production_connection_enabled: false
-current_blocker: "Gateway 候选已冻结为 6a4ff7128c5dc4f0a59444227687e198393eeb5a；5.5 前仍需完成宿主重启验收、由管理员安装受限生产配置并批准维护窗口，随后才能执行单消费者切换和真实飞书 smoke"
-last_failed_step: "5.5 production prerequisites not executed: HOST_REBOOT_GATE_AND_PRODUCTION_CONFIG_PENDING"
-next_action: "管理员完成宿主重启门禁后，依次运行 prepare-stage5-production.sh 和 cutover-stage5-production.sh 的 check、plan、run"
-operator_required: true
+  production_connection_enabled: true
+current_blocker: null
+last_failed_step: null
+next_action: "MVP 已关闭；后续按 docs/OPERATIONS.md 日常运维，只有满足 docs/EXTENSIBILITY.md 的真实触发条件时重新立项"
+operator_required: false
 completed_tasks:
   - "-1.1"
   - "-1.2"
@@ -60,8 +60,16 @@ completed_tasks:
   - "5.2"
   - "5.3"
   - "5.4"
-blocked_tasks:
   - "5.5"
+  - "5.6"
+  - "5.7"
+  - "6.1"
+  - "6.2"
+  - "6.3"
+  - "6.4"
+  - "6.5"
+  - "6.6"
+blocked_tasks: []
 stage_approvals:
   "-1":
     status: approved
@@ -93,11 +101,49 @@ stage_approvals:
     approved_by: "zhangxueyou"
     approved_at: "2026-08-15T21:30:00+08:00"
     evidence: execution/evidence/4.7.md
-last_updated_at: "2026-08-16T16:43:29+08:00"
+  "5":
+    status: approved
+    approved_by: "zhangxueyou"
+    approved_at: "2026-08-16T19:20:30+08:00"
+    evidence: execution/evidence/5.7.md
+  "6":
+    status: approved
+    approved_by: "zhangxueyou"
+    approved_at: "2026-08-16T20:05:00+08:00"
+    evidence: execution/evidence/6.6.md
+last_updated_at: "2026-08-16T20:05:00+08:00"
 last_updated_by: "server-codex"
 notes:
+  - "6.6：用户确认 CLOSE 并授权 Agent 提交当前 MVP 收尾变更；阶段 6 approved，MVP 完成。"
+  - "6.5 最终 PASS：第二次宿主重启后新 Gateway active/enabled、旧消费者 inactive/disabled，timers、PostgreSQL、rootless Podman、queued/outbox、飞书 /status 和真实只读 Codex 最终回复均恢复正常，证据见 execution/evidence/6.5.md。"
+  - "6.5 第二次重启 post PASS：旧消费者 inactive/disabled，新 Gateway active/enabled，timers、user manager、readiness、database revision 004、queued/outbox 恢复均正常；/status 已回复，只差只读 Codex smoke。"
+  - "6.5 第二次重启前门禁 PASS：旧消费者 inactive/disabled，新 Gateway active/enabled，health/backup timers active/enabled，backup gateway-20260816T115131Z manifest 有效，queued/active/uncertain/process 均为 0。"
+  - "6.5 诊断更新：aiagent podman.socket enabled/active/listening，rootless runtime 正常；修复验收脚本跨 0700 runtime 目录检查 socket 时缺少 sudo 的误判。"
+  - "6.5 首次宿主重启恢复 FAIL：旧 ai-agent.service active/enabled，新 agent-gateway-compose.service inactive/disabled，18080 不可达；飞书由旧消费者保持可用且无双消费者，证据见 execution/evidence/6.5-blocker.md。"
+  - "6.3：用户选择 NONE，本轮不排期 E1-E11 扩展，全部保留 backlog。"
+  - "6.4：最终运维文档、数据字典、备份清单和 6.5 重启入口已完成；只读复核确认旧消费者 enabled、新 Gateway disabled 且生产 timers 未安装，必须先运行受控 pre 入口再重启。"
+  - "管理员在任务 5.7 明确选择 CONTINUE；阶段 5 approved，新 Gateway 继续作为生产消费者，证据见 execution/evidence/5.7.md。"
+  - "6.1 PASS：四个核心 module 责任清晰，无需阶段 6 代码重构；接口复核见 docs/CORE_INTERFACES.md 和 execution/evidence/6.1.md。"
+  - "6.2 PASS：E1-E11 扩展 backlog 已补齐触发条件、依赖、数据变更和验收标准；等待用户执行 6.3 选择。"
+  - "计划调整：宿主重启恢复验收从阶段 5 移到整个项目收尾 6.5，在最终运维文档和备份清单完成后执行；6.6 再确认 MVP 收尾。"
+  - "5.6 PASS：一分钟六次采样均为旧消费者 inactive、新 Gateway active；queued/active=0，无新增失败，Provider 2/2 为 2xx，资源和磁盘稳定，证据见 execution/evidence/5.6.md。"
+  - "5.5 最终 PASS：原 conversation /retry 成功，飞书确认 smoke.txt 内容为 gateway smoke ok；metrics completed=1、upstream responses2xx=2、lastRequestModel=gpt-5.6-terra、lastResponseStatus=200。"
+  - "请求形状最终显示真实 Codex 请求 model=replace-me；旧 conversation thread 在模型修复前创建，thread/resume 保留旧模型快照并覆盖当前配置。"
+  - "修复在 CLI、thread/start、thread/resume、turn/start 四处显式使用当前 config.toml 模型，不清理 conversation、project、job 或 Codex thread 数据。"
+  - "Provider 能力矩阵全部通过：nonstream、stream、reasoning、tools、codex_like、bridge_stream 均为 200，基础能力组合不触发 no_available_providers。"
+  - "bridge 已增加不含正文的请求形状指标，仅记录字节数、数量、枚举和布尔值，用于比较真实 Codex 请求规模与矩阵请求。"
+  - "热修复后真实 Codex retry 仍 failed；metrics 明确为 lastResponseStatus=503、lastErrorType=no_available_providers、lastErrorCode=no_available_providers，五次请求均为上游应用层 5xx。"
+  - "容器内 Provider 最小诊断通过：models=200、配置模型已列出、direct responses=200、bridge responses=200；credential、模型和 bridge 基础转发已排除。"
+  - "剩余故障限定为 Codex 实际请求；bridge 新增最后 HTTP 状态及白名单化 error type/code 指标，等待管理员重建 Gateway 后单次 retry。"
+  - "生产模型已从 replace-me 修复为 gpt-5.6-terra，Gateway ready；飞书 /retry 仍 failed，重建后的 metrics 仍为 upstream requests=5、responses2xx=0、responses5xx=5、requestErrors=0。"
+  - "宿主无鉴权访问 Provider models/responses 均返回 401，DNS/TLS/入口正常；已新增脱敏容器内直连与 loopback bridge 对比诊断，等待管理员执行，完成前不重复 /retry。"
+  - "飞书热修复后 /new、/projects、/status 已正常；普通 Codex job 运行约 4.7 秒后 failed，metrics 显示 Provider bridge requests=5、responses2xx=0、responses5xx=5。"
+  - "生产准备入口此前直接把 deploy/codex-config.example.toml 安装为 codex.toml，模板 model=replace-me；已增加模型渲染和 placeholder 拒绝，并新增不轮换 credential 的生产 Codex 配置修复入口。"
+  - "5.5 首次生产切换后 Gateway/PostgreSQL readiness 正常且飞书 443 连接已建立，但 /new、/projects、/status 和普通文本均无回复。根因是官方 SDK EventDispatcher 将 v2 envelope 展平，旧 normalize 只读取 header/event 嵌套结构并返回 ignored。"
+  - "已修复 normalize 同时接受原始 envelope 与 SDK 展平事件，并增加官方 EventDispatcher.invoke 回归测试；生产需由管理员执行回滚或专用 Gateway 热修复重建。"
+  - "历史调整曾把宿主重启从 5.5 前置门禁移到阶段末尾；最新计划进一步移到整个项目收尾 6.5，阶段 5 不再包含宿主重启任务。"
   - "5.4 已完成：生产飞书条件配置、routing codec、SDK Client/sender、adapter、长连接启动关闭和官方 SDK 1.73.0 离线镜像依赖已接线；生产准备、切换和回滚脚本具备 check/plan/run，证据见 execution/evidence/5.4.md。"
-  - "5.5 保持 NO-GO：Gateway 候选已冻结为 6a4ff7128c5dc4f0a59444227687e198393eeb5a；宿主重启门禁和真实生产配置安装尚未执行，生产 App credential 未读取或写入。"
+  - "5.5 保持 NO-GO：Gateway 候选已冻结为 6a4ff7128c5dc4f0a59444227687e198393eeb5a；飞书应用核对、真实生产配置安装和维护窗口批准尚未执行，生产 App credential 未读取或写入。"
   - "5.3 完整续跑通过：outbox_restart_recovery、running uncertain、queued continue、唯一最终回复、日志脱敏、阶段 2/3 acceptance、94 项 Node 测试和 contract dry-run 全部 PASS；生产消费者未改变，飞书连接保持关闭。"
   - "5.4 readiness review 发现生产硬阻塞：config 强制拒绝 FEISHU_CONNECTION_ENABLED=true，runtime 非测试 sender 不可用，index 未启动长连接，镜像未安装飞书 SDK；不得生成虚假切换清单或推进 5.5。"
   - "5.3 第三次续跑的 prepare 全部通过，包括 cancellation_delivery；重建后 verify 在首个 outbox recovery 超时。失败 outbox 的 available_at 仍为未来时间，启动恢复只重置 sending 且未重建历史 retry timer；已改为启动时立即释放 pending、failed、sending 三类未发送消息，并细分恢复投递超时码。"

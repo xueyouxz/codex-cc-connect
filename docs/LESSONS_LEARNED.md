@@ -235,7 +235,7 @@ pg_restore --username="$POSTGRES_USER" --dbname="$RESTORE_DATABASE_NAME"
 - 不能用非飞书 test ingress acceptance 代替真实生产 transport readiness。
 - `FEISHU_CONNECTION_ENABLED=true` 必须有显式配置校验、SDK 依赖、启动/停止实现和负向测试。
 - 未接线时记录稳定 blocker，保持当前生产消费者运行，不写生产 App credential，不生成虚假的可执行切换清单。
-- 宿主重启、单消费者切换和真实飞书 smoke 仍是独立生产门禁。
+- 单消费者切换和真实飞书 smoke 是 `5.5` 的生产门禁；宿主重启恢复验收独立安排在整个项目收尾 `6.5`，在最终运维文档和备份清单完成后执行，不得再写成阶段 5 硬门禁。
 
 ## 18. 多步管理员操作不要直接粘贴到交互终端
 
@@ -249,7 +249,20 @@ pg_restore --username="$POSTGRES_USER" --dbname="$RESTORE_DATABASE_NAME"
 - 交互终端只运行短入口，例如 `bash scripts/name.sh --run`，不粘贴未经审核的长命令块。
 - 任何出现命令串行错位、提示符混入或不完整引号时立即停止，重新执行 `--check`，不要从半截命令继续。
 
-## 19. 发布前检查清单
+## 19. 飞书 SDK dispatcher 会展平 v2 事件
+
+现象：生产长连接已建立、Gateway readiness 正常，但机器人私聊完全没有回复，数据库也没有对应入站处理迹象。
+
+原因：官方 Node SDK 的 `EventDispatcher` 在调用注册 handler 前，会把 v2 `{header, event}` envelope 展平为顶层字段。旧适配器只读取 `envelope.header` 和 `envelope.event`，因此把真实 SDK 事件判定为 ignored；注入式单元测试直接传原始 envelope，没有覆盖 SDK dispatcher 的真实输出契约。
+
+固定规则：
+
+- `normalizePrivateTextEvent` 同时接受原始 v2 envelope 和 SDK 展平事件。
+- 飞书生产 transport 测试必须实际调用官方 `EventDispatcher.invoke()`，不能只 mock `WSClient` handler。
+- readiness 和已建立 443 连接只能证明进程与长连接存活，不能证明事件结构已正确进入 `RunManager`。
+- 生产热修复只重建 Gateway 镜像和容器，不重复运行会生成数据库 credential 的首次安装流程。
+
+## 20. 发布前检查清单
 
 每次阶段 acceptance 或生产冻结前至少执行：
 
