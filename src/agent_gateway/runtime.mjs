@@ -3,6 +3,7 @@ import path from "node:path";
 import { DeliveryService } from "./delivery/deliveryService.mjs";
 import { PostgresOutboxStore } from "./delivery/outboxStore.mjs";
 import { PostgresInboundEventStore } from "./feishu/inboundEventStore.mjs";
+import { createFeishuRuntime } from "./feishu/feishuRuntime.mjs";
 import { PostgresJobStore } from "./jobs/jobStore.mjs";
 import { RunManager } from "./jobs/runManager.mjs";
 import { MetricsService } from "./metrics/metricsService.mjs";
@@ -21,7 +22,12 @@ import { PostgresTestStateStore } from "./testing/testStateStore.mjs";
 import { ConversationProvisioner } from "./users/conversationProvisioner.mjs";
 import { PostgresUserStore } from "./users/userStore.mjs";
 
-export async function createGatewayRuntime({ config, database, environment = process.env }) {
+export async function createGatewayRuntime({
+  config,
+  database,
+  environment = process.env,
+  loadFeishuSdk,
+}) {
   const conversationStore = new PostgresConversationStore(database);
   const projectResolver = new ProjectResolver({
     projectsRoot: path.join(config.paths.scholarAioRoot, "projects"),
@@ -56,9 +62,18 @@ export async function createGatewayRuntime({ config, database, environment = pro
     timeoutSeconds: config.limits.jobTimeoutSeconds,
     maxMessageCharacters: config.limits.maxMessageCharacters,
   });
+  const inboundEventStore = new PostgresInboundEventStore(database);
+  const feishu = config.feishu.connectionEnabled
+    ? await createFeishuRuntime({
+      config: config.feishu,
+      inboundEventStore,
+      eventProcessor: (event) => runManager.submit(event),
+      loadSdk: loadFeishuSdk,
+    })
+    : null;
   const deliveryTransport = config.testIngressEnabled
     ? new TestDeliveryTransport()
-    : unavailableSender();
+    : feishu?.sender ?? unavailableSender();
   const delivery = new DeliveryService({
     outboxStore: new PostgresOutboxStore(database),
     sender: deliveryTransport,
@@ -71,7 +86,7 @@ export async function createGatewayRuntime({ config, database, environment = pro
       ? new TestIngress({
         runManager,
         deliveryTransport,
-        inboundEventStore: new PostgresInboundEventStore(database),
+        inboundEventStore,
         stateStore: new PostgresTestStateStore(database),
         projectResolver,
       })
@@ -93,7 +108,11 @@ export async function createGatewayRuntime({ config, database, environment = pro
     delivery,
     testIngress,
     metrics,
+    async start() {
+      await feishu?.start();
+    },
     async close() {
+      await feishu?.stop().catch(() => undefined);
       await processManager.closeAll();
       await bridge?.close();
     },

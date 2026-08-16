@@ -6,6 +6,7 @@
 - `versions.example.toml`：Codex npm、ScholarAIO、Gateway 和镜像版本记录。
 - `stack.env.example`：Compose 镜像、挂载路径和全局容量参数。
 - `agent-gateway.env.example`：禁用飞书连接的测试 Gateway 运行配置。
+- `agent-gateway.production.env.example`：生产 Gateway 配置结构占位符；真实值由受控安装入口写入受限目录。
 - `provider.env.example`：Codex Provider 密钥键模板；真实文件固定为 `/etc/agent-gateway/provider.env`。
 - `codex-config.example.toml`：Codex model/provider 配置模板。
 - `scholaraio-config.example.yaml`：ScholarAIO 数据和项目根配置模板。
@@ -20,6 +21,8 @@
 Provider credential 只保存于 root 管理的 `/etc/agent-gateway/provider.env`，建议权限为 `root:aiagent 0640`。Compose 通过 `PROVIDER_ENV_FILE` 注入 Gateway；宿主上的交互式 Codex 使用安装到 `/home/aiagent/.local/bin/codex` 的 wrapper 按次读取该文件，不覆盖系统已有 `/usr/local/bin/codex`，也不在 `.bashrc`、`.profile` 或终端历史中持久化密钥。
 
 阶段 2 非飞书验收时，仅在独立测试 Gateway 配置中设置 `TEST_INGRESS_ENABLED=true`。测试接口通过宿主 loopback 健康端口访问；生产配置保持 `false`，路由不会注册。
+
+阶段 5 生产配置设置 `FEISHU_CONNECTION_ENABLED=true`，并在同一受限 Gateway env 中提供 `FEISHU_APP_ID`、`FEISHU_APP_SECRET` 和 32 字节随机值的 base64 `FEISHU_ROUTING_KEY`。生产模式与 `TEST_INGRESS_ENABLED=true` 互斥。使用 `scripts/prepare-stage5-production.sh` 安装配置，不把真实值写入仓库或命令行。
 
 rootless 容器保留 `mem_limit` 和 `pids_limit`。CPU 不使用 Compose `cpus` 字段，由宿主 `user-1036.slice` 的 `CPUQuota=800%` 统一限制。
 

@@ -23,4 +23,4 @@ if [[ -n ${COMPOSE_OVERRIDE:-} ]]; then compose+=(-f "$COMPOSE_OVERRIDE"); fi
 "${compose[@]}" config -q
 "${compose[@]}" exec -T \
   -e RESTORE_DATABASE_NAME="$RESTORE_DATABASE_NAME" \
-  postgres sh -c 'exec pg_restore --exit-on-error --no-owner --no-privileges --username="$POSTGRES_USER" --dbname="$RESTORE_DATABASE_NAME" -' <"$backup_file"
+  postgres sh -c 'exec pg_restore --exit-on-error --no-owner --no-privileges --username="$POSTGRES_USER" --dbname="$RESTORE_DATABASE_NAME"' <"$backup_file"

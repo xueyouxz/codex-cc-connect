@@ -140,6 +140,27 @@ test("cancel still converges when Codex rejects turn interrupt", async () => {
   assert.equal(processManager.activeCount(), 0);
 });
 
+test("cancel wins when Codex completes while interrupt is pending", async () => {
+  const { manager, processManager, jobStore } = managerFixture();
+  const finished = [];
+  manager.on("finished", (event) => finished.push(event));
+  await manager.submit({ inboundEventId: "event-1", externalIdentityHash: "user-1", text: "cancel me" });
+  processManager.cancel = async (conversationId) => {
+    processManager.emit("event", {
+      conversationId,
+      type: "turn_completed",
+      status: "completed",
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+
+  assert.equal(await manager.cancel("conversation-project-1"), true);
+  assert.equal(jobStore.jobs[0].status, "canceled");
+  assert.equal(jobStore.jobs[0].errorCode, "JOB_CANCELED");
+  assert.equal(finished.length, 1);
+  assert.equal(finished[0].status, "canceled");
+});
+
 test("Codex deltas and terminal events keep job state aligned", async () => {
   const { manager, processManager, jobStore } = managerFixture();
   const progress = [];

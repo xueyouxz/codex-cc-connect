@@ -47,8 +47,14 @@ export function loadConfig(environment = process.env) {
     requiredValue(environment, name);
   }
 
-  if (environment.FEISHU_CONNECTION_ENABLED !== "false") {
-    throw new ConfigurationError("CONFIG_FEISHU_CONNECTION_MUST_BE_DISABLED");
+  const feishuConnectionEnabled = booleanValue(
+    environment,
+    "FEISHU_CONNECTION_ENABLED",
+    false,
+  );
+  const testIngressEnabled = booleanValue(environment, "TEST_INGRESS_ENABLED", false);
+  if (feishuConnectionEnabled && testIngressEnabled) {
+    throw new ConfigurationError("CONFIG_INGRESS_MODES_CONFLICT");
   }
 
   return Object.freeze({
@@ -60,7 +66,19 @@ export function loadConfig(environment = process.env) {
       credential: requiredValue(environment, "DATABASE_PASSWORD"),
     }),
     healthPort: positiveInteger(environment, "GATEWAY_HTTP_PORT", 8080),
-    testIngressEnabled: booleanValue(environment, "TEST_INGRESS_ENABLED", false),
+    testIngressEnabled,
+    feishu: Object.freeze({
+      connectionEnabled: feishuConnectionEnabled,
+      appId: feishuConnectionEnabled
+        ? requiredValue(environment, "FEISHU_APP_ID")
+        : null,
+      appSecret: feishuConnectionEnabled
+        ? requiredValue(environment, "FEISHU_APP_SECRET")
+        : null,
+      routingKey: feishuConnectionEnabled
+        ? routingKey(environment.FEISHU_ROUTING_KEY)
+        : null,
+    }),
     limits: Object.freeze({
       maxConcurrentCodexProcesses: positiveInteger(
         environment,
@@ -82,4 +100,19 @@ export function loadConfig(environment = process.env) {
       scholarAioConfig: requiredValue(environment, "SCHOLARAIO_CONFIG"),
     }),
   });
+}
+
+function routingKey(value) {
+  const normalized = value?.trim();
+  if (!normalized || !/^[A-Za-z0-9+/]+={0,2}$/.test(normalized)) {
+    throw new ConfigurationError("CONFIG_FEISHU_ROUTING_KEY_INVALID");
+  }
+  const decoded = Buffer.from(normalized, "base64");
+  if (
+    decoded.length !== 32 ||
+    decoded.toString("base64").replace(/=+$/, "") !== normalized.replace(/=+$/, "")
+  ) {
+    throw new ConfigurationError("CONFIG_FEISHU_ROUTING_KEY_INVALID");
+  }
+  return normalized;
 }

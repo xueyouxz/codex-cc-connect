@@ -82,9 +82,16 @@ WHERE id = $1
     await this.database.query(
       `
 UPDATE outbox
-SET status = 'failed', last_error_code = 'DELIVERY_INTERRUPTED',
+SET status = CASE
+      WHEN status = 'sending' THEN 'failed'
+      ELSE status
+    END,
+    last_error_code = CASE
+      WHEN status = 'sending' THEN 'DELIVERY_INTERRUPTED'
+      ELSE last_error_code
+    END,
     available_at = now(), updated_at = now()
-WHERE status = 'sending'
+WHERE status IN ('pending', 'failed', 'sending')
 `,
     );
   }

@@ -88,6 +88,13 @@ test("compose pg dump streams stdout instead of creating a dash file", async () 
   assert.match(content, /rm -f -- "\$PGDATA\/-"/);
 });
 
+test("compose pg restore reads stdin without treating dash as a file", async () => {
+  const content = await readFile(path.join(repositoryRoot, "scripts/compose-pg-restore.sh"), "utf8");
+  assert.match(content, /pg_restore --exit-on-error/);
+  assert.match(content, /<"\$backup_file"/);
+  assert.doesNotMatch(content, /pg_restore[^\n]*\s-['"]?\s*</);
+});
+
 test("compose restore wrappers reject unscoped database names", async (context) => {
   const files = await fixture(context);
   const result = spawnSync("bash", ["scripts/compose-psql.sh", "--command=SELECT 1"], {
@@ -246,6 +253,58 @@ test("Podman Netavark validation covers the production network contract", async 
   assert.match(content, /PASS podman_netavark_exact_cleanup/);
   assert.match(content, /FEISHU_CONNECTION_ENABLED=false/);
   assert.doesNotMatch(content, /systemctl (?:stop|restart) ai-agent\.service/);
+});
+
+test("stage acceptance rebuild uses Netavark instead of CNI route workarounds", async () => {
+  const content = await readFile(path.join(repositoryRoot, "scripts/rebuild-stage2-test-stack.sh"), "utf8");
+  assert.match(content, /NetworkBackend.*netavark/);
+  assert.match(content, /DATABASE_HOST=postgres/);
+  assert.match(content, /printf '\{\}\\n' >"\$OVERRIDE"/);
+  assert.match(content, /dns_enabled/);
+  assert.doesNotMatch(content, /route replace default/);
+  assert.doesNotMatch(content, /external: true/);
+});
+
+test("stage restore resume cleans only the fixed disposable restore root", async () => {
+  const content = await readFile(path.join(repositoryRoot, "scripts/resume-stage4-7-restore.sh"), "utf8");
+  assert.match(content, /stage=partial_restore_cleanup/);
+  assert.match(content, /test "\$RESTORE_ROOT" = \/lv_home\/ai-agent\/restore-stage4-acceptance/);
+  assert.match(content, /rm -rf --one-file-system "\$RESTORE_ROOT"/);
+  assert.doesNotMatch(content, /rm -rf[^\n]*scholaraio\/projects/);
+});
+
+test("stage 5 acceptance resume skips completed backup restore", async () => {
+  const content = await readFile(path.join(repositoryRoot, "scripts/resume-stage5-3-acceptance.sh"), "utf8");
+  assert.match(content, /accept-stage3\.sh --run/);
+  assert.match(content, /PASS stage5_3_preproduction_acceptance/);
+  assert.match(content, /MAX_QUEUED_JOBS=20/);
+  assert.match(content, /TEST_DELIVERY_RETRY_SECONDS=5/);
+  assert.doesNotMatch(content, /restore-stage3\.sh/);
+  assert.doesNotMatch(content, /systemctl (?:stop|restart) ai-agent\.service/);
+});
+
+test("stage 5 production scripts separate preparation, cutover and rollback", async () => {
+  const prepare = await readFile(
+    path.join(repositoryRoot, "scripts/prepare-stage5-production.sh"),
+    "utf8",
+  );
+  const cutover = await readFile(
+    path.join(repositoryRoot, "scripts/cutover-stage5-production.sh"),
+    "utf8",
+  );
+
+  assert.match(prepare, /production_consumer_action=none/);
+  assert.match(prepare, /production_feishu_connection_action=none/);
+  assert.match(prepare, /FEISHU_CONNECTION_ENABLED=true/);
+  assert.match(prepare, /podman build --pull=false/);
+  assert.doesNotMatch(prepare, /systemctl stop ai-agent\.service/);
+
+  assert.match(cutover, /HOST_REBOOT_ACCEPTED=true/);
+  assert.match(cutover, /systemctl stop ai-agent\.service/);
+  assert.match(cutover, /systemctl start agent-gateway-compose\.service/);
+  assert.match(cutover, /systemctl stop agent-gateway-compose\.service/);
+  assert.match(cutover, /systemctl start ai-agent\.service/);
+  assert.match(cutover, /CONSUMER_OVERLAP_DETECTED/);
 });
 
 test("compose wrappers default to the current user's rootless Podman socket", async () => {

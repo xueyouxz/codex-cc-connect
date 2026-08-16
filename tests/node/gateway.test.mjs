@@ -37,7 +37,7 @@ function validEnvironment(root = "/srv/scholaraio") {
   return environment;
 }
 
-test("configuration requires Feishu to remain disabled", () => {
+test("configuration requires Feishu credentials only when enabled", () => {
   const environment = validEnvironment();
   environment.FEISHU_CONNECTION_ENABLED = "true";
 
@@ -45,7 +45,37 @@ test("configuration requires Feishu to remain disabled", () => {
     () => loadConfig(environment),
     (error) =>
       error instanceof ConfigurationError &&
-      error.errorCode === "CONFIG_FEISHU_CONNECTION_MUST_BE_DISABLED",
+      error.errorCode === "CONFIG_FEISHU_APP_ID_MISSING",
+  );
+
+  environment.FEISHU_APP_ID = "app-id";
+  environment.FEISHU_APP_SECRET = "app-secret";
+  environment.FEISHU_ROUTING_KEY = Buffer.alloc(32, 7).toString("base64");
+  const config = loadConfig(environment);
+  assert.equal(config.feishu.connectionEnabled, true);
+  assert.equal(config.feishu.appId, "app-id");
+});
+
+test("configuration rejects conflicting ingress modes and invalid routing keys", () => {
+  const environment = validEnvironment();
+  environment.FEISHU_CONNECTION_ENABLED = "true";
+  environment.TEST_INGRESS_ENABLED = "true";
+  assert.throws(
+    () => loadConfig(environment),
+    (error) =>
+      error instanceof ConfigurationError &&
+      error.errorCode === "CONFIG_INGRESS_MODES_CONFLICT",
+  );
+
+  environment.TEST_INGRESS_ENABLED = "false";
+  environment.FEISHU_APP_ID = "app-id";
+  environment.FEISHU_APP_SECRET = "app-secret";
+  environment.FEISHU_ROUTING_KEY = "invalid";
+  assert.throws(
+    () => loadConfig(environment),
+    (error) =>
+      error instanceof ConfigurationError &&
+      error.errorCode === "CONFIG_FEISHU_ROUTING_KEY_INVALID",
   );
 });
 

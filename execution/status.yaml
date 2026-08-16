@@ -5,15 +5,15 @@ environment: stage-5
 environment_class: L3
 execution_mode: strict
 current_stage: 5
-current_task: "5.1"
+current_task: "5.5"
 current_status: blocked
 test_resources:
   disposable_database: true
   disposable_projects: true
   production_connection_enabled: false
-current_blocker: "Provider 持久化和 Podman 4.6.2/Netavark/Aardvark 网络基线均已通过；5.1 仅剩用户明确延期的宿主重启维护窗口"
-last_failed_step: null
-next_action: "用户安排宿主重启维护窗口；Agent随后生成精确重启、启动恢复验收和回滚清单"
+current_blocker: "5.4 已完成；5.5 前必须提交并重新冻结当前候选、完成宿主重启验收、由管理员安装受限生产配置并批准维护窗口，随后才能执行单消费者切换和真实飞书 smoke"
+last_failed_step: "5.5 production prerequisites not executed: RELEASE_NOT_REFROZEN_AND_HOST_REBOOT_GATE_PENDING"
+next_action: "提交当前候选并刷新发布冻结；管理员完成宿主重启门禁后依次运行 prepare-stage5-production.sh 和 cutover-stage5-production.sh 的 check、plan、run"
 operator_required: true
 completed_tasks:
   - "-1.1"
@@ -56,8 +56,12 @@ completed_tasks:
   - "4.5"
   - "4.6"
   - "4.7"
-blocked_tasks:
   - "5.1"
+  - "5.2"
+  - "5.3"
+  - "5.4"
+blocked_tasks:
+  - "5.5"
 stage_approvals:
   "-1":
     status: approved
@@ -89,9 +93,19 @@ stage_approvals:
     approved_by: "zhangxueyou"
     approved_at: "2026-08-15T21:30:00+08:00"
     evidence: execution/evidence/4.7.md
-last_updated_at: "2026-08-16T15:48:59+08:00"
+last_updated_at: "2026-08-16T16:43:29+08:00"
 last_updated_by: "server-codex"
 notes:
+  - "5.4 已完成：生产飞书条件配置、routing codec、SDK Client/sender、adapter、长连接启动关闭和官方 SDK 1.73.0 离线镜像依赖已接线；生产准备、切换和回滚脚本具备 check/plan/run，证据见 execution/evidence/5.4.md。"
+  - "5.5 保持 NO-GO：本任务候选仍是未提交工作区，必须重新冻结 commit；宿主重启门禁和真实生产配置安装尚未执行，生产 App credential 未读取或写入。"
+  - "5.3 完整续跑通过：outbox_restart_recovery、running uncertain、queued continue、唯一最终回复、日志脱敏、阶段 2/3 acceptance、94 项 Node 测试和 contract dry-run 全部 PASS；生产消费者未改变，飞书连接保持关闭。"
+  - "5.4 readiness review 发现生产硬阻塞：config 强制拒绝 FEISHU_CONNECTION_ENABLED=true，runtime 非测试 sender 不可用，index 未启动长连接，镜像未安装飞书 SDK；不得生成虚假切换清单或推进 5.5。"
+  - "5.3 第三次续跑的 prepare 全部通过，包括 cancellation_delivery；重建后 verify 在首个 outbox recovery 超时。失败 outbox 的 available_at 仍为未来时间，启动恢复只重置 sending 且未重建历史 retry timer；已改为启动时立即释放 pending、failed、sending 三类未发送消息，并细分恢复投递超时码。"
+  - "5.3 第二次续跑的真实恢复已通过；阶段 2 quick 在 cancel API 返回成功后收到非 canceled final。根因是 RunManager.cancel 等待 turn/interrupt 期间 turn_completed 可先执行 finishActive；已改为先原子领取 active job，让 canceled 终态稳定胜出。"
+  - "5.3 首次运行通过 Netavark 迁移、systemd health、Codex 更新失败、磁盘失败和 scheduled backup gateway-20260816T080135Z；empty_restore 因 pg_restore 显式 '-' 被解释为文件名失败，现场保留。"
+  - "5.3 入口已准备：rebuild-stage2-test-stack.sh 已从 external CNI、固定数据库 IP 和手工默认路由迁移到 Netavark、DATABASE_HOST=postgres 和 Compose 管理网络；run-stage4-7-no-reboot.sh 会先完成该迁移再执行综合验收。"
+  - "5.2 统一验收通过：Bash 语法、15 个 Node 测试文件、逐文件 Node 语法、Compose 脱敏 config、contract dry-run、29 项 handoff 工具测试、文档/敏感规则和 diff check 全部通过，证据见 execution/evidence/5.2.md。"
+  - "5.1 冻结点为 Gateway 043539b9b59a7b30805815820e58f68cb10c0c58、ScholarAIO 62a79ded526889e9dd9b0524926a597ad9631f64、Codex 0.146.0、数据库 revision 004、容量 2/20 和发布备份 gateway-20260815T130956Z。"
   - "5.1 Podman 长期网络阻塞已解除：固定 Podman 4.6.2、Netavark 1.3.0、Aardvark DNS 1.6.0，独立 Compose project 的 control/egress、服务 DNS、Gateway-PostgreSQL、无 PostgreSQL 宿主端口和外部路由、重建及精确清理全部通过。"
   - "Podman 升级和 Netavark 验收期间 ai-agent.service MainPID=1289434、NRestarts=0，未启停生产消费者、未连接生产飞书、未重启宿主。"
   - "安装入口首次在包安装完成后因 OBS helper 位于 /usr/libexec/podman 而误判失败；修正路径并执行 user daemon-reload 后续跑验收通过，不是 package、backend 或网络契约失败。"

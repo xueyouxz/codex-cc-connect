@@ -5,7 +5,8 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
-COPY package.json /app/package.json
+COPY package.json package-lock.json /app/
+COPY node_modules /app/node_modules
 COPY src/agent_gateway /app/src/agent_gateway
 COPY containers/gateway/gateway-healthcheck /app/bin/gateway-healthcheck
 COPY scripts/validate-stage1-contracts.sh /app/bin/gateway-contracts

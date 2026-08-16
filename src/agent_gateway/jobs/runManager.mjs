@@ -266,12 +266,12 @@ export class RunManager extends EventEmitter {
   }
 
   async cancel(conversationId) {
-    const active = this.activeJobs.get(conversationId);
+    const active = this.claimActive(conversationId);
     if (!active) {
       return false;
     }
     await this.processManager.cancel(conversationId).catch(() => false);
-    await this.finishActive(conversationId, "canceled", {
+    await this.finishClaimed(conversationId, active, "canceled", {
       errorCode: "JOB_CANCELED",
     });
     return true;
@@ -283,8 +283,12 @@ export class RunManager extends EventEmitter {
       return;
     }
     const [conversationId] = activeEntry;
+    const active = this.claimActive(conversationId);
+    if (!active) {
+      return;
+    }
     await this.processManager.cancel(conversationId).catch(() => undefined);
-    await this.finishActive(conversationId, "failed", {
+    await this.finishClaimed(conversationId, active, "failed", {
       errorCode: "JOB_TIMEOUT",
     });
   }
@@ -355,9 +359,17 @@ export class RunManager extends EventEmitter {
   }
 
   async finishActive(conversationId, status, details = {}) {
-    const active = this.activeJobs.get(conversationId);
+    const active = this.claimActive(conversationId);
     if (!active) {
       return;
+    }
+    await this.finishClaimed(conversationId, active, status, details);
+  }
+
+  claimActive(conversationId) {
+    const active = this.activeJobs.get(conversationId);
+    if (!active) {
+      return null;
     }
     this.activeJobs.delete(conversationId);
     const timer = this.timers.get(active.job.id);
@@ -365,6 +377,10 @@ export class RunManager extends EventEmitter {
       clearTimeout(timer);
       this.timers.delete(active.job.id);
     }
+    return active;
+  }
+
+  async finishClaimed(conversationId, active, status, details = {}) {
     await this.jobStore.finish(active.job.id, status, details);
     await this.processManager.close(conversationId).catch(() => undefined);
     this.emit("finished", {

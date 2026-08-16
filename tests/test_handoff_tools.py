@@ -301,12 +301,24 @@ class Stage1GatewayTests(unittest.TestCase):
         self.assertNotIn("ZJUTVIS_API_KEY", text)
         self.assertIn("FROM ${NODE_IMAGE}", text)
 
-    def test_gateway_package_has_no_runtime_dependencies(self) -> None:
-        text = (ROOT / "package.json").read_text(encoding="utf-8")
+    def test_gateway_package_allows_only_locked_feishu_sdk_dependency(self) -> None:
+        package = __import__("json").loads(
+            (ROOT / "package.json").read_text(encoding="utf-8")
+        )
+        lock = __import__("json").loads(
+            (ROOT / "package-lock.json").read_text(encoding="utf-8")
+        )
 
-        self.assertNotIn('"dependencies"', text)
-        self.assertNotIn('"devDependencies"', text)
-        self.assertIn('"node": ">=22"', text)
+        self.assertEqual(
+            package.get("dependencies"),
+            {"@larksuiteoapi/node-sdk": "^1.73.0"},
+        )
+        self.assertNotIn("devDependencies", package)
+        self.assertEqual(package["engines"]["node"], ">=22")
+        self.assertEqual(
+            lock["packages"]["node_modules/@larksuiteoapi/node-sdk"]["version"],
+            "1.73.0",
+        )
 
     def test_initial_migration_contains_seven_domain_tables(self) -> None:
         text = (ROOT / "src/agent_gateway/persistence/migrations.mjs").read_text(

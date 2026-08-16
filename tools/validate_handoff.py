@@ -228,7 +228,11 @@ GATEWAY_REQUIRED_SNIPPETS = {
         "response.statusCode === 200",
     ),
     "src/agent_gateway/config.mjs": (
-        'environment.FEISHU_CONNECTION_ENABLED !== "false"',
+        '"FEISHU_CONNECTION_ENABLED"',
+        '"CONFIG_INGRESS_MODES_CONFLICT"',
+        '"FEISHU_APP_ID"',
+        '"FEISHU_APP_SECRET"',
+        "FEISHU_ROUTING_KEY",
         "MAX_CONCURRENT_CODEX_PROCESSES",
         "MAX_QUEUED_JOBS",
     ),
@@ -616,12 +620,14 @@ def main() -> int:
             failures += 1
 
     for path in ROOT.rglob("*"):
+        if "node_modules" in path.parts:
+            continue
         if path.is_file() and is_forbidden_sensitive_name(path.name):
             fail(f"forbidden sensitive filename present: {path.relative_to(ROOT)}")
             failures += 1
 
     for path in ROOT.rglob("*"):
-        if not path.is_file() or ".git" in path.parts:
+        if not path.is_file() or ".git" in path.parts or "node_modules" in path.parts:
             continue
         relative = str(path.relative_to(ROOT))
         if path.suffix == ".md" and not is_current_markdown_path(relative):

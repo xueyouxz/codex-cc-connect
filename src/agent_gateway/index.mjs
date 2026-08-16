@@ -22,6 +22,7 @@ async function main() {
     checkDatabase: () => database.checkReady(),
   });
   const runtime = await createGatewayRuntime({ config, database });
+  await runtime.start();
   const server = createGatewayServer({
     healthService,
     versionService: {
@@ -34,7 +35,7 @@ async function main() {
   server.listen(config.healthPort, "0.0.0.0", () => {
     logEvent("gateway_started", {
       healthPort: config.healthPort,
-      feishuConnectionEnabled: false,
+      feishuConnectionEnabled: config.feishu.connectionEnabled,
       databaseRevision: migration.revision,
     });
   });

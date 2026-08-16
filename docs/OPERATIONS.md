@@ -84,6 +84,35 @@ sudo -u aiagent /bin/bash -c 'set -a; . /etc/agent-gateway/operations.env; set +
 
 审核通过后的安装命令、影响、验收和回滚步骤记录在 `execution/evidence/4.7-blocker.md`，不得提前执行其中的生产切换步骤。
 
+## 阶段 5 生产准备与切换
+
+生产 runtime 安装和切换使用固定短入口，不直接粘贴多步 sudo 命令：
+
+```bash
+cd /home/zhangxueyou/codex-cc-connect
+bash scripts/prepare-stage5-production.sh --check
+bash scripts/prepare-stage5-production.sh --plan
+bash scripts/prepare-stage5-production.sh --run
+
+bash scripts/cutover-stage5-production.sh --check cutover
+bash scripts/cutover-stage5-production.sh --plan cutover
+bash scripts/cutover-stage5-production.sh --run cutover
+```
+
+`prepare-stage5-production.sh --run` 的目标是构建含飞书 SDK 的候选镜像并安装未激活配置；影响不包含启停任何生产消费者。验收包括 SDK 可导入、Compose config、受限文件权限和 systemd unit 加载。失败时从输出的 `stage5-config-<timestamp>` 受限备份恢复配置，候选镜像可保留供排查。
+
+切换前必须先完成宿主重启验收，由管理员创建 `root:aiagent 0640` 的 `/etc/agent-gateway/host-reboot.accepted`，文件唯一内容为 `HOST_REBOOT_ACCEPTED=true`。该标记只表示重启门禁已人工验收，不代替维护窗口、无待处理任务和真实飞书 smoke 的批准。
+
+`cutover-stage5-production.sh --run cutover` 会停止独立测试 stack、停止旧 `ai-agent.service`、启动新 `agent-gateway-compose.service` 并验证 loopback readiness 与单消费者状态。任一步失败会尝试停止新 Gateway 并恢复旧消费者。显式回滚入口为：
+
+```bash
+bash scripts/cutover-stage5-production.sh --check rollback
+bash scripts/cutover-stage5-production.sh --plan rollback
+bash scripts/cutover-stage5-production.sh --run rollback
+```
+
+回滚保留新 PostgreSQL、ScholarAIO 项目和 outbox 数据，不自动重放中断任务。用户检查项目状态后再使用 `/retry`。
+
 ## 日志与备份
 
 - Compose 容器日志使用 `k8s-file`，单文件达到 `20 MiB` 后轮转。

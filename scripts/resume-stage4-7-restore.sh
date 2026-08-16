@@ -64,10 +64,11 @@ sudo rm -f "$database_script"
 if sudo test -e "$RESTORE_ROOT"; then
   sudo test -d "$RESTORE_ROOT" || fail RESTORE_ROOT_NOT_DIRECTORY
   [[ $(sudo stat -c '%U:%G' "$RESTORE_ROOT") == aiagent:aiagent ]] || fail RESTORE_ROOT_OWNER_MISMATCH
-  [[ -z $(sudo find "$RESTORE_ROOT" -mindepth 1 -maxdepth 1 -print -quit) ]] || fail RESTORE_ROOT_NOT_EMPTY
-else
-  sudo install -d -o aiagent -g aiagent -m 0750 "$RESTORE_ROOT"
+  printf '%s\n' 'stage=partial_restore_cleanup'
+  sudo test "$RESTORE_ROOT" = /lv_home/ai-agent/restore-stage4-acceptance
+  sudo rm -rf --one-file-system "$RESTORE_ROOT"
 fi
+sudo install -d -o aiagent -g aiagent -m 0750 "$RESTORE_ROOT"
 sudo -u aiagent /bin/bash -c 'cd /tmp; set -a; . "$1"; set +a; export HOME=/home/aiagent XDG_RUNTIME_DIR=/run/user/$(id -u) DOCKER_HOST=unix:///run/user/$(id -u)/podman/podman.sock BACKUP_DIR="$2" RESTORE_DATABASE_NAME="$3" RESTORE_SCHOLARAIO_ROOT="$4/scholaraio" RESTORE_CODEX_HOME="$4/codex-home" RESTORE_CODEX_NPM_PREFIX="$4/codex-npm" RESTORE_CONFIG_ROOT="$4/agent-gateway" PGDATABASE="$3"; exec "$5/restore-stage3.sh" --run' bash "$OPERATIONS_ENV" "$backup_dir" "$RESTORE_DATABASE_NAME" "$RESTORE_ROOT" "$LIBEXEC"
 sudo test -d "$RESTORE_ROOT/scholaraio/data"
 sudo test -d "$RESTORE_ROOT/scholaraio/projects"

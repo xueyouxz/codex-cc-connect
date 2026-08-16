@@ -77,7 +77,12 @@ async function waitForJob(userKey, jobId, statuses, timeoutMs = 180000) {
   }, "STAGE2_ACCEPTANCE_JOB_TIMEOUT", timeoutMs);
 }
 
-async function waitForFinal(userKey, jobId, timeoutMs = 180000) {
+async function waitForFinal(
+  userKey,
+  jobId,
+  errorCode = "STAGE2_ACCEPTANCE_DELIVERY_TIMEOUT",
+  timeoutMs = 180000,
+) {
   const idempotencyKey = `job:${jobId}:final`;
   return waitFor(async () => {
     const result = await deliveries(userKey);
@@ -85,7 +90,7 @@ async function waitForFinal(userKey, jobId, timeoutMs = 180000) {
       (message) => message.idempotencyKey === idempotencyKey,
     );
     return matching.length > 0 ? matching : null;
-  }, "STAGE2_ACCEPTANCE_DELIVERY_TIMEOUT", timeoutMs);
+  }, errorCode, timeoutMs);
 }
 
 async function createConversation(userKey, eventKey) {
@@ -278,6 +283,7 @@ async function verify() {
   const recoveredOutbox = await waitForFinal(
     acceptanceState.outbox.userKey,
     acceptanceState.outbox.jobId,
+    "STAGE2_OUTBOX_RECOVERY_DELIVERY_TIMEOUT",
   );
   if (
     recoveredOutbox.length !== 1 ||
@@ -299,7 +305,11 @@ async function verify() {
     if (recovered.current.errorCode !== "JOB_INTERRUPTED") {
       throw new Error("STAGE2_RUNNING_RECOVERY_STATE_INVALID");
     }
-    const final = await waitForFinal(running.userKey, running.jobId);
+    const final = await waitForFinal(
+      running.userKey,
+      running.jobId,
+      "STAGE2_RUNNING_RECOVERY_DELIVERY_TIMEOUT",
+    );
     if (
       final.length !== 1 ||
       final[0].body !== "任务因服务中断而处于不确定状态。任务可能已经修改项目文件，请检查项目后使用 /retry。"
@@ -314,7 +324,11 @@ async function verify() {
     if (completed.current.errorCode) {
       throw new Error("STAGE2_QUEUED_RECOVERY_STATE_INVALID");
     }
-    const final = await waitForFinal(queued.userKey, queued.jobId);
+    const final = await waitForFinal(
+      queued.userKey,
+      queued.jobId,
+      "STAGE2_QUEUED_RECOVERY_DELIVERY_TIMEOUT",
+    );
     if (
       final.length !== 1 ||
       !String(final[0].body).includes(queued.marker)

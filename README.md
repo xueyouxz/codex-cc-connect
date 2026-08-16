@@ -2,7 +2,7 @@
 
 本仓库用于在目标服务器实现和部署飞书多用户 Codex Gateway。
 
-当前状态：阶段 4 非重启 acceptance 已通过，初始容量冻结为 `2/20`，宿主重启延期。当前进入阶段 5 `L3 strict`；Provider credential 持久化和真实 Provider smoke 已通过，`aiagent` rootless runtime 已升级到 Podman `4.6.2`、Netavark `1.3.0` 和 Aardvark DNS `1.6.0`，独立 Compose 网络契约验收通过。任务 `5.1` 仅剩用户明确延期的宿主重启维护窗口，因此生产切换仍保持 `NO-GO`。
+当前状态：阶段 5 `L3 strict` 的 `5.1` 至 `5.4` 已完成，初始容量为 `2/20`；生产飞书配置、sender、routing codec、长连接生命周期、官方 SDK 依赖以及切换/回滚入口已接线并通过静态验收。当前任务为 `5.5`；候选改动尚未提交和重新冻结，宿主重启门禁、受限生产配置安装及真实飞书 smoke 尚未执行，因此生产切换保持 `NO-GO`。
 
 ## 阅读顺序
 

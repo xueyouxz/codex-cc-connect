@@ -14,7 +14,7 @@
 
 任务 `2.6` 使用 `validate-stage2-flow.sh` 完成自动化基线。`--check` 和 `--dry-run` 不连接 Gateway；`--run` 只连接 `STAGE2_GATEWAY_URL` 指定的 loopback 测试端口，模拟三个内部测试用户验证业务归属独立的项目、Codex 执行、最终回复和取消。其他用户 project ID、同一 conversation 单进程、重试以及 Gateway 重启后的 queued、running 和 outbox 行为继续补入 acceptance 自动化，不作为每次 quick 的前置条件。输出只包含 PASS/错误码，不输出用户键、消息正文、内部 ID 或模型原始响应。
 
-任务 `2.6` 使用 `build-stage2-test-gateway.sh --run` 把当前源码复制到 `aiagent` 可读的固定临时上下文并离线构建 `localhost/agent-gateway:stage2-current`，使用 `rebuild-stage2-test-stack.sh --run` 重建测试 stack，网络定位使用 `diagnose-stage2-test-stack.sh --run`。Podman 3.4 internal CNI 网络没有 `dnsname` 时，使用 `fix-stage2-test-database-host.sh --run` 把受限测试配置更新为 PostgreSQL 当前 control 网络地址；使用 `fix-stage2-test-provider-bridge.sh --run` 启用阶段 1 已验收的 loopback Provider bridge。两项兼容修复只适用于独立测试 stack。后续把这些入口合并为 quick/acceptance 统一入口。测试流程以 `aiagent` 的 Bash 启动子流程，并在子流程内部先切换到 `/tmp` 再设置运行环境，避免维护者 Home 的不可遍历权限。
+任务 `2.6` 使用 `build-stage2-test-gateway.sh --run` 把当前源码复制到 `aiagent` 可读的固定临时上下文并离线构建 `localhost/agent-gateway:stage2-current`，使用 `rebuild-stage2-test-stack.sh --run` 重建测试 stack，网络定位使用 `diagnose-stage2-test-stack.sh --run`。阶段 5 起重建入口要求 Podman Netavark backend，Compose 直接创建 internal `control` 和 `egress` 网络，数据库主机恢复为服务名 `postgres`，不再预建 external CNI 网络或手工替换默认路由。`fix-stage2-test-database-host.sh` 仅保留为阶段 1 至阶段 4 历史 CNI 诊断入口。测试流程以 `aiagent` 的 Bash 启动子流程，并在子流程内部先切换到 `/tmp` 再设置运行环境，避免维护者 Home 的不可遍历权限。
 
 阶段 `2.6` 完整验收使用 `accept-stage2.sh --run`。该入口一次完成当前源码冷构建、revision `004` quick、三用户真实 Codex、项目归属、入站幂等、单 conversation 单进程、全局进程和队列上限、失败 outbox、Gateway 重启、queued/running 恢复、唯一最终投递、日志脱敏和生产消费者状态检查；成功后恢复测试队列上限和投递重试间隔。
 
@@ -31,6 +31,12 @@
 阶段 `4.4` 使用 `validate-stage4-capacity.sh`。runner 通过 loopback 测试入口为多个固定测试用户创建项目，按 round-robin 顺序提交长短混合任务，轮询 durable job 状态，并结合 `/metrics` 生成不含用户键、prompt、正文和项目内容的 JSON 报告。每个测试用户至少有一个 completed job，否则公平性验收失败。
 
 阶段 `4.6` 使用 `stack.sh` 作为 Compose 运维 wrapper，强制校验精确 project、loopback 健康地址和可选飞书连接模式，并为 `up/down/restart/status/health/config` 提供 `--check`、`--plan`、`--run`。`compose-pg-dump.sh` 在 PostgreSQL 容器内生成 custom dump，供每日备份 timer 使用，不把数据库密码放入运维变量。systemd、日志轮转和责任清单模板位于 `deploy/systemd/`、`deploy/logrotate/` 和 `docs/OPERATIONS.md`；宿主安装留给 `4.7` 管理员演练。
+
+阶段 `5.3` 复用 `run-stage4-7-no-reboot.sh --run` 执行非飞书切换前场景验收。入口先调用 Netavark 版 `rebuild-stage2-test-stack.sh`，把旧 CNI override 迁移为空 override、恢复 `DATABASE_HOST=postgres` 并重建独立测试 stack，然后依次验证 systemd health、Codex 更新失败版本保持、磁盘失败、真实备份恢复、阶段 2/3 多用户多项目和重启恢复 acceptance。宿主重启仍不在该入口中执行。
+
+如果 `5.3` 已通过真实备份恢复，但在阶段 2/3 acceptance 失败，使用 `resume-stage5-3-acceptance.sh` 从冷构建、disposable 数据库 reset 和 restart recovery 继续，不重复生成或恢复大备份。成功后入口确认队列上限和 delivery retry 恢复，并再次检查生产消费者未变化。
+
+任务 `5.4` 使用 `prepare-gateway-node-dependencies.sh` 固定并检查飞书官方 Node SDK `1.73.0`，生产镜像从已校验的本地 `node_modules` 离线复制依赖，不在 Podman build 中访问 registry。`prepare-stage5-production.sh --check/--plan/--run` 构建 `stage5-candidate` 镜像并安装不激活的生产 Compose、受限 env、运维脚本和 systemd unit；`--run` 只提示输入真实飞书 App ID/Secret，不启动新 Gateway、不停止 `ai-agent.service`。`cutover-stage5-production.sh` 固化单消费者切换和回滚，只有 root 管理的 `/etc/agent-gateway/host-reboot.accepted` 明确包含 `HOST_REBOOT_ACCEPTED=true` 才允许继续；真实飞书 smoke 仍由任务 `5.5` 的管理员在维护窗口执行。
 
 ## 开发模式
 

@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import test from "node:test";
 
 import { DeliveryService } from "../../src/agent_gateway/delivery/deliveryService.mjs";
+import { PostgresOutboxStore } from "../../src/agent_gateway/delivery/outboxStore.mjs";
 import { createFeishuSender } from "../../src/agent_gateway/feishu/feishuSender.mjs";
 import { createRoutingCodec } from "../../src/agent_gateway/feishu/routingCodec.mjs";
 
@@ -81,6 +82,25 @@ test("failed final delivery remains retryable", async () => {
   await delivery.flush();
   assert.equal(outboxStore.messages[0].status, "sent");
   assert.equal(attempts, 2);
+});
+
+test("startup recovery immediately releases every unsent outbox message", async () => {
+  const queries = [];
+  const store = new PostgresOutboxStore({
+    async query(sql) {
+      queries.push(sql);
+      return { rows: [] };
+    },
+  });
+
+  await store.recoverInterrupted();
+
+  assert.equal(queries.length, 1);
+  assert.match(queries[0], /WHERE status IN \('pending', 'failed', 'sending'\)/);
+  assert.match(queries[0], /available_at = now\(\)/);
+  assert.match(queries[0], /WHEN status = 'sending' THEN 'failed'/);
+  assert.match(queries[0], /WHEN status = 'sending' THEN 'DELIVERY_INTERRUPTED'/);
+  assert.match(queries[0], /ELSE last_error_code/);
 });
 
 test("delivery attaches final job and conversation responses", async () => {

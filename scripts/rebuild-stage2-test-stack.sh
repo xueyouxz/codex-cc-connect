@@ -4,6 +4,7 @@ set -Eeuo pipefail
 STACK_ENV=/etc/agent-gateway/stack-test.env
 COMPOSE_FILE=/etc/agent-gateway/compose.yaml
 OVERRIDE=/lv_home/ai-agent/build/stage2-podman34.override.yaml
+GATEWAY_ENV=/etc/agent-gateway/gateway-test.env
 BACKUP=/lv_home/ai-agent/backups/stage2-before-19cab36/postgres-stage2.dump
 IMAGE=localhost/agent-gateway:stage2-current
 MAX_OUTPUT_BYTES=${MAX_OUTPUT_BYTES:-12000}
@@ -85,6 +86,23 @@ run_limited sudo -n chown aiagent:aiagent \
   /lv_home/ai-agent/backups/stage2-before-19cab36
 run_limited sudo -n chmod 0750 \
   /lv_home/ai-agent/backups/stage2-before-19cab36
+
+gateway_env_temp=$(mktemp)
+trap 'rm -f "$gateway_env_temp"' EXIT
+sudo -n awk '
+BEGIN { replaced = 0 }
+/^DATABASE_HOST=/ {
+  print "DATABASE_HOST=postgres"
+  replaced = 1
+  next
+}
+{ print }
+END {
+  if (!replaced) print "DATABASE_HOST=postgres"
+}
+' "$GATEWAY_ENV" >"$gateway_env_temp"
+sudo -n install --owner=root --group=aiagent --mode=0640 \
+  "$gateway_env_temp" "$GATEWAY_ENV"
 
 run_as_aiagent <<'AIAGENT'
 set -Eeuo pipefail
@@ -176,15 +194,7 @@ wait_healthy() {
   )
 }
 
-cat >"$OVERRIDE" <<'YAML'
-networks:
-  control:
-    external: true
-    name: codex-cc-connect-test_control
-  egress:
-    external: true
-    name: codex-cc-connect-test_egress
-YAML
+printf '{}\n' >"$OVERRIDE"
 
 test "$(id -un)" = aiagent
 test -r "$STACK_ENV"
@@ -194,14 +204,14 @@ grep -Eq '^POSTGRES_DATA_ROOT=/lv_home/ai-agent/postgres-test$' "$STACK_ENV"
 grep -Eq '^GATEWAY_HEALTH_PORT=18080$' "$STACK_ENV"
 podman image exists "$IMAGE"
 podman image exists docker.io/library/postgres:17
-podman network exists codex-cc-connect-test_control
-podman network exists codex-cc-connect-test_egress
+test "$(podman info --format '{{.Host.NetworkBackend}}')" = netavark
 
 GATEWAY_ENV_FILE=$(sed -n 's/^GATEWAY_ENV_FILE=//p' "$STACK_ENV" | head -n 1)
 test -n "$GATEWAY_ENV_FILE"
 test -r "$GATEWAY_ENV_FILE"
 grep -Eq '^DATABASE_PASSWORD=.+$' "$GATEWAY_ENV_FILE"
 ! grep -Eq '^DATABASE_PASSWORD=(replace-me)?$' "$GATEWAY_ENV_FILE"
+grep -Eq '^DATABASE_HOST=postgres$' "$GATEWAY_ENV_FILE"
 grep -Eq '^TEST_INGRESS_ENABLED=true$' "$GATEWAY_ENV_FILE"
 grep -Eq '^FEISHU_CONNECTION_ENABLED=false$' "$GATEWAY_ENV_FILE"
 grep -Eq '^CODEX_PROVIDER_BRIDGE_ENABLED=true$' "$GATEWAY_ENV_FILE"
@@ -249,15 +259,14 @@ wait_healthy "$GATEWAY_ID" agent-gateway
 GATEWAY_PID=$(podman inspect -f '{{.State.Pid}}' "$GATEWAY_ID")
 ROUTE_OUTPUT=$(podman unshare nsenter -t "$GATEWAY_PID" -n -- /usr/sbin/ip route show default)
 printf '%s\n' "$ROUTE_OUTPUT"
-
-if grep -q '^default via 10\.253\.61\.1 dev eth0' <<<"$ROUTE_OUTPUT"; then
-  run_limited podman unshare \
-    nsenter -t "$GATEWAY_PID" -n -- \
-    /usr/sbin/ip route replace default via 10.89.0.1 dev eth1
-elif ! grep -q '^default via 10\.89\.0\.1 dev eth1' <<<"$ROUTE_OUTPUT"; then
-  printf '%s\n' 'unexpected default route; stopping before Provider traffic' >&2
+if [[ $(grep -c '^default ' <<<"$ROUTE_OUTPUT") -ne 1 ]]; then
+  printf '%s\n' 'unexpected default route count; stopping before Provider traffic' >&2
   exit 1
 fi
+test "$(podman network inspect -f '{{.Internal}}' codex-cc-connect-test_control)" = true
+test "$(podman network inspect -f '{{.Internal}}' codex-cc-connect-test_egress)" = false
+podman network inspect codex-cc-connect-test_control | \
+  grep -Eq '"dns_enabled"[[:space:]]*:[[:space:]]*true|"DNSEnabled"[[:space:]]*:[[:space:]]*true'
 
 run_limited curl --fail --silent --show-error \
   http://127.0.0.1:18080/health/live

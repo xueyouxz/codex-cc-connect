@@ -119,6 +119,9 @@ sudo systemctl daemon-reload
 sudo systemd-analyze verify "$unit_tmp"/*.service "$unit_tmp"/*.timer
 sudo logrotate --debug --state /tmp/stage4-logrotate.state /etc/logrotate.d/agent-gateway-stage4-test >/tmp/stage4-logrotate-debug.log 2>&1
 
+printf '%s\n' 'stage=netavark_test_stack_migration'
+bash scripts/rebuild-stage2-test-stack.sh --run
+
 printf '%s\n' 'stage=systemd_health_probe'
 sudo systemctl start "$UNIT_PREFIX-health.service"
 [[ $(sudo systemctl show "$UNIT_PREFIX-health.service" -p Result --value) == success ]] || fail SYSTEMD_HEALTH_PROBE_FAILED

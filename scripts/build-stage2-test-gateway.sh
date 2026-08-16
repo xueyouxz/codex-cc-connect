@@ -12,6 +12,7 @@ if [[ $(id -un) != zhangxueyou ]]; then
 fi
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+bash "$ROOT/scripts/prepare-gateway-node-dependencies.sh" --check >/dev/null
 BUILD_ROOT=/lv_home/ai-agent/build/agent-gateway-stage2-current
 STACK_ENV=/etc/agent-gateway/stack-test.env
 IMAGE=localhost/agent-gateway:stage2-current
@@ -21,6 +22,8 @@ trap 'rm -f "$archive" "$stack_temp"' EXIT
 
 tar -C "$ROOT" -cf "$archive" \
   package.json \
+  package-lock.json \
+  node_modules \
   src/agent_gateway \
   containers/gateway.Containerfile \
   containers/gateway/gateway-healthcheck \

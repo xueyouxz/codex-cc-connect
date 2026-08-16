@@ -3,8 +3,12 @@ import test from "node:test";
 
 import { FeishuAdapter, FeishuLongConnection } from "../../src/agent_gateway/feishu/feishuAdapter.mjs";
 import { normalizePrivateTextEvent } from "../../src/agent_gateway/feishu/feishuEvents.mjs";
+import { createFeishuRuntime } from "../../src/agent_gateway/feishu/feishuRuntime.mjs";
 import { PostgresInboundEventStore } from "../../src/agent_gateway/feishu/inboundEventStore.mjs";
-import { createFeishuSdkConnector } from "../../src/agent_gateway/feishu/sdkConnector.mjs";
+import {
+  createFeishuSdkClient,
+  createFeishuSdkConnector,
+} from "../../src/agent_gateway/feishu/sdkConnector.mjs";
 
 function envelope(overrides = {}) {
   return {
@@ -144,4 +148,81 @@ test("long connection and SDK connector remain injectable", async () => {
   });
   await sdkConnector.start(() => undefined);
   assert.equal(typeof registered["im.message.receive_v1"], "function");
+});
+
+test("production Feishu runtime wires inbound, sender and shutdown", async () => {
+  const registered = {};
+  const submissions = [];
+  const sent = [];
+  let connectionClosed = false;
+  const sdk = {
+    Client: class {
+      im = {
+        message: {
+          create: async (message) => {
+            sent.push(message);
+            return { code: 0 };
+          },
+        },
+      };
+    },
+    EventDispatcher: class {
+      register(handlers) {
+        Object.assign(registered, handlers);
+        return this;
+      }
+    },
+    WSClient: class {
+      async start() {}
+      close() { connectionClosed = true; }
+    },
+  };
+  const runtime = await createFeishuRuntime({
+    config: {
+      appId: "app-id",
+      appSecret: "app-secret",
+      routingKey: Buffer.alloc(32, 9).toString("base64"),
+    },
+    inboundEventStore: {
+      receive: async () => ({ accepted: true, eventId: "inbound-one" }),
+      markProcessed: async () => undefined,
+      markFailed: async () => undefined,
+    },
+    eventProcessor: async (event) => submissions.push(event),
+    loadSdk: async () => sdk,
+  });
+
+  await runtime.start();
+  const accepted = await registered["im.message.receive_v1"](envelope());
+  assert.equal(accepted.status, "accepted");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(submissions[0].inboundEventId, "inbound-one");
+  assert.notEqual(submissions[0].destinationRef, "external-user-one");
+
+  await runtime.sender.send({
+    destinationRef: submissions[0].destinationRef,
+    body: "done",
+    idempotencyKey: "event:one:final",
+  });
+  assert.equal(sent[0].data.receive_id, "external-user-one");
+  await runtime.stop();
+  assert.equal(connectionClosed, true);
+});
+
+test("SDK factories expose stable failures", async () => {
+  await assert.rejects(
+    () => createFeishuSdkClient({ loadSdk: async () => ({}) }),
+    (error) => error.errorCode === "FEISHU_SDK_INVALID",
+  );
+  await assert.rejects(
+    () => createFeishuSdkConnector({
+      appId: "app-id",
+      appSecret: "app-secret",
+      loadSdk: async () => ({
+        EventDispatcher: class { register() { return this; } },
+        WSClient: class { async start() { throw new Error("failed"); } },
+      }),
+    }).start(() => undefined),
+    (error) => error.errorCode === "FEISHU_CONNECTION_START_FAILED",
+  );
 });
