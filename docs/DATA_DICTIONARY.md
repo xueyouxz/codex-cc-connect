@@ -1,8 +1,8 @@
 # Agent Gateway 数据字典
 
-日期：2026-08-16
+日期：2026-08-17
 
-数据库 revision：`004`
+数据库 revision：`005`
 
 ## 数据分类
 
@@ -23,15 +23,21 @@
 | `id` | bigint | 内部自增事件 ID |
 | `event_key` | text unique | 飞书事件的不可重复内部键 |
 | `event_type` | text | 标准化事件类型 |
-| `status` | text | `received`、`processed` 或 `failed` |
+| `status` | text | `received`、`processing`、`processed`、`failed` 或 `dead_letter` |
 | `error_code` | text nullable | 稳定错误码，不保存原始异常正文 |
 | `payload` | jsonb | 处理恢复所需的受限标准化 payload |
 | `duplicate_count` | integer | 重复事件累计次数 |
+| `attempts` | integer | 已认领处理次数；达到上限后进入 `dead_letter` |
+| `available_at` | timestamptz | 失败退避后允许再次 claim 的时间 |
+| `claimed_at` | timestamptz nullable | 当前处理租约开始时间 |
 | `received_at` | timestamptz | 首次接收时间 |
 | `last_seen_at` | timestamptz | 最近一次重复接收时间 |
+| `updated_at` | timestamptz | 最近状态更新时间 |
 | `processed_at` | timestamptz nullable | 完成处理时间 |
 
 保留要求：`payload` 可能包含受限路由信息，不进入普通日志或 evidence。
+
+恢复语义：启动时把中断的 `processing` 转为可重试 `failed` 或 `dead_letter`；重复投递只认领 `received`、退避到期的 `failed` 或租约过期的 `processing`。
 
 ## `users`
 

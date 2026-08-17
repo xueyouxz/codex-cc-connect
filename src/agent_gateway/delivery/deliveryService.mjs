@@ -10,32 +10,11 @@ export class DeliveryService {
 
   attach(runManager) {
     runManager.on("progress", (event) => this.publishProgress(event));
-    runManager.on("finished", (event) => {
-      this.queueFinal({
-        jobId: event.job.id,
-        destinationHash: event.job.destinationHash,
-        destinationRef: event.job.destinationRef,
-        body: finalBody(event),
-        idempotencyKey: `job:${event.job.id}:final`,
-      }).catch(() => undefined);
-    });
-    runManager.on("accepted", (event) => {
-      if (event.type === "command_result") {
-        this.queueFinal({
-          destinationHash: event.destinationHash,
-          destinationRef: event.destinationRef,
-          body: event.body,
-          idempotencyKey: `event:${event.inboundEventId}:command-result`,
-        }).catch(() => undefined);
-        return;
+    runManager.on("outbox_ready", (event) => {
+      if (event.jobId) {
+        this.clearProgress(event.jobId);
       }
-      if (event.type !== "conversation_created") return;
-      this.queueFinal({
-        destinationHash: event.destinationHash,
-        destinationRef: event.destinationRef,
-        body: `已创建项目 ${event.project.id} 和会话 ${event.conversation.id}`,
-        idempotencyKey: `event:${event.inboundEventId}:conversation-created`,
-      }).catch(() => undefined);
+      this.flush().catch(() => this.scheduleRetry());
     });
   }
 
@@ -116,20 +95,4 @@ export class DeliveryService {
     }, this.retryDelaySeconds * 1000);
     this.retryTimer.unref?.();
   }
-}
-
-function finalBody(event) {
-  if (event.status === "completed") {
-    return event.result?.trim() || "任务已完成。";
-  }
-  if (event.status === "canceled") {
-    return "任务已取消。";
-  }
-  if (event.status === "uncertain") {
-    return "任务因服务中断而处于不确定状态。任务可能已经修改项目文件，请检查项目后使用 /retry。";
-  }
-  if (event.errorCode === "JOB_TIMEOUT") {
-    return "任务超时失败。请检查项目状态后决定是否使用 /retry。";
-  }
-  return "任务执行失败。请使用 /status 查看状态，并在检查项目文件后决定是否使用 /retry。";
 }

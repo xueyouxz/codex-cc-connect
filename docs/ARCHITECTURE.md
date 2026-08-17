@@ -4,7 +4,7 @@
 
 状态：当前实施基线
 
-> 产品约束见 [REQUIREMENTS.md](REQUIREMENTS.md)，ScholarAIO 目录和 workspace 映射见 [SCHOLARAIO_INTEGRATION.md](SCHOLARAIO_INTEGRATION.md)，执行顺序见 [MVP 计划](../plans/feishu-multi-user-agent-mvp.md)。
+> 产品约束见 [REQUIREMENTS.md](REQUIREMENTS.md)，ScholarAIO 目录和 workspace 映射见 [SCHOLARAIO_INTEGRATION.md](SCHOLARAIO_INTEGRATION.md)，当前执行顺序见 [MVP 后清理计划](../plans/post-mvp-cleanup-plan.md)。文中的历史阶段说明将在任务 `DOC-1` 中移除。
 
 ## 1. 运行视图
 

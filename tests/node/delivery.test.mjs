@@ -103,7 +103,7 @@ test("startup recovery immediately releases every unsent outbox message", async 
   assert.match(queries[0], /ELSE last_error_code/);
 });
 
-test("delivery attaches final job and conversation responses", async () => {
+test("delivery flushes job and command outbox after durable commit", async () => {
   const manager = new EventEmitter();
   const outboxStore = new MemoryOutboxStore();
   const delivery = new DeliveryService({
@@ -112,24 +112,27 @@ test("delivery attaches final job and conversation responses", async () => {
     progressIntervalMs: 1,
   });
   delivery.attach(manager);
-  manager.emit("finished", {
-    job: { id: "job-one", destinationHash: "hash-one", destinationRef: "ref-one" },
-    status: "completed",
-    result: "answer",
-  });
-  manager.emit("accepted", {
-    type: "conversation_created",
-    inboundEventId: "event-one",
+  await outboxStore.enqueue({
+    jobId: "job-one",
     destinationHash: "hash-one",
     destinationRef: "ref-one",
-    project: { id: "project-one" },
-    conversation: { id: "conversation-one" },
+    body: "answer",
+    idempotencyKey: "job:job-one:final",
   });
+  await outboxStore.enqueue({
+    destinationHash: "hash-one",
+    destinationRef: "ref-one",
+    body: "command answer",
+    idempotencyKey: "event:event-one:command-result",
+  });
+  manager.emit("outbox_ready", { jobId: "job-one" });
+  manager.emit("outbox_ready", { inboundEventId: "event-one" });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(outboxStore.messages.length, 2);
+  assert.deepEqual(outboxStore.messages.map((message) => message.status), ["sent", "sent"]);
 });
 
-test("command results use event-scoped durable delivery", async () => {
+test("legacy terminal events do not create non-durable outbox messages", async () => {
   const manager = new EventEmitter();
   const outboxStore = new MemoryOutboxStore();
   const delivery = new DeliveryService({
@@ -146,8 +149,7 @@ test("command results use event-scoped durable delivery", async () => {
   });
   await new Promise((resolve) => setImmediate(resolve));
 
-  assert.equal(outboxStore.messages[0].idempotencyKey, "event:event-command:command-result");
-  assert.equal(outboxStore.messages[0].body, "命令已完成。");
+  assert.equal(outboxStore.messages.length, 0);
 });
 
 test("Feishu sender decodes routing reference only at send time", async () => {

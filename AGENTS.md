@@ -10,10 +10,13 @@
 2. `docs/REQUIREMENTS.md`
 3. `docs/SCHOLARAIO_INTEGRATION.md`
 4. `execution/status.yaml`
-5. `plans/feishu-multi-user-agent-mvp.md`
-6. `docs/ARCHITECTURE.md`
-7. `docs/SERVER_REVALIDATION.md`
-8. 当前任务直接引用的配置、代码和证据
+5. `plans/post-mvp-cleanup-plan.md`
+6. `plans/post-mvp-cleanup-checklist.md`
+7. `docs/ARCHITECTURE.md`
+8. `docs/DEVELOPMENT_WORKFLOW.md`
+9. 当前任务直接引用的配置、代码和证据
+
+`plans/feishu-multi-user-agent-mvp.md`、`docs/SERVER_REVALIDATION.md` 和原始 MVP evidence 是历史输入，只在当前任务明确引用时读取。
 
 ## 运行身份
 
@@ -38,7 +41,7 @@
 - `L1`：独立测试 Compose、专用测试数据库和专用测试项目。默认使用快速模式，可直接重建、迁移、重启和清理 disposable 数据。
 - `L2`：共享测试数据、需要保留的迁移数据和宿主运行时变更。只对不可逆操作要求针对性备份和人工确认。
 - `L3`：生产服务、生产飞书 App、真实用户数据、共享论文库和生产配置。保持完整审批、备份、验收和回滚要求。
-- 阶段 0 至阶段 4 默认按 `L1` 执行；涉及宿主 Podman、systemd、挂载、共享数据或真实配置时提升到 `L2`；阶段 5 生产切换按 `L3` 执行。
+- 清理计划中的本地文档、源码和静态检查默认按 `L0` 执行；disposable PostgreSQL、Compose 和恢复验收按 `L1` 执行；宿主 Podman、systemd、挂载、共享数据或真实配置按 `L2` 执行；生产升级和切换按 `L3` 执行。
 - 快速模式只保留阻止越界和影响生产的检查。阶段完整验收和生产发布前再运行全量检查。
 
 ## 需要人工管理员操作
@@ -57,10 +60,10 @@ Codex 在当前 conversation 绑定项目内的文件操作是产品能力。
 
 ## 当前服务保护
 
-- `ai-agent.service` 是当前 cc-connect 生产消费者。
+- `agent-gateway-compose.service` 是当前生产消费者；旧 `ai-agent.service` 保持 inactive/disabled，作为已验证回滚入口。
 - 开发和验收使用非飞书测试入口、测试数据库和独立测试 Compose project。
-- 阶段 5 前新 Gateway 不连接生产 App。
-- 切换时先停止当前消费者，再启动新 Gateway；回滚时恢复当前消费者。
+- 清理、重构和新服务器验收不连接或修改生产飞书 App。
+- 生产升级必须作为独立 `L3` 任务审批；切换时先停止当前消费者，再启动新 Gateway，回滚时恢复当前消费者。
 
 ## ScholarAIO 项目模型
 
@@ -90,8 +93,8 @@ Codex 在当前 conversation 绑定项目内的文件操作是产品能力。
 - 真实 env、密钥、飞书标识、消息正文和原始日志不进入 Git。
 - 扫描泄漏时只输出文件路径和规则名。
 - 普通日志只保存事件 ID、内部 user/project/job ID、状态、耗时和错误码。
-- 一次只推进 `execution/status.yaml` 中的一个阶段目标；该目标内可以连续处理实现、测试、诊断和文档子步骤。
-- `L0`、`L1` 的普通开发迭代只记录关键失败和下一动作；阶段验收完成时写入 `execution/evidence/<task-id>.md` 并更新状态。
+- 一次只推进 `execution/status.yaml` 中的一个当前任务；该任务内可以连续处理实现、测试、诊断和文档子步骤。
+- `L0`、`L1` 的普通开发迭代只记录关键失败和下一动作；清理任务验收完成时写入 `execution/evidence/cleanup/<task-id>.md` 并更新状态。
 
 ## Compose 与脚本
 

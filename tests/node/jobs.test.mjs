@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import test from "node:test";
 
+import { PostgresJobStore } from "../../src/agent_gateway/jobs/jobStore.mjs";
 import { RunManager } from "../../src/agent_gateway/jobs/runManager.mjs";
 
 class MemoryJobStore {
@@ -112,6 +113,58 @@ test("global process limit queues the second conversation", async () => {
   assert.equal(processManager.sent.length, 2);
   processManager.emit("event", { conversationId: "conversation-project-2", type: "turn_completed", status: "completed" });
   await new Promise((resolve) => setImmediate(resolve));
+});
+
+test("concurrent submit never claims beyond the global process limit", async () => {
+  const { manager, processManager, jobStore } = managerFixture({
+    maxConcurrentProcesses: 2,
+  });
+
+  await Promise.all(
+    Array.from({ length: 8 }, (_, index) => manager.submit({
+      inboundEventId: `event-concurrent-${index}`,
+      externalIdentityHash: `user-concurrent-${index}`,
+      text: `task ${index}`,
+    })),
+  );
+
+  assert.equal(processManager.activeCount(), 2);
+  assert.equal(jobStore.jobs.filter((job) => job.status === "running").length, 2);
+  assert.equal(jobStore.jobs.filter((job) => job.status === "queued").length, 6);
+});
+
+test("process open failure releases capacity and continues dispatch", async () => {
+  const { manager, processManager, jobStore } = managerFixture({
+    maxConcurrentProcesses: 1,
+  });
+  const open = processManager.open.bind(processManager);
+  let failNextOpen = true;
+  processManager.open = async (input) => {
+    if (failNextOpen) {
+      failNextOpen = false;
+      throw Object.assign(new Error("open failed"), {
+        errorCode: "CODEX_OPEN_FAILED",
+      });
+    }
+    return open(input);
+  };
+
+  await Promise.all([
+    manager.submit({
+      inboundEventId: "event-open-failure",
+      externalIdentityHash: "user-open-failure",
+      text: "first",
+    }),
+    manager.submit({
+      inboundEventId: "event-open-success",
+      externalIdentityHash: "user-open-success",
+      text: "second",
+    }),
+  ]);
+
+  assert.equal(jobStore.jobs.filter((job) => job.status === "failed").length, 1);
+  assert.equal(jobStore.jobs.filter((job) => job.status === "running").length, 1);
+  assert.equal(processManager.activeCount(), 1);
 });
 
 test("cancel and timeout produce explicit terminal errors", async () => {
@@ -226,4 +279,55 @@ test("recovery emits interrupted running jobs for final delivery", async () => {
     status: "uncertain",
     errorCode: "JOB_INTERRUPTED",
   }]);
+});
+
+test("job terminal state and final outbox commit in one transaction", async () => {
+  const operations = [];
+  const connection = {
+    async query(sql) {
+      if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") {
+        operations.push(sql);
+      } else if (sql.includes("SELECT status FROM jobs")) {
+        operations.push("select-job");
+        return { rows: [{ status: "running" }] };
+      } else if (sql.includes("UPDATE jobs")) {
+        operations.push("update-job");
+      } else if (sql.includes("INSERT INTO job_history")) {
+        operations.push("insert-history");
+      }
+      return { rows: [] };
+    },
+  };
+  const store = new PostgresJobStore(
+    { withConnection: async (operation) => operation(connection) },
+    () => "job-unused",
+    {
+      outboxStore: {
+        async enqueueWithConnection(receivedConnection, message) {
+          assert.equal(receivedConnection, connection);
+          operations.push(`insert-outbox:${message.idempotencyKey}`);
+        },
+      },
+    },
+  );
+
+  await store.finish("job-one", "completed", {
+    result: "answer",
+    outbox: {
+      jobId: "job-one",
+      destinationHash: "hash-one",
+      destinationRef: "ref-one",
+      body: "answer",
+      idempotencyKey: "job:job-one:final",
+    },
+  });
+
+  assert.deepEqual(operations, [
+    "BEGIN",
+    "select-job",
+    "update-job",
+    "insert-history",
+    "insert-outbox:job:job-one:final",
+    "COMMIT",
+  ]);
 });

@@ -2,7 +2,7 @@
 
 实施前同时阅读 `docs/LESSONS_LEARNED.md`。其中记录了目标服务器上已经实际发生的 cwd、rootless Podman socket、CNI 路由、临时文件属主、备份恢复和验收误判问题；后续脚本不得重新引入这些模式。
 
-本文定义阶段 0 至阶段 4 的默认开发方式。目标是在不影响生产消费者、真实用户数据、共享论文库和真实密钥的前提下，缩短代码修改到真实 Gateway 验证的反馈时间。
+本文定义本地源码和独立测试环境的默认开发方式。历史阶段编号只用于说明已完成 MVP 的测试入口；当前任务和验收顺序以 `plans/post-mvp-cleanup-plan.md` 和 `execution/status.yaml` 为准。
 
 ## 1. 保护等级
 
@@ -13,7 +13,7 @@
 | `L2` | 共享测试数据、需要保留的迁移数据、宿主运行时变更 | 针对不可逆操作执行检查、备份和人工确认 |
 | `L3` | 生产服务、生产飞书 App、真实用户数据和生产配置 | 完整审批、备份、验收和回滚 |
 
-阶段 0 至阶段 4 默认使用 `L1`。涉及 Podman 安装或升级、systemd、挂载、共享数据或真实配置时提升到 `L2`。阶段 5 生产切换使用 `L3`。
+本地文档、源码和静态检查默认使用 `L0`；独立测试 Compose 和 disposable 数据使用 `L1`。涉及 Podman 安装或升级、systemd、挂载、共享数据或真实配置时提升到 `L2`。生产升级和切换使用 `L3`。
 
 ## 2. 不可放松的边界
 
@@ -80,12 +80,11 @@
 - 阶段验收 evidence 记录 commit、镜像 ID、版本、database revision、命令退出码和结论。
 - 不记录密钥、外部用户标识、消息正文、项目内容和 Codex 原始 transcript。
 
-## 8. 当前任务 2.6
+## 8. 当前任务
 
-任务 `2.6` 使用 `L1 fast` 推进：
+当前唯一任务是 `REL-1`，使用 `L1 fast`：
 
-1. 冷构建包含 Provider bridge 和阶段 2 代码的 Gateway 镜像。
-2. 使用独立测试数据库应用 revision `002` 至 `004`。
-3. 启用 `TEST_INGRESS_ENABLED=true`，保持飞书连接关闭。
-4. 先运行 quick smoke，再运行三用户、归属、单进程、队列、取消、重启和 outbox acceptance。
-5. quick 失败时保留测试 stack；全部通过后一次性生成 `2.6` evidence。
+1. 先增加入站事件持久化后崩溃、失败重试和 dead-letter 测试。
+2. 增加新的 migration，不改写 revision `001` 至 `004`。
+3. 实现 claim、租约、退避、最大尝试次数和启动恢复。
+4. quick 通过后在 disposable PostgreSQL 运行空库升级、幂等 migration 和重复投递 acceptance。

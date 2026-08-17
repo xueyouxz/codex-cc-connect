@@ -1,9 +1,18 @@
+import { DurableInboundProcessor } from "../ingress/durableInboundProcessor.mjs";
 import { normalizePrivateTextEvent } from "./feishuEvents.mjs";
 
 export class FeishuAdapter {
-  constructor({ inboundEventStore, eventProcessor, routingCodec = null, schedule = queueMicrotask }) {
-    this.inboundEventStore = inboundEventStore;
-    this.eventProcessor = eventProcessor;
+  constructor({
+    inboundProcessor = null,
+    inboundEventStore,
+    eventProcessor,
+    routingCodec = null,
+    schedule = queueMicrotask,
+  }) {
+    this.inboundProcessor = inboundProcessor ?? new DurableInboundProcessor({
+      inboundEventStore,
+      eventProcessor,
+    });
     this.routingCodec = routingCodec;
     this.schedule = schedule;
   }
@@ -15,23 +24,13 @@ export class FeishuAdapter {
     if (!event) {
       return Object.freeze({ status: "ignored" });
     }
-    const receipt = await this.inboundEventStore.receive(event);
+    const receipt = await this.inboundProcessor.receive(event);
     if (!receipt.accepted) {
       return Object.freeze({ status: "duplicate", eventId: receipt.eventId });
     }
 
     this.schedule(() => {
-      Promise.resolve(
-        this.eventProcessor({ ...event, inboundEventId: receipt.eventId }),
-      )
-        .then(() => this.inboundEventStore.markProcessed(receipt.eventId))
-        .catch((error) =>
-          this.inboundEventStore.markFailed(
-            receipt.eventId,
-            error?.errorCode ?? "INBOUND_EVENT_PROCESSING_FAILED",
-          ),
-        )
-        .catch(() => undefined);
+      this.inboundProcessor.process(receipt, event).catch(() => undefined);
     });
     return Object.freeze({ status: "accepted", eventId: receipt.eventId });
   }

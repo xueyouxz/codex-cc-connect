@@ -113,6 +113,8 @@ class HandoffValidationTests(unittest.TestCase):
         self.assertTrue(is_current_markdown_path("docs/DATA_DICTIONARY.md"))
         self.assertTrue(is_current_markdown_path("docs/BACKUP_INVENTORY.md"))
         self.assertTrue(is_current_markdown_path("docs/HOST_REBOOT_ACCEPTANCE.md"))
+        self.assertTrue(is_current_markdown_path("plans/post-mvp-cleanup-checklist.md"))
+        self.assertTrue(is_current_markdown_path("plans/post-mvp-cleanup-plan.md"))
         self.assertTrue(
             is_current_markdown_path(
                 "docs/CODEX_PROVIDER_TRANSPORT_TROUBLESHOOTING.md"
@@ -121,8 +123,10 @@ class HandoffValidationTests(unittest.TestCase):
         self.assertTrue(is_current_markdown_path("execution/evidence/-1.2.md"))
         self.assertTrue(is_current_markdown_path("execution/evidence/0.1.md"))
         self.assertTrue(is_current_markdown_path("execution/evidence/5.1-blocker.md"))
+        self.assertTrue(is_current_markdown_path("execution/evidence/cleanup/BL-1.md"))
         self.assertFalse(is_current_markdown_path("docs/unrelated.md"))
         self.assertFalse(is_current_markdown_path("execution/evidence/9.9.md"))
+        self.assertFalse(is_current_markdown_path("execution/evidence/cleanup/UNKNOWN-1.md"))
         self.assertFalse(is_current_markdown_path("execution/evidence/1.md"))
 
     def test_current_deployment_templates_match_required_architecture(self) -> None:

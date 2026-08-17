@@ -2,7 +2,7 @@
 
 日期：2026-08-02
 
-状态：当前需求基线。
+状态：当前产品需求基线。MVP 已完成，生产运行事实和当前清理任务以 `README.md`、`execution/status.yaml` 和 `plans/post-mvp-cleanup-plan.md` 为准；文中的阶段编号保留为历史实施约束，等待 `DOC-1` 清理。
 
 ## 1. 运行模型
 

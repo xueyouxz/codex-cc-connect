@@ -4,6 +4,7 @@ import { DeliveryService } from "./delivery/deliveryService.mjs";
 import { PostgresOutboxStore } from "./delivery/outboxStore.mjs";
 import { PostgresInboundEventStore } from "./feishu/inboundEventStore.mjs";
 import { createFeishuRuntime } from "./feishu/feishuRuntime.mjs";
+import { DurableInboundProcessor } from "./ingress/durableInboundProcessor.mjs";
 import { PostgresJobStore } from "./jobs/jobStore.mjs";
 import { RunManager } from "./jobs/runManager.mjs";
 import { MetricsService } from "./metrics/metricsService.mjs";
@@ -59,7 +60,8 @@ export async function createGatewayRuntime({
     conversationStore,
     processManager,
   });
-  const jobStore = new PostgresJobStore(database);
+  const outboxStore = new PostgresOutboxStore(database);
+  const jobStore = new PostgresJobStore(database, undefined, { outboxStore });
   const runManager = new RunManager({
     provisioner,
     conversationStore,
@@ -70,13 +72,17 @@ export async function createGatewayRuntime({
     maxQueuedJobs: config.limits.maxQueuedJobs,
     timeoutSeconds: config.limits.jobTimeoutSeconds,
     maxMessageCharacters: config.limits.maxMessageCharacters,
+    outboxStore,
   });
   const inboundEventStore = new PostgresInboundEventStore(database);
+  const inboundProcessor = new DurableInboundProcessor({
+    inboundEventStore,
+    eventProcessor: (event) => runManager.submit(event),
+  });
   const feishu = config.feishu.connectionEnabled
     ? await createFeishuRuntime({
       config: config.feishu,
-      inboundEventStore,
-      eventProcessor: (event) => runManager.submit(event),
+      inboundProcessor,
       loadSdk: loadFeishuSdk,
     })
     : null;
@@ -84,7 +90,7 @@ export async function createGatewayRuntime({
     ? new TestDeliveryTransport()
     : feishu?.sender ?? unavailableSender();
   const delivery = new DeliveryService({
-    outboxStore: new PostgresOutboxStore(database),
+    outboxStore,
     sender: deliveryTransport,
     retryDelaySeconds: config.testIngressEnabled
       ? testRetryDelay(environment.TEST_DELIVERY_RETRY_SECONDS)
@@ -95,7 +101,7 @@ export async function createGatewayRuntime({
       ? new TestIngress({
         runManager,
         deliveryTransport,
-        inboundEventStore,
+        inboundProcessor,
         stateStore: new PostgresTestStateStore(database),
         projectResolver,
       })
@@ -104,6 +110,7 @@ export async function createGatewayRuntime({
   await conversationStore.recoverInterrupted();
   await runManager.recover();
   await delivery.recover();
+  await (feishu ? feishu.recover() : inboundProcessor.recover());
 
   const metrics = new MetricsService({
     jobStore,

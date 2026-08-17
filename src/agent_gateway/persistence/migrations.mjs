@@ -129,4 +129,23 @@ ALTER TABLE outbox
   ADD CONSTRAINT outbox_idempotency_key_unique UNIQUE (idempotency_key);
 `,
   }),
+  Object.freeze({
+    version: "005",
+    name: "durable_inbound_claims",
+    sql: `
+ALTER TABLE inbound_events
+  DROP CONSTRAINT inbound_events_status_check,
+  ADD CONSTRAINT inbound_events_status_check CHECK (
+    status IN ('received', 'processing', 'processed', 'failed', 'dead_letter')
+  ),
+  ADD COLUMN attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  ADD COLUMN available_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN claimed_at timestamptz,
+  ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();
+
+CREATE INDEX inbound_events_claimable_idx
+  ON inbound_events(status, available_at, received_at, id)
+  WHERE status IN ('received', 'failed', 'processing');
+`,
+  }),
 ]);

@@ -109,8 +109,18 @@ test("PostgreSQL inbound store uses conflict-safe insertion", async () => {
   const connection = {
     async query(sql, parameters = []) {
       queries.push({ sql, parameters });
-      if (sql.includes("RETURNING id, status") && sql.includes("INSERT")) {
-        return { rows: [{ id: "7", status: "received" }] };
+      if (sql.includes("INSERT INTO inbound_events")) {
+        return { rows: [{ id: "7" }] };
+      }
+      if (sql.includes("attempts = attempts + 1")) {
+        return {
+          rows: [{
+            id: "7",
+            status: "processing",
+            attempts: "1",
+            payload: normalizePrivateTextEvent(envelope()),
+          }],
+        };
       }
       return { rows: [] };
     },
@@ -120,8 +130,54 @@ test("PostgreSQL inbound store uses conflict-safe insertion", async () => {
   });
   const result = await store.receive(normalizePrivateTextEvent(envelope()));
   assert.equal(result.accepted, true);
-  assert.match(queries[1].sql, /ON CONFLICT \(event_key\) DO NOTHING/);
+  assert.equal(result.status, "processing");
+  assert.equal(result.attempts, 1);
+  assert.match(queries[1].sql, /ON CONFLICT \(event_key\) DO UPDATE/);
+  assert.match(queries[3].sql, /status = 'processing'/);
   assert.equal(queries.at(-1).sql, "COMMIT");
+});
+
+test("PostgreSQL inbound store uses lease claims, backoff and dead-letter", async () => {
+  const queries = [];
+  const database = {
+    async query(sql, parameters = []) {
+      queries.push({ sql, parameters });
+      return { rows: [] };
+    },
+  };
+  const store = new PostgresInboundEventStore(database, {
+    maxAttempts: 3,
+    initialRetryDelaySeconds: 2,
+    maxRetryDelaySeconds: 30,
+    leaseSeconds: 60,
+  });
+
+  await store.claimNext();
+  await store.recoverInterrupted();
+  await store.markFailed("7", "INBOUND_TEMPORARY_FAILURE", {
+    attempts: 2,
+    retryable: true,
+  });
+  await store.markFailed("7", "INBOUND_EVENT_INVALID", {
+    attempts: 1,
+    retryable: false,
+  });
+
+  assert.match(queries[0].sql, /FOR UPDATE SKIP LOCKED/);
+  assert.match(queries[0].sql, /SET status = 'dead_letter'/);
+  assert.match(queries[0].sql, /claimed_at <= now\(\) - make_interval/);
+  assert.match(queries[1].sql, /INBOUND_PROCESS_INTERRUPTED/);
+  assert.match(queries[2].sql, /power\(2, GREATEST/);
+  assert.deepEqual(queries[2].parameters, [
+    "7",
+    "INBOUND_TEMPORARY_FAILURE",
+    true,
+    3,
+    2,
+    30,
+    2,
+  ]);
+  assert.equal(queries[3].parameters[2], false);
 });
 
 test("long connection and SDK connector remain injectable", async () => {
@@ -200,6 +256,8 @@ test("production Feishu runtime wires inbound, sender and shutdown", async () =>
       receive: async () => ({ accepted: true, eventId: "inbound-one" }),
       markProcessed: async () => undefined,
       markFailed: async () => undefined,
+      recoverInterrupted: async () => undefined,
+      claimNext: async () => null,
     },
     eventProcessor: async (event) => submissions.push(event),
     loadSdk: async () => sdk,
@@ -218,6 +276,7 @@ test("production Feishu runtime wires inbound, sender and shutdown", async () =>
     idempotencyKey: "event:one:final",
   });
   assert.equal(sent[0].data.receive_id, "external-user-one");
+  assert.deepEqual(await runtime.recover(), { processed: 0, failed: 0 });
   await runtime.stop();
   assert.equal(connectionClosed, true);
 });

@@ -1,4 +1,5 @@
 import { hashExternalIdentity } from "../feishu/feishuEvents.mjs";
+import { DurableInboundProcessor } from "../ingress/durableInboundProcessor.mjs";
 
 export class TestDeliveryTransport {
   constructor() {
@@ -48,13 +49,17 @@ export class TestIngress {
   constructor({
     runManager,
     deliveryTransport,
+    inboundProcessor = null,
     inboundEventStore,
     stateStore = null,
     projectResolver = null,
   }) {
     this.runManager = runManager;
     this.deliveryTransport = deliveryTransport;
-    this.inboundEventStore = inboundEventStore;
+    this.inboundProcessor = inboundProcessor ?? new DurableInboundProcessor({
+      inboundEventStore,
+      eventProcessor: (event) => runManager.submit(event),
+    });
     this.stateStore = stateStore;
     this.projectResolver = projectResolver;
   }
@@ -74,24 +79,11 @@ export class TestIngress {
       messageIdHash: hashExternalIdentity(eventKey),
       text,
     };
-    const receipt = await this.inboundEventStore.receive(event);
+    const receipt = await this.inboundProcessor.submit(event);
     if (!receipt.accepted) {
       return Object.freeze({ status: "duplicate", inboundEventId: receipt.eventId });
     }
-    try {
-      const result = await this.runManager.submit({
-        ...event,
-        inboundEventId: receipt.eventId,
-      });
-      await this.inboundEventStore.markProcessed(receipt.eventId);
-      return publicResult(result);
-    } catch (error) {
-      await this.inboundEventStore.markFailed(
-        receipt.eventId,
-        error?.errorCode ?? "TEST_INBOUND_FAILED",
-      );
-      throw error;
-    }
+    return publicResult(receipt.result);
   }
 
   async cancel(input) {

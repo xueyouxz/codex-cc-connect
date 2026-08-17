@@ -1,4 +1,5 @@
 import { FeishuAdapter, FeishuLongConnection } from "./feishuAdapter.mjs";
+import { DurableInboundProcessor } from "../ingress/durableInboundProcessor.mjs";
 import { createFeishuSender } from "./feishuSender.mjs";
 import { createRoutingCodec } from "./routingCodec.mjs";
 import {
@@ -8,10 +9,15 @@ import {
 
 export async function createFeishuRuntime({
   config,
+  inboundProcessor = null,
   inboundEventStore,
   eventProcessor,
   loadSdk,
 }) {
+  const processor = inboundProcessor ?? new DurableInboundProcessor({
+    inboundEventStore,
+    eventProcessor,
+  });
   const routingCodec = createRoutingCodec(config.routingKey);
   const client = await createFeishuSdkClient({
     appId: config.appId,
@@ -19,8 +25,7 @@ export async function createFeishuRuntime({
     loadSdk,
   });
   const adapter = new FeishuAdapter({
-    inboundEventStore,
-    eventProcessor,
+    inboundProcessor: processor,
     routingCodec,
   });
   const connection = new FeishuLongConnection({
@@ -34,6 +39,7 @@ export async function createFeishuRuntime({
 
   return Object.freeze({
     sender: createFeishuSender({ client, routingCodec }),
+    recover: () => processor.recover(),
     start: () => connection.start(),
     stop: () => connection.stop(),
   });

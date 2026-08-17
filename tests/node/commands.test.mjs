@@ -44,7 +44,7 @@ class CommandProcessManager extends EventEmitter {
   async close() {}
 }
 
-function commandFixture() {
+function commandFixture({ outboxStore = null } = {}) {
   const user = { id: "user-one" };
   const projects = new Map();
   const conversations = [];
@@ -95,6 +95,7 @@ function commandFixture() {
     processManager: new CommandProcessManager(),
     maxConcurrentProcesses: 1,
     maxQueuedJobs: 10,
+    outboxStore,
   });
   const event = (text, inboundEventId = `event-${text}`) => ({
     inboundEventId,
@@ -179,6 +180,24 @@ test("command results carry inbound event ids for durable idempotency", async ()
   assert.deepEqual(accepted.map((value) => [value.type, value.inboundEventId]), [
     ["command_result", "event-status"],
   ]);
+});
+
+test("command result outbox is durable before submit completes", async () => {
+  const messages = [];
+  const { manager, event } = commandFixture({
+    outboxStore: {
+      async enqueue(message) {
+        messages.push(message);
+        return { id: "outbox-command", ...message };
+      },
+    },
+  });
+
+  const result = await manager.submit(event("/status", "event-durable-command"));
+
+  assert.equal(result.status, "command_completed");
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].idempotencyKey, "event:event-durable-command:command-result");
 });
 
 test("PostgreSQL retry jobs persist their parent job id", async () => {

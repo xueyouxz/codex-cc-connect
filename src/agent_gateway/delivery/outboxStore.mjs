@@ -7,7 +7,22 @@ export class PostgresOutboxStore {
   }
 
   async enqueue({ jobId = null, destinationHash, destinationRef, body, idempotencyKey }) {
-    const result = await this.database.query(
+    return this.database.withConnection((connection) =>
+      this.enqueueWithConnection(connection, {
+        jobId,
+        destinationHash,
+        destinationRef,
+        body,
+        idempotencyKey,
+      })
+    );
+  }
+
+  async enqueueWithConnection(
+    connection,
+    { jobId = null, destinationHash, destinationRef, body, idempotencyKey },
+  ) {
+    const result = await connection.query(
       `
 INSERT INTO outbox (
   id, job_id, destination_hash, destination_ref, body, status, idempotency_key
@@ -21,7 +36,7 @@ RETURNING id, job_id, destination_hash, destination_ref, body, status,
     if (result.rows[0]) {
       return normalizeOutbox(result.rows[0]);
     }
-    const existing = await this.database.query(
+    const existing = await connection.query(
       `
 SELECT id, job_id, destination_hash, destination_ref, body, status,
        idempotency_key, attempts

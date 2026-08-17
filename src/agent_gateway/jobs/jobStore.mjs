@@ -1,9 +1,14 @@
 import { randomUUID } from "node:crypto";
 
 export class PostgresJobStore {
-  constructor(database, idFactory = () => `job-${randomUUID()}`) {
+  constructor(
+    database,
+    idFactory = () => `job-${randomUUID()}`,
+    { outboxStore = null } = {},
+  ) {
     this.database = database;
     this.idFactory = idFactory;
+    this.outboxStore = outboxStore;
   }
 
   async create({
@@ -127,7 +132,7 @@ FROM jobs
     });
   }
 
-  async cancelQueued(jobId) {
+  async cancelQueued(jobId, { outbox = null } = {}) {
     return this.database.withConnection(async (connection) => {
       await connection.query("BEGIN");
       try {
@@ -145,6 +150,7 @@ RETURNING id
             "INSERT INTO job_history (job_id, from_status, to_status, error_code) VALUES ($1, 'queued', 'canceled', 'JOB_CANCELED')",
             [jobId],
           );
+          await this.enqueueOutbox(connection, outbox);
         }
         await connection.query("COMMIT");
         return result.rows.length === 1;
@@ -201,7 +207,11 @@ RETURNING id, inbound_event_id, conversation_id, project_id, parent_job_id, prom
     await this.transition(jobId, "starting", "running");
   }
 
-  async finish(jobId, status, { result = null, errorCode = null } = {}) {
+  async finish(jobId, status, {
+    result = null,
+    errorCode = null,
+    outbox = null,
+  } = {}) {
     await this.database.withConnection(async (connection) => {
       await connection.query("BEGIN");
       try {
@@ -222,6 +232,7 @@ WHERE id = $1
           "INSERT INTO job_history (job_id, from_status, to_status, error_code) VALUES ($1, $2, $3, $4)",
           [jobId, fromStatus, status, errorCode],
         );
+        await this.enqueueOutbox(connection, outbox);
         await connection.query("COMMIT");
       } catch (error) {
         await connection.query("ROLLBACK").catch(() => undefined);
@@ -238,7 +249,7 @@ WHERE id = $1
     return Number.parseInt(result.rows[0]?.count ?? "0", 10);
   }
 
-  async recoverInterrupted() {
+  async recoverInterrupted({ outboxForJob = null } = {}) {
     return this.database.withConnection(async (connection) => {
       await connection.query("BEGIN");
       try {
@@ -258,6 +269,10 @@ INSERT INTO job_history (job_id, from_status, to_status, error_code)
 VALUES ($1, NULL, 'uncertain', 'JOB_INTERRUPTED')
 `,
             [row.id],
+          );
+          await this.enqueueOutbox(
+            connection,
+            outboxForJob ? outboxForJob(normalizeJob(row)) : null,
           );
         }
         await connection.query("COMMIT");
@@ -292,6 +307,18 @@ VALUES ($1, NULL, 'uncertain', 'JOB_INTERRUPTED')
         throw error;
       }
     });
+  }
+
+  async enqueueOutbox(connection, outbox) {
+    if (!outbox) {
+      return null;
+    }
+    if (!this.outboxStore?.enqueueWithConnection) {
+      throw Object.assign(new Error("JOB_OUTBOX_STORE_UNAVAILABLE"), {
+        errorCode: "JOB_OUTBOX_STORE_UNAVAILABLE",
+      });
+    }
+    return this.outboxStore.enqueueWithConnection(connection, outbox);
   }
 }
 

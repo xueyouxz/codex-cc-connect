@@ -31,6 +31,7 @@ export class RunManager extends EventEmitter {
     processManager,
     maxConcurrentProcesses,
     maxQueuedJobs,
+    outboxStore = null,
     timeoutSeconds = 300,
     maxMessageCharacters = 4000,
   }) {
@@ -42,10 +43,12 @@ export class RunManager extends EventEmitter {
     this.processManager = processManager;
     this.maxConcurrentProcesses = maxConcurrentProcesses;
     this.maxQueuedJobs = maxQueuedJobs;
+    this.outboxStore = outboxStore;
     this.timeoutSeconds = timeoutSeconds;
     this.maxMessageCharacters = maxMessageCharacters;
     this.activeJobs = new Map();
     this.timers = new Map();
+    this.dispatchTail = Promise.resolve();
     this.processManager.on("event", (event) => {
       this.handleProcessEvent(event).catch((error) =>
         this.emit("manager_error", {
@@ -155,7 +158,12 @@ export class RunManager extends EventEmitter {
     }
     let canceled = false;
     if (job.status === "queued") {
-      canceled = await this.jobStore.cancelQueued(job.id);
+      canceled = await this.jobStore.cancelQueued(job.id, {
+        outbox: finalOutbox(job, "canceled", { errorCode: "JOB_CANCELED" }),
+      });
+      if (canceled) {
+        this.emit("outbox_ready", { jobId: job.id });
+      }
       if (!canceled) {
         canceled = await this.cancel(job.conversationId);
       }
@@ -191,14 +199,12 @@ export class RunManager extends EventEmitter {
         { user: { id: userId }, conversation, project },
         { parentJobId: job.id, prompt: job.prompt },
       );
-      this.emit("accepted", {
-        type: "command_result",
-        inboundEventId: event.inboundEventId,
-        destinationHash: event.destinationHash,
-        destinationRef: event.destinationRef,
-        body: `已创建重试任务 ${result.job.id}，关联原任务 ${job.id}。重试前请确认项目文件状态。`,
-      });
-      return Object.freeze({ status: "retry_queued", job: result.job });
+      return this.commandResult(
+        event,
+        `已创建重试任务 ${result.job.id}，关联原任务 ${job.id}。重试前请确认项目文件状态。`,
+        "retry_queued",
+        { job: result.job },
+      );
     } catch {
       return this.commandResult(
         event,
@@ -208,7 +214,16 @@ export class RunManager extends EventEmitter {
     }
   }
 
-  commandResult(event, body, status = "command_completed", details = {}) {
+  async commandResult(event, body, status = "command_completed", details = {}) {
+    if (event.destinationRef && this.outboxStore) {
+      await this.outboxStore.enqueue({
+        destinationHash: event.destinationHash,
+        destinationRef: event.destinationRef,
+        body,
+        idempotencyKey: `event:${event.inboundEventId}:command-result`,
+      });
+      this.emit("outbox_ready", { inboundEventId: event.inboundEventId });
+    }
     this.emit("accepted", {
       type: "command_result",
       inboundEventId: event.inboundEventId,
@@ -220,6 +235,20 @@ export class RunManager extends EventEmitter {
   }
 
   async dispatch() {
+    const previous = this.dispatchTail;
+    let release;
+    this.dispatchTail = new Promise((resolve) => {
+      release = resolve;
+    });
+    await previous;
+    try {
+      return await this.drainDispatch();
+    } finally {
+      release();
+    }
+  }
+
+  async drainDispatch() {
     while (this.processManager.activeCount() < this.maxConcurrentProcesses) {
       const job = await this.jobStore.claimNext();
       if (!job) {
@@ -245,7 +274,11 @@ export class RunManager extends EventEmitter {
         await this.processManager.close(job.conversationId).catch(() => undefined);
         await this.jobStore.finish(job.id, "failed", {
           errorCode: error?.errorCode ?? "JOB_START_FAILED",
+          outbox: finalOutbox(job, "failed", {
+            errorCode: error?.errorCode ?? "JOB_START_FAILED",
+          }),
         });
+        this.emit("outbox_ready", { jobId: job.id });
         this.emit("finished", {
           job,
           status: "failed",
@@ -340,13 +373,18 @@ export class RunManager extends EventEmitter {
   }
 
   async recover() {
-    const interrupted = await this.jobStore.recoverInterrupted?.() ?? [];
+    const interrupted = await this.jobStore.recoverInterrupted?.({
+      outboxForJob: (job) => finalOutbox(job, "uncertain", {
+        errorCode: "JOB_INTERRUPTED",
+      }),
+    }) ?? [];
     for (const job of interrupted) {
       this.emit("finished", {
         job,
         status: "uncertain",
         errorCode: "JOB_INTERRUPTED",
       });
+      this.emit("outbox_ready", { jobId: job.id });
     }
     return this.dispatch();
   }
@@ -381,8 +419,12 @@ export class RunManager extends EventEmitter {
   }
 
   async finishClaimed(conversationId, active, status, details = {}) {
-    await this.jobStore.finish(active.job.id, status, details);
+    await this.jobStore.finish(active.job.id, status, {
+      ...details,
+      outbox: finalOutbox(active.job, status, details),
+    });
     await this.processManager.close(conversationId).catch(() => undefined);
+    this.emit("outbox_ready", { jobId: active.job.id });
     this.emit("finished", {
       job: active.job,
       status,
@@ -391,4 +433,33 @@ export class RunManager extends EventEmitter {
     });
     await this.dispatch();
   }
+}
+
+function finalOutbox(job, status, details = {}) {
+  if (!job.destinationRef) {
+    return null;
+  }
+  return Object.freeze({
+    jobId: job.id,
+    destinationHash: job.destinationHash,
+    destinationRef: job.destinationRef,
+    body: finalBody(status, details),
+    idempotencyKey: `job:${job.id}:final`,
+  });
+}
+
+function finalBody(status, details) {
+  if (status === "completed") {
+    return details.deliveryResult?.trim() || details.result?.trim() || "任务已完成。";
+  }
+  if (status === "canceled") {
+    return "任务已取消。";
+  }
+  if (status === "uncertain") {
+    return "任务因服务中断而处于不确定状态。任务可能已经修改项目文件，请检查项目后使用 /retry。";
+  }
+  if (details.errorCode === "JOB_TIMEOUT") {
+    return "任务超时失败。请检查项目状态后决定是否使用 /retry。";
+  }
+  return "任务执行失败。请使用 /status 查看状态，并在检查项目文件后决定是否使用 /retry。";
 }

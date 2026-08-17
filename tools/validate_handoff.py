@@ -30,6 +30,8 @@ REQUIRED = (
     "docs/USER_OPERATIONS.md",
     "plans/feishu-multi-user-agent-mvp.md",
     "plans/feishu-multi-user-agent-mvp.html",
+    "plans/post-mvp-cleanup-checklist.md",
+    "plans/post-mvp-cleanup-plan.md",
     "scripts/prepare-stage0-artifacts.sh",
     "scripts/validate-stage0-compose.sh",
     "scripts/validate-stage1-contracts.sh",
@@ -93,21 +95,31 @@ CURRENT_MARKDOWN_FILES = frozenset(
         "docs/USER_OPERATIONS.md",
         "execution/README.md",
         "plans/feishu-multi-user-agent-mvp.md",
+        "plans/post-mvp-cleanup-checklist.md",
+        "plans/post-mvp-cleanup-plan.md",
         "scripts/README.md",
         "src/README.md",
     }
 )
-PLAN_TASK_RE = re.compile(
+MVP_PLAN_TASK_RE = re.compile(
     r"^\|\s*(-?\d+\.\d+)\s*\|\s*(?:用户操作|Agent 操作)\s*\|",
     re.MULTILINE,
 )
-PLAN_PATH = ROOT / "plans/feishu-multi-user-agent-mvp.md"
-CURRENT_TASK_IDS = (
-    frozenset(PLAN_TASK_RE.findall(PLAN_PATH.read_text(encoding="utf-8")))
-    if PLAN_PATH.is_file()
+MVP_PLAN_PATH = ROOT / "plans/feishu-multi-user-agent-mvp.md"
+CLEANUP_PLAN_TASK_RE = re.compile(r"^\|\s*`([A-Z]+-\d+)`\s*\|", re.MULTILINE)
+CLEANUP_PLAN_PATH = ROOT / "plans/post-mvp-cleanup-plan.md"
+MVP_TASK_IDS = (
+    frozenset(MVP_PLAN_TASK_RE.findall(MVP_PLAN_PATH.read_text(encoding="utf-8")))
+    if MVP_PLAN_PATH.is_file()
     else frozenset()
 )
-EVIDENCE_TASK_RE = re.compile(r"execution/evidence/(-?\d+\.\d+)(?:-blocker)?\.md")
+CLEANUP_TASK_IDS = (
+    frozenset(CLEANUP_PLAN_TASK_RE.findall(CLEANUP_PLAN_PATH.read_text(encoding="utf-8")))
+    if CLEANUP_PLAN_PATH.is_file()
+    else frozenset()
+)
+MVP_EVIDENCE_TASK_RE = re.compile(r"execution/evidence/(-?\d+\.\d+)(?:-blocker)?\.md")
+CLEANUP_EVIDENCE_TASK_RE = re.compile(r"execution/evidence/cleanup/([A-Z]+-\d+)\.md")
 FORBIDDEN_NAMES = {".env", "agent.env"}
 PRIVATE_ID_RE = re.compile(r"\b(?:ou|oc|on|om|cli)_[A-Za-z0-9]{16,}\b")
 SECRET_ASSIGNMENT_RE = re.compile(
@@ -486,8 +498,14 @@ def is_forbidden_sensitive_name(name: str) -> bool:
 def is_current_markdown_path(relative: str) -> bool:
     if relative in CURRENT_MARKDOWN_FILES or relative == "execution/evidence/TEMPLATE.md":
         return True
-    evidence_match = EVIDENCE_TASK_RE.fullmatch(relative)
-    return bool(evidence_match and evidence_match.group(1) in CURRENT_TASK_IDS)
+    mvp_evidence_match = MVP_EVIDENCE_TASK_RE.fullmatch(relative)
+    if mvp_evidence_match and mvp_evidence_match.group(1) in MVP_TASK_IDS:
+        return True
+    cleanup_evidence_match = CLEANUP_EVIDENCE_TASK_RE.fullmatch(relative)
+    return bool(
+        cleanup_evidence_match
+        and cleanup_evidence_match.group(1) in CLEANUP_TASK_IDS
+    )
 
 
 def has_real_external_identifier(text: str) -> bool:

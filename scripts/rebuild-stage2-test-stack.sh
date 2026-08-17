@@ -274,11 +274,11 @@ run_limited curl --fail --silent --show-error \
   http://127.0.0.1:18080/health/ready
 VERSION_OUTPUT=$(curl --fail --silent --show-error \
   http://127.0.0.1:18080/version)
-if ! grep -Eq '"databaseRevision":"004"' <<<"$VERSION_OUTPUT"; then
+if ! grep -Eq '"databaseRevision":"005"' <<<"$VERSION_OUTPUT"; then
   printf '%s\n' 'unexpected database revision' >&2
   exit 1
 fi
-printf '%s\n' 'database_revision=004'
+printf '%s\n' 'database_revision=005'
 
 run_limited compose ps
 AIAGENT

@@ -311,6 +311,11 @@ test("migration runner applies initial schema once", async () => {
   );
   assert.match(MIGRATIONS[0].sql, /CREATE TABLE inbound_events/);
   assert.match(MIGRATIONS[0].sql, /CREATE TABLE outbox/);
+  assert.equal(MIGRATIONS.at(-1).version, "005");
+  assert.match(MIGRATIONS.at(-1).sql, /'processing'/);
+  assert.match(MIGRATIONS.at(-1).sql, /'dead_letter'/);
+  assert.match(MIGRATIONS.at(-1).sql, /ADD COLUMN attempts/);
+  assert.match(MIGRATIONS.at(-1).sql, /inbound_events_claimable_idx/);
 });
 
 test("migration runner skips applied revisions", async () => {
