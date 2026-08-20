@@ -131,16 +131,18 @@ function providerRequestShape(chunks, totalBytes, truncated) {
       stream: parsed?.stream === true,
       toolCount: Array.isArray(parsed?.tools) ? parsed.tools.length : 0,
       inputItemCount: Array.isArray(parsed?.input) ? parsed.input.length : 1,
-      instructionsBytes: typeof parsed?.instructions === "string"
-        ? Buffer.byteLength(parsed.instructions)
-        : 0,
+      instructionsBytes:
+        typeof parsed?.instructions === "string"
+          ? Buffer.byteLength(parsed.instructions)
+          : 0,
       inputBytes: serializedBytes(parsed?.input),
       includeCount: Array.isArray(parsed?.include) ? parsed.include.length : 0,
       reasoningEffort: safeDiagnosticToken(parsed?.reasoning?.effort),
       reasoningSummary: safeDiagnosticToken(parsed?.reasoning?.summary),
       store: parsed?.store === true,
       parallelToolCalls: parsed?.parallel_tool_calls === true,
-      previousResponseIdPresent: typeof parsed?.previous_response_id === "string",
+      previousResponseIdPresent:
+        typeof parsed?.previous_response_id === "string",
       promptCacheKeyPresent: typeof parsed?.prompt_cache_key === "string",
     });
   } catch {
@@ -195,11 +197,10 @@ export function createProviderBridgeHandler(
       requestCapturedBytes += buffer.length;
     });
     request.once("end", () =>
-      report("request_shape", providerRequestShape(
-        requestChunks,
-        requestBytes,
-        requestTruncated,
-      )),
+      report(
+        "request_shape",
+        providerRequestShape(requestChunks, requestBytes, requestTruncated),
+      ),
     );
     const upstreamRequest = requestHttps(
       {
@@ -243,10 +244,7 @@ export function createProviderBridgeHandler(
             report("upstream_error", providerErrorFields(errorChunks)),
           );
         }
-        response.writeHead(
-          status,
-          sanitizedHeaders(upstreamResponse.headers),
-        );
+        response.writeHead(status, sanitizedHeaders(upstreamResponse.headers));
         upstreamResponse.pipe(response);
       },
     );
@@ -332,16 +330,22 @@ export async function startProviderBridge(config, options = {}) {
       counters.lastRequestStream = fields.stream === true;
       counters.lastRequestToolCount = Number(fields.toolCount) || 0;
       counters.lastRequestInputItemCount = Number(fields.inputItemCount) || 0;
-      counters.lastRequestInstructionsBytes = Number(fields.instructionsBytes) || 0;
+      counters.lastRequestInstructionsBytes =
+        Number(fields.instructionsBytes) || 0;
       counters.lastRequestInputBytes = Number(fields.inputBytes) || 0;
       counters.lastRequestIncludeCount = Number(fields.includeCount) || 0;
-      counters.lastRequestReasoningEffort = safeDiagnosticToken(fields.reasoningEffort);
-      counters.lastRequestReasoningSummary = safeDiagnosticToken(fields.reasoningSummary);
+      counters.lastRequestReasoningEffort = safeDiagnosticToken(
+        fields.reasoningEffort,
+      );
+      counters.lastRequestReasoningSummary = safeDiagnosticToken(
+        fields.reasoningSummary,
+      );
       counters.lastRequestStore = fields.store === true;
       counters.lastRequestParallelToolCalls = fields.parallelToolCalls === true;
       counters.lastRequestPreviousResponseIdPresent =
         fields.previousResponseIdPresent === true;
-      counters.lastRequestPromptCacheKeyPresent = fields.promptCacheKeyPresent === true;
+      counters.lastRequestPromptCacheKeyPresent =
+        fields.promptCacheKeyPresent === true;
     }
     diagnostics(event, fields);
   };
@@ -354,7 +358,8 @@ export async function startProviderBridge(config, options = {}) {
     server.listen(config.port, LOOPBACK_HOST, resolve);
   });
   const address = server.address();
-  const port = typeof address === "object" && address ? address.port : config.port;
+  const port =
+    typeof address === "object" && address ? address.port : config.port;
   const baseUrl = `http://${LOOPBACK_HOST}:${port}${config.upstream.pathname}`;
 
   return Object.freeze({

@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -9,15 +16,10 @@ import {
   ConfigurationError,
   loadConfig,
 } from "../../src/agent_gateway/config.mjs";
-import { createHealthService } from "../../src/agent_gateway/health.mjs";
+import { createHealthService } from "../../src/agent_gateway/http/healthService.mjs";
 import { MigrationRunner } from "../../src/agent_gateway/persistence/migrator.mjs";
 import { MIGRATIONS } from "../../src/agent_gateway/persistence/migrations.mjs";
-import {
-  createScramClient,
-  createStartupPacket,
-  formatSql,
-} from "../../src/agent_gateway/persistence/postgres.mjs";
-import { createRequestHandler } from "../../src/agent_gateway/server.mjs";
+import { createRequestHandler } from "../../src/agent_gateway/http/gatewayServer.mjs";
 
 function validEnvironment(root = "/srv/scholaraio") {
   const environment = {
@@ -89,6 +91,34 @@ test("configuration validates positive integer limits", () => {
       error instanceof ConfigurationError &&
       error.errorCode === "CONFIG_MAX_QUEUED_JOBS_INVALID",
   );
+});
+
+test("configuration validates database pool settings", () => {
+  const environment = validEnvironment();
+  environment.DATABASE_POOL_MAX = "3";
+  environment.DATABASE_CONNECTION_TIMEOUT_MS = "1200";
+  const config = loadConfig(environment);
+
+  assert.equal(config.database.poolMax, 3);
+  assert.equal(config.database.connectionTimeoutMs, 1200);
+
+  environment.DATABASE_POOL_MAX = "0";
+  assert.throws(
+    () => loadConfig(environment),
+    (error) => error.errorCode === "CONFIG_DATABASE_POOL_MAX_INVALID",
+  );
+});
+
+test("gateway entry uses pooled database and closes it on startup failure and shutdown", async () => {
+  const source = await readFile(
+    new URL("../../src/agent_gateway/index.mjs", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(source, /import \{ PgDatabase \} from .*pgDatabase\.mjs/);
+  assert.match(source, /database = new PgDatabase\(config\.database\)/);
+  assert.match(source, /await database\s*\.close\(\)\s*\.catch/);
+  assert.match(source, /catch \(error\) \{[\s\S]*database\s*\??\.close/s);
 });
 
 test("readiness reports only stable error codes", async () => {
@@ -198,8 +228,12 @@ test("HTTP handler exposes only the injected metrics snapshot", async () => {
   await handler(
     { method: "GET", url: "/metrics" },
     {
-      writeHead(statusCode) { result.statusCode = statusCode; },
-      end(body) { result.body = JSON.parse(body); },
+      writeHead(statusCode) {
+        result.statusCode = statusCode;
+      },
+      end(body) {
+        result.body = JSON.parse(body);
+      },
     },
   );
   assert.equal(result.statusCode, 200);
@@ -212,78 +246,31 @@ test("test ingress routes are available only when injected", async () => {
   const handler = createRequestHandler({
     healthService: { liveness: () => ({ status: "ok" }) },
     testIngress: {
-      submit: async (input) => { calls.push(input); return { status: "queued" }; },
+      submit: async (input) => {
+        calls.push(input);
+        return { status: "queued" };
+      },
       cancel: async () => true,
       deliveries: () => [{ body: "done", idempotencyKey: "one" }],
     },
   });
-  const request = Readable.from([JSON.stringify({ userKey: "user", eventKey: "event", text: "hello" })]);
+  const request = Readable.from([
+    JSON.stringify({ userKey: "user", eventKey: "event", text: "hello" }),
+  ]);
   request.method = "POST";
   request.url = "/test/inbound";
   const result = {};
   await handler(request, {
-    writeHead(statusCode) { result.statusCode = statusCode; },
-    end(body) { result.body = JSON.parse(body); },
+    writeHead(statusCode) {
+      result.statusCode = statusCode;
+    },
+    end(body) {
+      result.body = JSON.parse(body);
+    },
   });
   assert.equal(result.statusCode, 202);
   assert.equal(result.body.status, "queued");
   assert.equal(calls.length, 1);
-});
-
-test("PostgreSQL SQL formatting quotes parameters", () => {
-  assert.equal(
-    formatSql("SELECT $1 AS text, $2 AS enabled, $3 AS missing", [
-      "O'Reilly",
-      true,
-      null,
-    ]),
-    "SELECT 'O''Reilly' AS text, TRUE AS enabled, NULL AS missing",
-  );
-});
-
-test("PostgreSQL startup packet uses configured database name", () => {
-  const packet = createStartupPacket({
-    user: "aiagent",
-    name: "agent_gateway_test",
-  });
-
-  assert.equal(packet.readInt32BE(0), packet.length);
-  assert.equal(packet.readInt32BE(4), 196608);
-  assert.deepEqual(
-    packet.subarray(8, -1).toString("utf8").split("\0"),
-    [
-      "user",
-      "aiagent",
-      "database",
-      "agent_gateway_test",
-      "application_name",
-      "agent-gateway",
-      "",
-    ],
-  );
-});
-
-test("SCRAM implementation matches RFC 7677 values", () => {
-  const client = createScramClient({
-    username: "user",
-    credential: "pencil",
-    nonce: "fyko+d2lbbFgONRv9qkxdawL",
-  });
-  assert.equal(
-    client.clientFirstMessage,
-    "n,,n=user,r=fyko+d2lbbFgONRv9qkxdawL",
-  );
-  assert.equal(
-    client.continue(
-      "r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j," +
-        "s=QSXCR+Q6sek8bf92,i=4096",
-    ),
-    "c=biws,r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j," +
-      "p=qQRLRHGPDGjB+7iVAE7NNi5xEoHKHuLCHPNQ8BTmvds=",
-  );
-  assert.doesNotThrow(() =>
-    client.finish("v=XKW6VuW1FANROQabnJBz1KaeCnQL/HZByQtX/iU+o30="),
-  );
 });
 
 test("migration runner applies initial schema once", async () => {
@@ -303,7 +290,10 @@ test("migration runner applies initial schema once", async () => {
 
   const result = await new MigrationRunner(database).migrate();
 
-  assert.deepEqual(result.applied, MIGRATIONS.map((migration) => migration.version));
+  assert.deepEqual(
+    result.applied,
+    MIGRATIONS.map((migration) => migration.version),
+  );
   assert.equal(result.revision, MIGRATIONS.at(-1).version);
   assert.equal(
     queries.filter((query) => query.sql === MIGRATIONS[0].sql).length,

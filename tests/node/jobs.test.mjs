@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 import test from "node:test";
 
 import { PostgresJobStore } from "../../src/agent_gateway/jobs/jobStore.mjs";
-import { RunManager } from "../../src/agent_gateway/jobs/runManager.mjs";
+import { RunManager } from "../../src/agent_gateway/application/jobCoordinator.mjs";
 
 class MemoryJobStore {
   constructor() {
@@ -16,14 +16,18 @@ class MemoryJobStore {
   }
 
   async create(input) {
-    const duplicate = this.jobs.find((job) => job.inboundEventId === input.inboundEventId);
+    const duplicate = this.jobs.find(
+      (job) => job.inboundEventId === input.inboundEventId,
+    );
     if (duplicate) return { created: false, job: duplicate };
     const job = { id: `job-${this.nextId++}`, ...input, status: "queued" };
     this.jobs.push(job);
     return { created: true, job };
   }
 
-  async recoverInterrupted() { return []; }
+  async recoverInterrupted() {
+    return [];
+  }
 
   async claimNext() {
     const job = this.jobs.find((candidate) => candidate.status === "queued");
@@ -37,7 +41,10 @@ class MemoryJobStore {
   }
 
   async finish(jobId, status, details) {
-    Object.assign(this.jobs.find((job) => job.id === jobId), { status, ...details });
+    Object.assign(
+      this.jobs.find((job) => job.id === jobId),
+      { status, ...details },
+    );
   }
 }
 
@@ -48,11 +55,19 @@ class FakeProcessManager extends EventEmitter {
     this.sent = [];
   }
 
-  activeCount() { return this.sessions.size; }
-  async open({ conversationId }) { this.sessions.add(conversationId); }
-  async send(conversationId, prompt) { this.sent.push({ conversationId, prompt }); }
+  activeCount() {
+    return this.sessions.size;
+  }
+  async open({ conversationId }) {
+    this.sessions.add(conversationId);
+  }
+  async send(conversationId, prompt) {
+    this.sent.push({ conversationId, prompt });
+  }
   async cancel() {}
-  async close(conversationId) { this.sessions.delete(conversationId); }
+  async close(conversationId) {
+    this.sessions.delete(conversationId);
+  }
 }
 
 function managerFixture({ maxConcurrentProcesses = 1 } = {}) {
@@ -68,7 +83,11 @@ function managerFixture({ maxConcurrentProcesses = 1 } = {}) {
         let project;
         if (!conversation) {
           project = { id: `project-${++projectNumber}`, userId: user.id };
-          conversation = { id: `conversation-${project.id}`, userId: user.id, projectId: project.id };
+          conversation = {
+            id: `conversation-${project.id}`,
+            userId: user.id,
+            projectId: project.id,
+          };
           conversations.set(user.id, conversation);
         } else {
           project = { id: conversation.projectId, userId: user.id };
@@ -77,7 +96,10 @@ function managerFixture({ maxConcurrentProcesses = 1 } = {}) {
       },
     },
     conversationStore: {
-      findById: async (id) => [...conversations.values()].find((conversation) => conversation.id === id),
+      findById: async (id) =>
+        [...conversations.values()].find(
+          (conversation) => conversation.id === id,
+        ),
     },
     projectResolver: {
       resolve: async (userId, projectId) => ({ id: projectId, userId }),
@@ -94,24 +116,53 @@ function managerFixture({ maxConcurrentProcesses = 1 } = {}) {
 
 test("duplicate inbound event creates only one job", async () => {
   const { manager, processManager, jobStore } = managerFixture();
-  const event = { inboundEventId: "event-1", externalIdentityHash: "user-1", text: "hello" };
+  const event = {
+    inboundEventId: "event-1",
+    externalIdentityHash: "user-1",
+    text: "hello",
+  };
   await manager.submit(event);
   await manager.submit(event);
   assert.equal(jobStore.jobs.length, 1);
-  processManager.emit("event", { conversationId: "conversation-project-1", type: "turn_completed", status: "completed" });
+  processManager.emit("event", {
+    conversationId: "conversation-project-1",
+    type: "turn_completed",
+    status: "completed",
+  });
   await new Promise((resolve) => setImmediate(resolve));
 });
 
 test("global process limit queues the second conversation", async () => {
-  const { manager, processManager, jobStore } = managerFixture({ maxConcurrentProcesses: 1 });
-  await manager.submit({ inboundEventId: "event-1", externalIdentityHash: "user-1", text: "one" });
-  await manager.submit({ inboundEventId: "event-2", externalIdentityHash: "user-2", text: "two" });
+  const { manager, processManager, jobStore } = managerFixture({
+    maxConcurrentProcesses: 1,
+  });
+  await manager.submit({
+    inboundEventId: "event-1",
+    externalIdentityHash: "user-1",
+    text: "one",
+  });
+  await manager.submit({
+    inboundEventId: "event-2",
+    externalIdentityHash: "user-2",
+    text: "two",
+  });
   assert.equal(processManager.activeCount(), 1);
-  assert.equal(jobStore.jobs.filter((job) => job.status === "queued").length, 1);
-  processManager.emit("event", { conversationId: "conversation-project-1", type: "turn_completed", status: "completed" });
+  assert.equal(
+    jobStore.jobs.filter((job) => job.status === "queued").length,
+    1,
+  );
+  processManager.emit("event", {
+    conversationId: "conversation-project-1",
+    type: "turn_completed",
+    status: "completed",
+  });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(processManager.sent.length, 2);
-  processManager.emit("event", { conversationId: "conversation-project-2", type: "turn_completed", status: "completed" });
+  processManager.emit("event", {
+    conversationId: "conversation-project-2",
+    type: "turn_completed",
+    status: "completed",
+  });
   await new Promise((resolve) => setImmediate(resolve));
 });
 
@@ -121,16 +172,24 @@ test("concurrent submit never claims beyond the global process limit", async () 
   });
 
   await Promise.all(
-    Array.from({ length: 8 }, (_, index) => manager.submit({
-      inboundEventId: `event-concurrent-${index}`,
-      externalIdentityHash: `user-concurrent-${index}`,
-      text: `task ${index}`,
-    })),
+    Array.from({ length: 8 }, (_, index) =>
+      manager.submit({
+        inboundEventId: `event-concurrent-${index}`,
+        externalIdentityHash: `user-concurrent-${index}`,
+        text: `task ${index}`,
+      }),
+    ),
   );
 
   assert.equal(processManager.activeCount(), 2);
-  assert.equal(jobStore.jobs.filter((job) => job.status === "running").length, 2);
-  assert.equal(jobStore.jobs.filter((job) => job.status === "queued").length, 6);
+  assert.equal(
+    jobStore.jobs.filter((job) => job.status === "running").length,
+    2,
+  );
+  assert.equal(
+    jobStore.jobs.filter((job) => job.status === "queued").length,
+    6,
+  );
 });
 
 test("process open failure releases capacity and continues dispatch", async () => {
@@ -162,18 +221,32 @@ test("process open failure releases capacity and continues dispatch", async () =
     }),
   ]);
 
-  assert.equal(jobStore.jobs.filter((job) => job.status === "failed").length, 1);
-  assert.equal(jobStore.jobs.filter((job) => job.status === "running").length, 1);
+  assert.equal(
+    jobStore.jobs.filter((job) => job.status === "failed").length,
+    1,
+  );
+  assert.equal(
+    jobStore.jobs.filter((job) => job.status === "running").length,
+    1,
+  );
   assert.equal(processManager.activeCount(), 1);
 });
 
 test("cancel and timeout produce explicit terminal errors", async () => {
   const { manager, processManager, jobStore } = managerFixture();
-  await manager.submit({ inboundEventId: "event-1", externalIdentityHash: "user-1", text: "cancel me" });
+  await manager.submit({
+    inboundEventId: "event-1",
+    externalIdentityHash: "user-1",
+    text: "cancel me",
+  });
   assert.equal(await manager.cancel("conversation-project-1"), true);
   assert.equal(jobStore.jobs[0].status, "canceled");
 
-  await manager.submit({ inboundEventId: "event-2", externalIdentityHash: "user-1", text: "timeout me" });
+  await manager.submit({
+    inboundEventId: "event-2",
+    externalIdentityHash: "user-1",
+    text: "timeout me",
+  });
   await manager.timeout("job-2");
   assert.equal(jobStore.jobs[1].errorCode, "JOB_TIMEOUT");
   assert.equal(processManager.activeCount(), 0);
@@ -181,7 +254,11 @@ test("cancel and timeout produce explicit terminal errors", async () => {
 
 test("cancel still converges when Codex rejects turn interrupt", async () => {
   const { manager, processManager, jobStore } = managerFixture();
-  await manager.submit({ inboundEventId: "event-1", externalIdentityHash: "user-1", text: "cancel me" });
+  await manager.submit({
+    inboundEventId: "event-1",
+    externalIdentityHash: "user-1",
+    text: "cancel me",
+  });
   processManager.cancel = async () => {
     throw Object.assign(new Error("CODEX_REQUEST_FAILED"), {
       errorCode: "CODEX_REQUEST_FAILED",
@@ -197,7 +274,11 @@ test("cancel wins when Codex completes while interrupt is pending", async () => 
   const { manager, processManager, jobStore } = managerFixture();
   const finished = [];
   manager.on("finished", (event) => finished.push(event));
-  await manager.submit({ inboundEventId: "event-1", externalIdentityHash: "user-1", text: "cancel me" });
+  await manager.submit({
+    inboundEventId: "event-1",
+    externalIdentityHash: "user-1",
+    text: "cancel me",
+  });
   processManager.cancel = async (conversationId) => {
     processManager.emit("event", {
       conversationId,
@@ -220,10 +301,26 @@ test("Codex deltas and terminal events keep job state aligned", async () => {
   const finished = [];
   manager.on("progress", (event) => progress.push(event));
   manager.on("finished", (event) => finished.push(event));
-  await manager.submit({ inboundEventId: "event-1", externalIdentityHash: "user-1", text: "run" });
-  processManager.emit("event", { conversationId: "conversation-project-1", type: "agent_message_delta", delta: "hello " });
-  processManager.emit("event", { conversationId: "conversation-project-1", type: "agent_message_delta", delta: "world" });
-  processManager.emit("event", { conversationId: "conversation-project-1", type: "turn_completed", status: "completed" });
+  await manager.submit({
+    inboundEventId: "event-1",
+    externalIdentityHash: "user-1",
+    text: "run",
+  });
+  processManager.emit("event", {
+    conversationId: "conversation-project-1",
+    type: "agent_message_delta",
+    delta: "hello ",
+  });
+  processManager.emit("event", {
+    conversationId: "conversation-project-1",
+    type: "agent_message_delta",
+    delta: "world",
+  });
+  processManager.emit("event", {
+    conversationId: "conversation-project-1",
+    type: "turn_completed",
+    status: "completed",
+  });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(progress.at(-1).text, "hello world");
   assert.equal(jobStore.jobs[0].result, "hello world");
@@ -233,7 +330,11 @@ test("Codex deltas and terminal events keep job state aligned", async () => {
 
 test("unexpected process exit fails the active job", async () => {
   const { manager, processManager, jobStore } = managerFixture();
-  await manager.submit({ inboundEventId: "event-1", externalIdentityHash: "user-1", text: "run" });
+  await manager.submit({
+    inboundEventId: "event-1",
+    externalIdentityHash: "user-1",
+    text: "run",
+  });
   processManager.emit("event", {
     conversationId: "conversation-project-1",
     type: "process_exited",
@@ -246,7 +347,11 @@ test("unexpected process exit fails the active job", async () => {
 
 test("Codex error categories become stable job error codes", async () => {
   const { manager, processManager, jobStore } = managerFixture();
-  await manager.submit({ inboundEventId: "event-1", externalIdentityHash: "user-1", text: "run" });
+  await manager.submit({
+    inboundEventId: "event-1",
+    externalIdentityHash: "user-1",
+    text: "run",
+  });
   processManager.emit("event", {
     conversationId: "conversation-project-1",
     type: "error",
@@ -255,7 +360,10 @@ test("Codex error categories become stable job error codes", async () => {
   });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(jobStore.jobs[0].status, "failed");
-  assert.equal(jobStore.jobs[0].errorCode, "CODEX_RESPONSE_STREAM_DISCONNECTED");
+  assert.equal(
+    jobStore.jobs[0].errorCode,
+    "CODEX_RESPONSE_STREAM_DISCONNECTED",
+  );
 });
 
 test("recovery emits interrupted running jobs for final delivery", async () => {
@@ -274,11 +382,13 @@ test("recovery emits interrupted running jobs for final delivery", async () => {
 
   await manager.recover();
 
-  assert.deepEqual(finished, [{
-    job: interrupted,
-    status: "uncertain",
-    errorCode: "JOB_INTERRUPTED",
-  }]);
+  assert.deepEqual(finished, [
+    {
+      job: interrupted,
+      status: "uncertain",
+      errorCode: "JOB_INTERRUPTED",
+    },
+  ]);
 });
 
 test("job terminal state and final outbox commit in one transaction", async () => {

@@ -45,7 +45,9 @@ class FakeTransport {
     } else if (message.method === "turn/start") {
       result = { turn: { id: "turn-one" } };
     }
-    queueMicrotask(() => this.emitLine(JSON.stringify({ id: message.id, result })));
+    queueMicrotask(() =>
+      this.emitLine(JSON.stringify({ id: message.id, result })),
+    );
   }
 
   onLine(listener) {
@@ -169,7 +171,8 @@ test("configured model overrides new, resumed and active turns", async () => {
   });
   const resumedMessages = transports[1].lines.map((line) => JSON.parse(line));
   assert.equal(
-    resumedMessages.find(({ method }) => method === "thread/resume")?.params.model,
+    resumedMessages.find(({ method }) => method === "thread/resume")?.params
+      .model,
     "gpt-5.6-terra",
   );
 });
@@ -177,14 +180,23 @@ test("configured model overrides new, resumed and active turns", async () => {
 test("Codex model configuration rejects placeholders and builds explicit arguments", async (context) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "codex-config-test-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
-  await writeFile(path.join(directory, "config.toml"), 'model = "gpt-5.6-terra"\n');
+  await writeFile(
+    path.join(directory, "config.toml"),
+    'model = "gpt-5.6-terra"\n',
+  );
   assert.equal(await loadConfiguredCodexModel(directory), "gpt-5.6-terra");
   assert.deepEqual(codexModelArguments("gpt-5.6-terra"), [
     "-c",
     'model="gpt-5.6-terra"',
   ]);
-  await writeFile(path.join(directory, "config.toml"), 'model = "replace-me"\n');
-  await assert.rejects(() => loadConfiguredCodexModel(directory), /CODEX_MODEL_INVALID/);
+  await writeFile(
+    path.join(directory, "config.toml"),
+    'model = "replace-me"\n',
+  );
+  await assert.rejects(
+    () => loadConfiguredCodexModel(directory),
+    /CODEX_MODEL_INVALID/,
+  );
 });
 
 test("Provider bridge configuration is explicit and restricted", () => {
@@ -220,17 +232,21 @@ test("Provider bridge forwards only the configured upstream path", async () => {
     upstream: new URL("https://api.zjutvis.cn/v1"),
     port: 18081,
   };
-  const handler = createProviderBridgeHandler(config, (options, callback) => {
-    requests.push(options);
-    const transport = new PassThrough();
-    queueMicrotask(() => {
-      const upstreamResponse = Readable.from(["ok"]);
-      upstreamResponse.statusCode = 200;
-      upstreamResponse.headers = { "content-type": "text/event-stream" };
-      callback(upstreamResponse);
-    });
-    return transport;
-  }, (event, fields) => diagnostics.push({ event, fields }));
+  const handler = createProviderBridgeHandler(
+    config,
+    (options, callback) => {
+      requests.push(options);
+      const transport = new PassThrough();
+      queueMicrotask(() => {
+        const upstreamResponse = Readable.from(["ok"]);
+        upstreamResponse.statusCode = 200;
+        upstreamResponse.headers = { "content-type": "text/event-stream" };
+        callback(upstreamResponse);
+      });
+      return transport;
+    },
+    (event, fields) => diagnostics.push({ event, fields }),
+  );
   const request = new PassThrough();
   request.method = "POST";
   request.url = "/v1/responses";
@@ -252,28 +268,34 @@ test("Provider bridge forwards only the configured upstream path", async () => {
   assert.equal(requests[0].hostname, "api.zjutvis.cn");
   assert.equal(requests[0].path, "/v1/responses");
   assert.equal(requests[0].headers.authorization, "Bearer redacted");
-  assert.deepEqual(diagnostics.filter(({ event }) => event !== "request_shape"), [
-    { event: "request_forwarded", fields: { method: "POST" } },
-    { event: "upstream_response", fields: { status: 200 } },
-  ]);
-  assert.deepEqual(diagnostics.find(({ event }) => event === "request_shape")?.fields, {
-    requestBytes: 2,
-    requestParsed: true,
-    requestTruncated: false,
-    model: "none",
-    stream: false,
-    toolCount: 0,
-    inputItemCount: 1,
-    instructionsBytes: 0,
-    inputBytes: 0,
-    includeCount: 0,
-    reasoningEffort: "none",
-    reasoningSummary: "none",
-    store: false,
-    parallelToolCalls: false,
-    previousResponseIdPresent: false,
-    promptCacheKeyPresent: false,
-  });
+  assert.deepEqual(
+    diagnostics.filter(({ event }) => event !== "request_shape"),
+    [
+      { event: "request_forwarded", fields: { method: "POST" } },
+      { event: "upstream_response", fields: { status: 200 } },
+    ],
+  );
+  assert.deepEqual(
+    diagnostics.find(({ event }) => event === "request_shape")?.fields,
+    {
+      requestBytes: 2,
+      requestParsed: true,
+      requestTruncated: false,
+      model: "none",
+      stream: false,
+      toolCount: 0,
+      inputItemCount: 1,
+      instructionsBytes: 0,
+      inputBytes: 0,
+      includeCount: 0,
+      reasoningEffort: "none",
+      reasoningSummary: "none",
+      store: false,
+      parallelToolCalls: false,
+      previousResponseIdPresent: false,
+      promptCacheKeyPresent: false,
+    },
+  );
 
   const missingRequest = new PassThrough();
   missingRequest.method = "GET";
@@ -310,20 +332,24 @@ test("Provider bridge reports only sanitized upstream error fields", async () =>
       message: "sensitive upstream detail",
     },
   });
-  const handler = createProviderBridgeHandler({
-    providerId: "zjutvis",
-    upstream: new URL("https://api.zjutvis.cn/v1"),
-    port: 18081,
-  }, (_options, callback) => {
-    const transport = new PassThrough();
-    queueMicrotask(() => {
-      const upstreamResponse = Readable.from([responseBody]);
-      upstreamResponse.statusCode = 500;
-      upstreamResponse.headers = { "content-type": "application/json" };
-      callback(upstreamResponse);
-    });
-    return transport;
-  }, (event, fields) => diagnostics.push({ event, fields }));
+  const handler = createProviderBridgeHandler(
+    {
+      providerId: "zjutvis",
+      upstream: new URL("https://api.zjutvis.cn/v1"),
+      port: 18081,
+    },
+    (_options, callback) => {
+      const transport = new PassThrough();
+      queueMicrotask(() => {
+        const upstreamResponse = Readable.from([responseBody]);
+        upstreamResponse.statusCode = 500;
+        upstreamResponse.headers = { "content-type": "application/json" };
+        callback(upstreamResponse);
+      });
+      return transport;
+    },
+    (event, fields) => diagnostics.push({ event, fields }),
+  );
   const request = new PassThrough();
   request.method = "POST";
   request.url = "/v1/responses";
@@ -338,22 +364,36 @@ test("Provider bridge reports only sanitized upstream error fields", async () =>
   await once(response, "finish");
 
   assert.equal(response.statusCode, 500);
-  assert.deepEqual(diagnostics.filter(({ event }) => event !== "request_shape"), [
-    { event: "request_forwarded", fields: { method: "POST" } },
-    { event: "upstream_response", fields: { status: 500 } },
-    {
-      event: "upstream_error",
-      fields: { type: "invalid_request_error", code: "unsupported_parameter" },
-    },
-  ]);
-  const requestShape = diagnostics.find(({ event }) => event === "request_shape")?.fields;
+  assert.deepEqual(
+    diagnostics.filter(({ event }) => event !== "request_shape"),
+    [
+      { event: "request_forwarded", fields: { method: "POST" } },
+      { event: "upstream_response", fields: { status: 500 } },
+      {
+        event: "upstream_error",
+        fields: {
+          type: "invalid_request_error",
+          code: "unsupported_parameter",
+        },
+      },
+    ],
+  );
+  const requestShape = diagnostics.find(
+    ({ event }) => event === "request_shape",
+  )?.fields;
   assert.equal(requestShape.requestBytes, Buffer.byteLength(requestBody));
   assert.equal(requestShape.model, "gpt-5.6-terra");
   assert.equal(requestShape.stream, true);
   assert.equal(requestShape.toolCount, 2);
   assert.equal(requestShape.inputItemCount, 1);
-  assert.equal(requestShape.instructionsBytes, Buffer.byteLength(requestPayload.instructions));
-  assert.equal(requestShape.inputBytes, Buffer.byteLength(JSON.stringify(requestPayload.input)));
+  assert.equal(
+    requestShape.instructionsBytes,
+    Buffer.byteLength(requestPayload.instructions),
+  );
+  assert.equal(
+    requestShape.inputBytes,
+    Buffer.byteLength(JSON.stringify(requestPayload.input)),
+  );
   assert.equal(requestShape.reasoningEffort, "medium");
   assert.equal(requestShape.reasoningSummary, "auto");
   assert.equal(requestShape.parallelToolCalls, true);
@@ -364,29 +404,34 @@ test("Provider bridge reports only sanitized upstream error fields", async () =>
 });
 
 test("Provider bridge metrics expose safe last upstream error fields", async (context) => {
-  const bridge = await startProviderBridge({
-    providerId: "zjutvis",
-    upstream: new URL("https://api.zjutvis.cn/v1"),
-    port: 0,
-    diagnostics: false,
-  }, {
-    requestHttps(_options, callback) {
-      const transport = new PassThrough();
-      queueMicrotask(() => {
-        const upstreamResponse = Readable.from([JSON.stringify({
-          error: {
-            type: "server_error",
-            code: "request_rejected",
-            message: "sensitive upstream detail",
-          },
-        })]);
-        upstreamResponse.statusCode = 500;
-        upstreamResponse.headers = { "content-type": "application/json" };
-        callback(upstreamResponse);
-      });
-      return transport;
+  const bridge = await startProviderBridge(
+    {
+      providerId: "zjutvis",
+      upstream: new URL("https://api.zjutvis.cn/v1"),
+      port: 0,
+      diagnostics: false,
     },
-  });
+    {
+      requestHttps(_options, callback) {
+        const transport = new PassThrough();
+        queueMicrotask(() => {
+          const upstreamResponse = Readable.from([
+            JSON.stringify({
+              error: {
+                type: "server_error",
+                code: "request_rejected",
+                message: "sensitive upstream detail",
+              },
+            }),
+          ]);
+          upstreamResponse.statusCode = 500;
+          upstreamResponse.headers = { "content-type": "application/json" };
+          callback(upstreamResponse);
+        });
+        return transport;
+      },
+    },
+  );
   context.after(() => bridge.close());
 
   const response = await fetch(`${bridge.baseUrl}/responses`, {
@@ -424,15 +469,15 @@ test("Provider bridge metrics expose safe last upstream error fields", async (co
     lastRequestPreviousResponseIdPresent: false,
     lastRequestPromptCacheKeyPresent: false,
   });
-  assert.doesNotMatch(JSON.stringify(bridge.metrics()), /sensitive upstream detail/);
+  assert.doesNotMatch(
+    JSON.stringify(bridge.metrics()),
+    /sensitive upstream detail/,
+  );
 });
 
 test("Provider bridge builds a fixed Codex base URL override", () => {
   assert.deepEqual(
-    providerBridgeCodexArguments(
-      "zjutvis",
-      "http://127.0.0.1:18081/v1",
-    ),
+    providerBridgeCodexArguments("zjutvis", "http://127.0.0.1:18081/v1"),
     [
       "--disable",
       "enable_request_compression",
@@ -550,7 +595,10 @@ test("Codex notifications normalize without raw payloads", () => {
   assert.deepEqual(
     normalizeCodexNotification({
       method: "turn/completed",
-      params: { thread: { id: "thread-one" }, turn: { id: "turn-one", status: "completed" } },
+      params: {
+        thread: { id: "thread-one" },
+        turn: { id: "turn-one", status: "completed" },
+      },
     }),
     {
       type: "turn_completed",

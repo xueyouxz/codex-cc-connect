@@ -4,30 +4,46 @@ import test from "node:test";
 
 import { DeliveryService } from "../../src/agent_gateway/delivery/deliveryService.mjs";
 import { PostgresOutboxStore } from "../../src/agent_gateway/delivery/outboxStore.mjs";
-import { createFeishuSender } from "../../src/agent_gateway/feishu/feishuSender.mjs";
-import { createRoutingCodec } from "../../src/agent_gateway/feishu/routingCodec.mjs";
+import { createFeishuSender } from "../../src/agent_gateway/integrations/lark/feishuSender.mjs";
+import { createRoutingCodec } from "../../src/agent_gateway/integrations/lark/routingCodec.mjs";
 
 class MemoryOutboxStore {
   constructor() {
     this.messages = [];
   }
   async enqueue(message) {
-    let existing = this.messages.find((item) => item.idempotencyKey === message.idempotencyKey);
+    let existing = this.messages.find(
+      (item) => item.idempotencyKey === message.idempotencyKey,
+    );
     if (!existing) {
-      existing = { id: `outbox-${this.messages.length + 1}`, attempts: 0, status: "pending", ...message };
+      existing = {
+        id: `outbox-${this.messages.length + 1}`,
+        attempts: 0,
+        status: "pending",
+        ...message,
+      };
       this.messages.push(existing);
     }
     return existing;
   }
   async claimNext() {
-    const message = this.messages.find((item) => ["pending", "failed"].includes(item.status));
+    const message = this.messages.find((item) =>
+      ["pending", "failed"].includes(item.status),
+    );
     if (!message) return null;
     message.status = "sending";
     message.attempts += 1;
     return message;
   }
-  async markSent(id) { this.messages.find((item) => item.id === id).status = "sent"; }
-  async markFailed(id, errorCode) { Object.assign(this.messages.find((item) => item.id === id), { status: "failed", errorCode }); }
+  async markSent(id) {
+    this.messages.find((item) => item.id === id).status = "sent";
+  }
+  async markFailed(id, errorCode) {
+    Object.assign(
+      this.messages.find((item) => item.id === id),
+      { status: "failed", errorCode },
+    );
+  }
   async recoverInterrupted() {}
 }
 
@@ -67,7 +83,10 @@ test("failed final delivery remains retryable", async () => {
     sender: {
       async send() {
         attempts += 1;
-        if (attempts === 1) throw Object.assign(new Error("failed"), { errorCode: "TEST_SEND_FAILED" });
+        if (attempts === 1)
+          throw Object.assign(new Error("failed"), {
+            errorCode: "TEST_SEND_FAILED",
+          });
       },
     },
   });
@@ -96,10 +115,16 @@ test("startup recovery immediately releases every unsent outbox message", async 
   await store.recoverInterrupted();
 
   assert.equal(queries.length, 1);
-  assert.match(queries[0], /WHERE status IN \('pending', 'failed', 'sending'\)/);
+  assert.match(
+    queries[0],
+    /WHERE status IN \('pending', 'failed', 'sending'\)/,
+  );
   assert.match(queries[0], /available_at = now\(\)/);
   assert.match(queries[0], /WHEN status = 'sending' THEN 'failed'/);
-  assert.match(queries[0], /WHEN status = 'sending' THEN 'DELIVERY_INTERRUPTED'/);
+  assert.match(
+    queries[0],
+    /WHEN status = 'sending' THEN 'DELIVERY_INTERRUPTED'/,
+  );
   assert.match(queries[0], /ELSE last_error_code/);
 });
 
@@ -129,7 +154,10 @@ test("delivery flushes job and command outbox after durable commit", async () =>
   manager.emit("outbox_ready", { inboundEventId: "event-one" });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(outboxStore.messages.length, 2);
-  assert.deepEqual(outboxStore.messages.map((message) => message.status), ["sent", "sent"]);
+  assert.deepEqual(
+    outboxStore.messages.map((message) => message.status),
+    ["sent", "sent"],
+  );
 });
 
 test("legacy terminal events do not create non-durable outbox messages", async () => {
@@ -157,7 +185,9 @@ test("Feishu sender decodes routing reference only at send time", async () => {
   const calls = [];
   const sender = createFeishuSender({
     routingCodec: codec,
-    client: { im: { message: { create: async (request) => calls.push(request) } } },
+    client: {
+      im: { message: { create: async (request) => calls.push(request) } },
+    },
   });
   await sender.send({
     destinationRef: codec.encode("open-id-one"),

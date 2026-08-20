@@ -11,6 +11,8 @@ set -Eeuo pipefail
 : "${CONTRACT_PAPER_QUERY:?CONTRACT_PAPER_QUERY is required}"
 : "${CONTRACT_WEB_QUERY:?CONTRACT_WEB_QUERY is required}"
 
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+
 COMPOSE_BIN=${COMPOSE_BIN:-/usr/bin/docker}
 PODMAN_BIN=${PODMAN_BIN:-podman}
 COMPOSE_OVERRIDE=${COMPOSE_OVERRIDE:-}
@@ -68,10 +70,13 @@ run_contract_in_running_gateway() {
   contract_output=$(mktemp)
   cleanup_running_candidate() {
     "$PODMAN_BIN" exec "$container_id" rm -rf -- "$container_prefix" >/dev/null 2>&1 || true
+    "$PODMAN_BIN" exec "$container_id" rm -rf -- /app/tests/acceptance >/dev/null 2>&1 || true
     rm -f "$contract_output"
   }
   trap cleanup_running_candidate EXIT
   "$PODMAN_BIN" exec "$container_id" rm -rf -- "$container_prefix"
+  "$PODMAN_BIN" exec "$container_id" mkdir -p /app/tests
+  "$PODMAN_BIN" cp "$ROOT/tests/acceptance" "$container_id:/app/tests/acceptance"
   "$PODMAN_BIN" exec "$container_id" mkdir -p "$container_prefix"
   "$PODMAN_BIN" cp "$CODEX_CANDIDATE_PREFIX/." "$container_id:$container_prefix"
   actual_version=$("$PODMAN_BIN" exec "$container_id" "$container_prefix/bin/codex" --version)
@@ -89,7 +94,7 @@ run_contract_in_running_gateway() {
     -e CONTRACT_DIAGNOSTICS=true \
     -e CODEX_PROVIDER_BRIDGE_DIAGNOSTICS=true \
     -e CODEX_PROVIDER_BRIDGE_PORT=18082 \
-    "$container_id" node /app/src/agent_gateway/contracts/run.mjs \
+    "$container_id" node /app/tests/acceptance/run.mjs \
     >"$contract_output" 2>&1 || contract_status=$?
   cat "$contract_output"
   validate_contract_output "$contract_output" "$contract_status"
@@ -131,6 +136,7 @@ contract_output=$(mktemp)
 trap 'rm -f "$temporary_override" "$contract_output"' EXIT
 contract_status=0
 "$COMPOSE_BIN" "${arguments[@]}" run --rm --no-deps \
+  -v "$ROOT/tests/acceptance:/app/tests/acceptance:ro" \
   -e CODEX_BIN=/opt/codex/bin/codex \
   -e CONTRACT_PROJECT_ROOT \
   -e SCHOLARAIO_WORKSPACE_DIR \
@@ -140,7 +146,7 @@ contract_status=0
   -e CODEX_PROVIDER_BRIDGE_DIAGNOSTICS=true \
   --entrypoint node \
   "$COMPOSE_SERVICE" \
-  src/agent_gateway/contracts/run.mjs >"$contract_output" 2>&1 || contract_status=$?
+  tests/acceptance/run.mjs >"$contract_output" 2>&1 || contract_status=$?
 cat "$contract_output"
 validate_contract_output "$contract_output" "$contract_status"
 

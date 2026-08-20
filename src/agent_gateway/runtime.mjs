@@ -2,11 +2,11 @@ import path from "node:path";
 
 import { DeliveryService } from "./delivery/deliveryService.mjs";
 import { PostgresOutboxStore } from "./delivery/outboxStore.mjs";
-import { PostgresInboundEventStore } from "./feishu/inboundEventStore.mjs";
-import { createFeishuRuntime } from "./feishu/feishuRuntime.mjs";
-import { DurableInboundProcessor } from "./ingress/durableInboundProcessor.mjs";
+import { PostgresInboundEventStore } from "./persistence/inboundEventStore.mjs";
+import { createFeishuRuntime } from "./integrations/lark/feishuRuntime.mjs";
+import { DurableInboundProcessor } from "./application/inboundProcessor.mjs";
 import { PostgresJobStore } from "./jobs/jobStore.mjs";
-import { RunManager } from "./jobs/runManager.mjs";
+import { RunManager } from "./application/jobCoordinator.mjs";
 import { MetricsService } from "./metrics/metricsService.mjs";
 import { PostgresConversationStore } from "./processes/conversationStore.mjs";
 import { ConversationProcessManager } from "./processes/conversationProcessManager.mjs";
@@ -22,16 +22,16 @@ import {
 import { resolveCodexVersion } from "./processes/spawnCodex.mjs";
 import { ProjectResolver } from "./projects/projectResolver.mjs";
 import { PostgresProjectStore } from "./projects/projectStore.mjs";
-import { TestDeliveryTransport, TestIngress } from "./testing/testIngress.mjs";
-import { PostgresTestStateStore } from "./testing/testStateStore.mjs";
 import { ConversationProvisioner } from "./users/conversationProvisioner.mjs";
 import { PostgresUserStore } from "./users/userStore.mjs";
+import { recordCleanupFailure } from "./errors/errorCodes.mjs";
 
 export async function createGatewayRuntime({
   config,
   database,
   environment = process.env,
   loadFeishuSdk,
+  testComponents = null,
 }) {
   const conversationStore = new PostgresConversationStore(database);
   const projectResolver = new ProjectResolver({
@@ -81,14 +81,19 @@ export async function createGatewayRuntime({
   });
   const feishu = config.feishu.connectionEnabled
     ? await createFeishuRuntime({
-      config: config.feishu,
-      inboundProcessor,
-      loadSdk: loadFeishuSdk,
-    })
+        config: config.feishu,
+        inboundProcessor,
+        loadSdk: loadFeishuSdk,
+      })
     : null;
+  if (config.testIngressEnabled && !testComponents) {
+    throw Object.assign(new Error("CONFIG_TEST_COMPONENTS_MISSING"), {
+      errorCode: "CONFIG_TEST_COMPONENTS_MISSING",
+    });
+  }
   const deliveryTransport = config.testIngressEnabled
-    ? new TestDeliveryTransport()
-    : feishu?.sender ?? unavailableSender();
+    ? new testComponents.TestDeliveryTransport()
+    : (feishu?.sender ?? unavailableSender());
   const delivery = new DeliveryService({
     outboxStore,
     sender: deliveryTransport,
@@ -98,11 +103,11 @@ export async function createGatewayRuntime({
   });
   delivery.attach(runManager);
   const testIngress = config.testIngressEnabled
-      ? new TestIngress({
+    ? new testComponents.TestIngress({
         runManager,
         deliveryTransport,
         inboundProcessor,
-        stateStore: new PostgresTestStateStore(database),
+        stateStore: new testComponents.PostgresTestStateStore(database),
         projectResolver,
       })
     : null;
@@ -128,7 +133,9 @@ export async function createGatewayRuntime({
       await feishu?.start();
     },
     async close() {
-      await feishu?.stop().catch(() => undefined);
+      await feishu
+        ?.stop()
+        .catch((error) => recordCleanupFailure("runtime.feishu_stop", error));
       await processManager.closeAll();
       await bridge?.close();
     },

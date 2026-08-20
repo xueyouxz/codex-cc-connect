@@ -3,9 +3,9 @@ import { EventEmitter } from "node:events";
 
 import { PostgresOutboxStore } from "../../src/agent_gateway/delivery/outboxStore.mjs";
 import { PostgresJobStore } from "../../src/agent_gateway/jobs/jobStore.mjs";
-import { RunManager } from "../../src/agent_gateway/jobs/runManager.mjs";
+import { RunManager } from "../../src/agent_gateway/application/jobCoordinator.mjs";
 import { MigrationRunner } from "../../src/agent_gateway/persistence/migrator.mjs";
-import { PostgresDatabase } from "../../src/agent_gateway/persistence/postgres.mjs";
+import { PgDatabase } from "../../src/agent_gateway/persistence/pgDatabase.mjs";
 
 class DelayedProcessManager extends EventEmitter {
   constructor() {
@@ -40,7 +40,7 @@ class DelayedProcessManager extends EventEmitter {
   }
 }
 
-const database = new PostgresDatabase({
+const database = new PgDatabase({
   host: requiredEnvironment("REL3_DATABASE_HOST"),
   port: Number.parseInt(requiredEnvironment("REL3_DATABASE_PORT"), 10),
   name: requiredEnvironment("REL3_DATABASE_NAME"),
@@ -82,11 +82,16 @@ const manager = new RunManager({
   },
   conversationStore: {
     findById: async (conversationId) =>
-      [...bindings.values()].find((binding) => binding.conversation.id === conversationId)
-        ?.conversation ?? null,
+      [...bindings.values()].find(
+        (binding) => binding.conversation.id === conversationId,
+      )?.conversation ?? null,
   },
   projectResolver: {
-    resolve: async (userId, projectId) => ({ id: projectId, userId, path: "/tmp" }),
+    resolve: async (userId, projectId) => ({
+      id: projectId,
+      userId,
+      path: "/tmp",
+    }),
     scholarAioEnvironment: () => ({}),
   },
   jobStore,
@@ -96,11 +101,13 @@ const manager = new RunManager({
 });
 
 await Promise.all(
-  Array.from({ length: 8 }, (_, index) => manager.submit({
-    inboundEventId: null,
-    externalIdentityHash: `hash-rel3-${index}`,
-    text: `task ${index}`,
-  })),
+  Array.from({ length: 8 }, (_, index) =>
+    manager.submit({
+      inboundEventId: null,
+      externalIdentityHash: `hash-rel3-${index}`,
+      text: `task ${index}`,
+    }),
+  ),
 );
 
 assert.equal(processManager.peakOpening, 1);
@@ -119,6 +126,8 @@ assert.equal(processManager.activeCount(), 2);
 assert.equal(await jobCount("completed"), 1);
 assert.equal(await jobCount("running"), 2);
 assert.equal(await jobCount("queued"), 4);
+
+await database.close();
 
 process.stdout.write("REL3_POSTGRES_ACCEPTANCE=PASS\n");
 

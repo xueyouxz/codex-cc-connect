@@ -5,37 +5,63 @@ from __future__ import annotations
 
 import re
 import sys
+import os
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SKIPPED_DIRECTORIES = {".git", "node_modules"}
+SKIPPED_CONTENT_SCAN_FILES = {"package-lock.json"}
+
+
+def repository_files():
+    for directory, names, files in os.walk(ROOT):
+        names[:] = [name for name in names if name not in SKIPPED_DIRECTORIES]
+        base = Path(directory)
+        for name in files:
+            yield base / name
+
+
 REQUIRED = (
     "README.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
     "AGENTS.md",
-    "docs/REQUIREMENTS.md",
+    "docs/PRODUCT_SCOPE.md",
     "docs/SCHOLARAIO_INTEGRATION.md",
-    "docs/CODEX_PROVIDER_TRANSPORT_TROUBLESHOOTING.md",
-    "docs/CORE_INTERFACES.md",
+    "docs/runbooks/provider-bridge.md",
     "docs/DATA_DICTIONARY.md",
-    "docs/BACKUP_INVENTORY.md",
-    "docs/HOST_REBOOT_ACCEPTANCE.md",
-    "docs/DEVELOPMENT_WORKFLOW.md",
-    "docs/FEISHU_PRODUCTION_SETUP.md",
     "docs/LESSONS_LEARNED.md",
     "docs/OPERATIONS.md",
-    "docs/SERVER_REVALIDATION.md",
+    "docs/ROADMAP.md",
+    "docs/integrations/lark.md",
     "docs/ARCHITECTURE.md",
-    "docs/EXTENSIBILITY.md",
-    "docs/UPLOAD_AND_HANDOFF.md",
-    "docs/USER_OPERATIONS.md",
+    "docs/MODULE_MIGRATION.md",
+    "docs/adr/0001-postgres-driver.md",
     "plans/feishu-multi-user-agent-mvp.md",
     "plans/feishu-multi-user-agent-mvp.html",
     "plans/post-mvp-cleanup-checklist.md",
     "plans/post-mvp-cleanup-plan.md",
-    "scripts/prepare-stage0-artifacts.sh",
-    "scripts/validate-stage0-compose.sh",
     "scripts/validate-stage1-contracts.sh",
     "scripts/accept-stage6-host-reboot.sh",
+    "scripts/gateway-stack.sh",
+    "scripts/backup.sh",
+    "scripts/restore.sh",
+    "scripts/deploy.sh",
+    "scripts/switch-consumer.sh",
+    "scripts/verify-host-recovery.sh",
+    "scripts/rebuild-gateway.sh",
+    "scripts/diagnose-provider.sh",
+    "scripts/repair-codex-config.sh",
+    "scripts/verify-codex-candidate.sh",
+    "scripts/multi-user-smoke.sh",
+    "scripts/capacity-test.sh",
+    "scripts/dev.sh",
+    "scripts/dev/fake-codex.mjs",
+    "scripts/install.sh",
+    "scripts/migrate.sh",
+    "deploy/compose.dev.yaml",
+    ".env.example",
     "deploy/inventory.example.toml",
     "deploy/versions.example.toml",
     "deploy/stack.env.example",
@@ -46,17 +72,13 @@ REQUIRED = (
     "deploy/postgres.env.example",
     "deploy/compose.example.yaml",
     "containers/README.md",
-    "containers/stage0-probe.Containerfile",
-    "containers/stage0-probe/server.mjs",
-    "containers/stage0-probe/gateway-healthcheck",
     "containers/gateway.Containerfile",
     "containers/gateway/gateway-healthcheck",
     "package.json",
     "src/agent_gateway/config.mjs",
-    "src/agent_gateway/health.mjs",
-    "src/agent_gateway/server.mjs",
+    "src/agent_gateway/http/healthService.mjs",
+    "src/agent_gateway/http/gatewayServer.mjs",
     "src/agent_gateway/index.mjs",
-    "src/agent_gateway/persistence/postgres.mjs",
     "src/agent_gateway/persistence/migrations.mjs",
     "src/agent_gateway/persistence/migrator.mjs",
     "src/agent_gateway/projects/projectStore.mjs",
@@ -66,8 +88,8 @@ REQUIRED = (
     "src/agent_gateway/processes/spawnCodex.mjs",
     "src/agent_gateway/processes/conversationStore.mjs",
     "src/agent_gateway/processes/conversationProcessManager.mjs",
-    "src/agent_gateway/contracts/codexCapabilities.mjs",
-    "src/agent_gateway/contracts/run.mjs",
+    "tests/acceptance/codexCapabilities.mjs",
+    "tests/acceptance/run.mjs",
     "src/README.md",
     "execution/status.yaml",
 )
@@ -75,24 +97,27 @@ CURRENT_MARKDOWN_FILES = frozenset(
     {
         "AGENTS.md",
         "README.md",
+        "CONTRIBUTING.md",
+        "SECURITY.md",
         "containers/README.md",
         "deploy/README.md",
         "docs/ARCHITECTURE.md",
-        "docs/CODEX_PROVIDER_TRANSPORT_TROUBLESHOOTING.md",
-        "docs/CORE_INTERFACES.md",
+        "docs/PRODUCT_SCOPE.md",
+        "docs/ROADMAP.md",
+        "docs/runbooks/provider-bridge.md",
         "docs/DATA_DICTIONARY.md",
-        "docs/BACKUP_INVENTORY.md",
-        "docs/HOST_REBOOT_ACCEPTANCE.md",
-        "docs/DEVELOPMENT_WORKFLOW.md",
-        "docs/FEISHU_PRODUCTION_SETUP.md",
         "docs/LESSONS_LEARNED.md",
         "docs/OPERATIONS.md",
-        "docs/EXTENSIBILITY.md",
-        "docs/REQUIREMENTS.md",
+        "docs/integrations/lark.md",
+        "docs/adr/0001-postgres-driver.md",
+        "docs/adr/0002-javascript-quality-gates.md",
         "docs/SCHOLARAIO_INTEGRATION.md",
-        "docs/SERVER_REVALIDATION.md",
-        "docs/UPLOAD_AND_HANDOFF.md",
-        "docs/USER_OPERATIONS.md",
+        "docs/MODULE_MIGRATION.md",
+        "docs/SCRIPT_INVENTORY.md",
+        "docs/runbooks/backup-restore.md",
+        "docs/archive/HISTORICAL_DOCUMENTS.md",
+        "docs/archive/MVP_COMPLETION.md",
+        "docs/releases/0.1.0-rc1.md",
         "execution/README.md",
         "plans/feishu-multi-user-agent-mvp.md",
         "plans/post-mvp-cleanup-checklist.md",
@@ -160,6 +185,8 @@ CONFIG_REQUIRED_SNIPPETS = {
     "deploy/agent-gateway.env.example": (
         "FEISHU_CONNECTION_ENABLED=false",
         "DATABASE_USER=aiagent",
+        "DATABASE_POOL_MAX=10",
+        "DATABASE_CONNECTION_TIMEOUT_MS=5000",
         "CODEX_BIN=/opt/codex/bin/codex",
         "CODEX_HOME=/data/codex-home",
         "SCHOLARAIO_ROOT=/srv/scholaraio",
@@ -220,24 +247,6 @@ CONFIG_REQUIRED_SNIPPETS = {
         "egress: {}",
     ),
 }
-PROBE_REQUIRED_SNIPPETS = {
-    "containers/stage0-probe.Containerfile": (
-        "ARG NODE_IMAGE=docker.io/library/node:22-bookworm-slim",
-        "FROM ${NODE_IMAGE}",
-        "COPY stage0-probe/server.mjs /app/server.mjs",
-        "COPY stage0-probe/gateway-healthcheck /app/bin/gateway-healthcheck",
-        'CMD ["node", "/app/server.mjs"]',
-    ),
-    "containers/stage0-probe/server.mjs": (
-        'request.url === "/healthz"',
-        'process.env.FEISHU_CONNECTION_ENABLED === "false"',
-        'server.listen(8080, "0.0.0.0")',
-    ),
-    "containers/stage0-probe/gateway-healthcheck": (
-        "http://127.0.0.1:8080/healthz",
-        "response.statusCode === 200",
-    ),
-}
 GATEWAY_REQUIRED_SNIPPETS = {
     "containers/gateway.Containerfile": (
         "ARG NODE_IMAGE=docker.io/library/node:22-bookworm-slim",
@@ -259,14 +268,14 @@ GATEWAY_REQUIRED_SNIPPETS = {
         "MAX_CONCURRENT_CODEX_PROCESSES",
         "MAX_QUEUED_JOBS",
     ),
-    "src/agent_gateway/health.mjs": (
+    "src/agent_gateway/http/healthService.mjs": (
         '"DATABASE_UNREACHABLE"',
         '"RUNTIME_PATHS_UNAVAILABLE"',
         '"libraries"',
         '"papers"',
         '"projects"',
     ),
-    "src/agent_gateway/server.mjs": (
+    "src/agent_gateway/http/gatewayServer.mjs": (
         'url.pathname === "/health/live"',
         'url.pathname === "/health/ready"',
         'url.pathname === "/version"',
@@ -286,7 +295,7 @@ GATEWAY_REQUIRED_SNIPPETS = {
         "schema_migrations",
         'connection.query("BEGIN")',
         'connection.query("COMMIT")',
-        'connection.query("ROLLBACK")',
+        '.query("ROLLBACK")',
     ),
     "src/agent_gateway/projects/projectResolver.mjs": (
         "class ProjectResolver",
@@ -316,14 +325,14 @@ GATEWAY_REQUIRED_SNIPPETS = {
         "enable_request_compression",
         "model_providers.${providerId}.base_url",
     ),
-    "src/agent_gateway/contracts/codexCapabilities.mjs": (
+    "tests/acceptance/codexCapabilities.mjs": (
         "CONTRACT_PAPER_RESULT",
         "CONTRACT_WEB_RESULT",
         "CONTRACT_FILE_CREATE_FAILED",
         "CONTRACT_FILE_MODIFY_FAILED",
         "CONTRACT_FILE_DELETE_FAILED",
     ),
-    "src/agent_gateway/contracts/run.mjs": (
+    "tests/acceptance/run.mjs": (
         "CONTRACT_PROJECT_ROOT",
         "SCHOLARAIO_WORKSPACE_DIR",
         'conversationId: "contract-conversation"',
@@ -407,11 +416,14 @@ ENV_ALLOWED_KEYS = {
         {
             "FEISHU_CONNECTION_ENABLED",
             "TEST_INGRESS_ENABLED",
+            "TEST_COMPONENTS_MODULE",
             "DATABASE_HOST",
             "DATABASE_PORT",
             "DATABASE_NAME",
             "DATABASE_USER",
             "DATABASE_PASSWORD",
+            "DATABASE_POOL_MAX",
+            "DATABASE_CONNECTION_TIMEOUT_MS",
             "CODEX_BIN",
             "CODEX_HOME",
             "SCHOLARAIO_ROOT",
@@ -519,7 +531,13 @@ def has_real_external_identifier(text: str) -> bool:
 
 def has_populated_secret(text: str) -> bool:
     for match in SECRET_ASSIGNMENT_RE.finditer(text):
-        value = match.group(1).strip().strip("'\"")
+        value = (
+            match.group(1)
+            .strip()
+            .rstrip(",;")
+            .rstrip()
+            .strip("'\"")
+        )
         if "填写" in value or "替换" in value:
             continue
         if not SECRET_PLACEHOLDER_RE.fullmatch(value):
@@ -596,14 +614,6 @@ def configuration_errors(relative: str, text: str) -> list[str]:
     return errors
 
 
-def probe_errors(relative: str, text: str) -> list[str]:
-    return [
-        f"missing required stage-0 probe marker: {relative}"
-        for snippet in PROBE_REQUIRED_SNIPPETS.get(relative, ())
-        if snippet not in text
-    ]
-
-
 def gateway_errors(relative: str, text: str) -> list[str]:
     errors = [
         f"missing required gateway marker: {relative}"
@@ -632,14 +642,6 @@ def main() -> int:
             fail(error)
             failures += 1
 
-    for relative in PROBE_REQUIRED_SNIPPETS:
-        path = ROOT / relative
-        if not path.is_file():
-            continue
-        for error in probe_errors(relative, path.read_text(encoding="utf-8")):
-            fail(error)
-            failures += 1
-
     for relative in GATEWAY_REQUIRED_SNIPPETS:
         path = ROOT / relative
         if not path.is_file():
@@ -648,17 +650,15 @@ def main() -> int:
             fail(error)
             failures += 1
 
-    for path in ROOT.rglob("*"):
-        if "node_modules" in path.parts:
-            continue
-        if path.is_file() and is_forbidden_sensitive_name(path.name):
+    for path in repository_files():
+        if is_forbidden_sensitive_name(path.name):
             fail(f"forbidden sensitive filename present: {path.relative_to(ROOT)}")
             failures += 1
 
-    for path in ROOT.rglob("*"):
-        if not path.is_file() or ".git" in path.parts or "node_modules" in path.parts:
-            continue
+    for path in repository_files():
         relative = str(path.relative_to(ROOT))
+        if relative in SKIPPED_CONTENT_SCAN_FILES:
+            continue
         if path.suffix == ".md" and not is_current_markdown_path(relative):
             fail(f"unexpected markdown outside current document set: {relative}")
             failures += 1

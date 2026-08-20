@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 
-import { PostgresInboundEventStore } from "../../src/agent_gateway/feishu/inboundEventStore.mjs";
-import { DurableInboundProcessor } from "../../src/agent_gateway/ingress/durableInboundProcessor.mjs";
+import { PostgresInboundEventStore } from "../../src/agent_gateway/persistence/inboundEventStore.mjs";
+import { DurableInboundProcessor } from "../../src/agent_gateway/application/inboundProcessor.mjs";
 import { MigrationRunner } from "../../src/agent_gateway/persistence/migrator.mjs";
-import { PostgresDatabase } from "../../src/agent_gateway/persistence/postgres.mjs";
+import { PgDatabase } from "../../src/agent_gateway/persistence/pgDatabase.mjs";
 
-const database = new PostgresDatabase({
+const database = new PgDatabase({
   host: requiredEnvironment("REL1_DATABASE_HOST"),
   port: Number.parseInt(requiredEnvironment("REL1_DATABASE_PORT"), 10),
   name: requiredEnvironment("REL1_DATABASE_NAME"),
@@ -50,7 +50,7 @@ assert.equal(interruptedReceipt.status, "processing");
 assert.deepEqual(await processor.recover(), { processed: 1, failed: 0 });
 assert.deepEqual(await eventState("crash-event"), {
   status: "processed",
-  attempts: "2",
+  attempts: 2,
 });
 
 await assert.rejects(
@@ -66,7 +66,7 @@ assert.equal(retried.accepted, true);
 assert.equal(retried.result, "handled:retry-event");
 assert.deepEqual(await eventState("retry-event"), {
   status: "processed",
-  attempts: "2",
+  attempts: 2,
 });
 
 await assert.rejects(() => processor.submit(inboundEvent("dead-event")));
@@ -77,7 +77,7 @@ assert.equal(deadDuplicate.accepted, false);
 assert.equal(deadDuplicate.status, "dead_letter");
 assert.deepEqual(await eventState("dead-event"), {
   status: "dead_letter",
-  attempts: "2",
+  attempts: 2,
 });
 
 const concurrent = await Promise.all([
@@ -99,6 +99,8 @@ assert.deepEqual(effects.sort(), [
   "crash-event",
   "retry-event",
 ]);
+
+await database.close();
 
 process.stdout.write("REL1_POSTGRES_ACCEPTANCE=PASS\n");
 

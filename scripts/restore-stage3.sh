@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+SCRIPT_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=lib/platform.sh
+source "$SCRIPT_ROOT/lib/platform.sh"
+
 mode=${1:-}
 if [[ $mode != --check && $mode != --plan && $mode != --run ]]; then
   printf 'usage: %s --check|--plan|--run\n' "$0" >&2
@@ -21,7 +25,10 @@ PG_RESTORE_BIN=${PG_RESTORE_BIN:-pg_restore}
 for file in postgres.dump scholaraio.tar.gz codex-home.tar.gz codex-npm.tar.gz config.tar.gz backup.meta SHA256SUMS; do
   test -f "$BACKUP_DIR/$file" || { printf 'missing_backup_file=%s\n' "$file" >&2; exit 1; }
 done
-(cd "$BACKUP_DIR" && sha256sum --check SHA256SUMS >/dev/null)
+platform_sha256_manifest_check "$BACKUP_DIR/SHA256SUMS" "$BACKUP_DIR" || {
+  printf '%s\n' 'BACKUP_MANIFEST_INVALID' >&2
+  exit 1
+}
 command -v "$PG_RESTORE_BIN" >/dev/null
 command -v "$PSQL_BIN" >/dev/null
 table_count=$("$PSQL_BIN" --tuples-only --no-align --command="SELECT count(*) FROM pg_catalog.pg_tables WHERE schemaname = 'public'" | tr -d '[:space:]')

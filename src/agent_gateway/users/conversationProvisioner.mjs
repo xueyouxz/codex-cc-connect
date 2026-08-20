@@ -1,5 +1,10 @@
 export class ConversationProvisioner {
-  constructor({ userStore, projectResolver, conversationStore, processManager }) {
+  constructor({
+    userStore,
+    projectResolver,
+    conversationStore,
+    processManager,
+  }) {
     this.userStore = userStore;
     this.projectResolver = projectResolver;
     this.conversationStore = conversationStore;
@@ -22,7 +27,10 @@ export class ConversationProvisioner {
       });
       created = true;
     } else {
-      project = await this.projectResolver.resolve(user.id, conversation.projectId);
+      project = await this.projectResolver.resolve(
+        user.id,
+        conversation.projectId,
+      );
     }
 
     if (openProcess) {

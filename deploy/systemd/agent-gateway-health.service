@@ -11,6 +11,6 @@ Environment=HOME=/home/aiagent
 Environment=XDG_RUNTIME_DIR=/run/user/1036
 Environment=DOCKER_HOST=unix:///run/user/1036/podman/podman.sock
 EnvironmentFile=/etc/agent-gateway/operations.env
-ExecStart=/usr/local/libexec/agent-gateway/stack.sh --run health
+ExecStart=/usr/local/libexec/agent-gateway/gateway-stack.sh --run health
 StandardOutput=append:/lv_home/ai-agent/logs/operations.log
 StandardError=append:/lv_home/ai-agent/logs/operations.log

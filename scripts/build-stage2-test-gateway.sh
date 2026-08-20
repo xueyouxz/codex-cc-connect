@@ -25,7 +25,9 @@ tar -C "$ROOT" -cf "$archive" \
   package-lock.json \
   node_modules \
   src/agent_gateway \
-  containers/gateway.Containerfile \
+  tests/acceptance \
+  tests/integration \
+  containers/gateway-test.Containerfile \
   containers/gateway/gateway-healthcheck \
   scripts/validate-stage1-contracts.sh
 chmod 0644 "$archive"
@@ -49,7 +51,7 @@ mkdir -p "$build_root"
 tar -C "$build_root" -xf "$archive"
 podman build \
   --pull=false \
-  --file "$build_root/containers/gateway.Containerfile" \
+  --file "$build_root/containers/gateway-test.Containerfile" \
   --tag "$image" \
   "$build_root"
 podman image exists "$image"

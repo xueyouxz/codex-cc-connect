@@ -6,7 +6,13 @@ export class PostgresOutboxStore {
     this.idFactory = idFactory;
   }
 
-  async enqueue({ jobId = null, destinationHash, destinationRef, body, idempotencyKey }) {
+  async enqueue({
+    jobId = null,
+    destinationHash,
+    destinationRef,
+    body,
+    idempotencyKey,
+  }) {
     return this.database.withConnection((connection) =>
       this.enqueueWithConnection(connection, {
         jobId,
@@ -14,7 +20,7 @@ export class PostgresOutboxStore {
         destinationRef,
         body,
         idempotencyKey,
-      })
+      }),
     );
   }
 
@@ -31,7 +37,14 @@ ON CONFLICT (idempotency_key) DO NOTHING
 RETURNING id, job_id, destination_hash, destination_ref, body, status,
           idempotency_key, attempts
 `,
-      [this.idFactory(), jobId, destinationHash, destinationRef, body, idempotencyKey],
+      [
+        this.idFactory(),
+        jobId,
+        destinationHash,
+        destinationRef,
+        body,
+        idempotencyKey,
+      ],
     );
     if (result.rows[0]) {
       return normalizeOutbox(result.rows[0]);

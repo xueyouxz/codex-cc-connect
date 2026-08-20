@@ -7,16 +7,16 @@
 按以下顺序读取：
 
 1. `README.md`
-2. `docs/REQUIREMENTS.md`
+2. `docs/PRODUCT_SCOPE.md`
 3. `docs/SCHOLARAIO_INTEGRATION.md`
 4. `execution/status.yaml`
 5. `plans/post-mvp-cleanup-plan.md`
 6. `plans/post-mvp-cleanup-checklist.md`
 7. `docs/ARCHITECTURE.md`
-8. `docs/DEVELOPMENT_WORKFLOW.md`
+8. `CONTRIBUTING.md`
 9. 当前任务直接引用的配置、代码和证据
 
-`plans/feishu-multi-user-agent-mvp.md`、`docs/SERVER_REVALIDATION.md` 和原始 MVP evidence 是历史输入，只在当前任务明确引用时读取。
+`plans/feishu-multi-user-agent-mvp.md`、`docs/archive/` 和原始 MVP evidence 是历史输入，只在当前任务明确引用时读取。
 
 ## 运行身份
 

@@ -3,12 +3,12 @@ import { EventEmitter } from "node:events";
 
 import { DeliveryService } from "../../src/agent_gateway/delivery/deliveryService.mjs";
 import { PostgresOutboxStore } from "../../src/agent_gateway/delivery/outboxStore.mjs";
-import { PostgresInboundEventStore } from "../../src/agent_gateway/feishu/inboundEventStore.mjs";
-import { DurableInboundProcessor } from "../../src/agent_gateway/ingress/durableInboundProcessor.mjs";
+import { PostgresInboundEventStore } from "../../src/agent_gateway/persistence/inboundEventStore.mjs";
+import { DurableInboundProcessor } from "../../src/agent_gateway/application/inboundProcessor.mjs";
 import { PostgresJobStore } from "../../src/agent_gateway/jobs/jobStore.mjs";
-import { RunManager } from "../../src/agent_gateway/jobs/runManager.mjs";
+import { RunManager } from "../../src/agent_gateway/application/jobCoordinator.mjs";
 import { MigrationRunner } from "../../src/agent_gateway/persistence/migrator.mjs";
-import { PostgresDatabase } from "../../src/agent_gateway/persistence/postgres.mjs";
+import { PgDatabase } from "../../src/agent_gateway/persistence/pgDatabase.mjs";
 
 class EmptyProcessManager extends EventEmitter {
   activeCount() {
@@ -16,7 +16,7 @@ class EmptyProcessManager extends EventEmitter {
   }
 }
 
-const database = new PostgresDatabase({
+const database = new PgDatabase({
   host: requiredEnvironment("REL2_DATABASE_HOST"),
   port: Number.parseInt(requiredEnvironment("REL2_DATABASE_PORT"), 10),
   name: requiredEnvironment("REL2_DATABASE_NAME"),
@@ -26,15 +26,18 @@ const database = new PostgresDatabase({
 await new MigrationRunner(database).migrate();
 await insertOwnershipFixture();
 
-const outboxStore = new PostgresOutboxStore(database, (() => {
-  let value = 0;
-  return () => `outbox-rel2-${++value}`;
-})());
+const outboxStore = new PostgresOutboxStore(
+  database,
+  (() => {
+    let value = 0;
+    return () => `outbox-rel2-${++value}`;
+  })(),
+);
 const jobStore = new PostgresJobStore(database, undefined, { outboxStore });
 
 await insertJob("job-rollback", "running");
-await assert.rejects(
-  () => jobStore.finish("job-rollback", "completed", {
+await assert.rejects(() =>
+  jobStore.finish("job-rollback", "completed", {
     result: "answer",
     outbox: {
       jobId: "job-rollback",
@@ -45,9 +48,14 @@ await assert.rejects(
     },
   }),
 );
-assert.equal(await scalar("SELECT status FROM jobs WHERE id = 'job-rollback'"), "running");
 assert.equal(
-  await scalar("SELECT count(*) FROM job_history WHERE job_id = 'job-rollback'"),
+  await scalar("SELECT status FROM jobs WHERE id = 'job-rollback'"),
+  "running",
+);
+assert.equal(
+  await scalar(
+    "SELECT count(*) FROM job_history WHERE job_id = 'job-rollback'",
+  ),
   "0",
 );
 assert.equal(
@@ -66,9 +74,14 @@ await jobStore.finish("job-complete", "completed", {
     idempotencyKey: "job:job-complete:final",
   },
 });
-assert.equal(await scalar("SELECT status FROM jobs WHERE id = 'job-complete'"), "completed");
 assert.equal(
-  await scalar("SELECT count(*) FROM job_history WHERE job_id = 'job-complete' AND to_status = 'completed'"),
+  await scalar("SELECT status FROM jobs WHERE id = 'job-complete'"),
+  "completed",
+);
+assert.equal(
+  await scalar(
+    "SELECT count(*) FROM job_history WHERE job_id = 'job-complete' AND to_status = 'completed'",
+  ),
   "1",
 );
 assert.equal(
@@ -91,7 +104,9 @@ assert.deepEqual(recovered.map((job) => job.id).sort(), [
   "job-rollback",
 ]);
 assert.equal(
-  await scalar("SELECT count(*) FROM outbox WHERE idempotency_key = 'job:job-interrupted:final'"),
+  await scalar(
+    "SELECT count(*) FROM outbox WHERE idempotency_key = 'job:job-interrupted:final'",
+  ),
   "1",
 );
 
@@ -120,14 +135,15 @@ const commandEvent = {
 const commandResult = await inboundProcessor.submit(commandEvent);
 assert.equal(commandResult.result.status, "command_rejected");
 assert.equal(
-  await scalar("SELECT status FROM inbound_events WHERE event_key = 'command-event'"),
+  await scalar(
+    "SELECT status FROM inbound_events WHERE event_key = 'command-event'",
+  ),
   "processed",
 );
 assert.equal(
-  await scalar(
-    "SELECT count(*) FROM outbox WHERE idempotency_key = $1",
-    [`event:${commandResult.eventId}:command-result`],
-  ),
+  await scalar("SELECT count(*) FROM outbox WHERE idempotency_key = $1", [
+    `event:${commandResult.eventId}:command-result`,
+  ]),
   "1",
 );
 const duplicateCommand = await inboundProcessor.submit(commandEvent);
@@ -150,7 +166,12 @@ assert.deepEqual(sent.sort(), [
   "job:job-interrupted:final",
   "job:job-rollback:final",
 ]);
-assert.equal(await scalar("SELECT count(*) FROM outbox WHERE status = 'sent'"), "4");
+assert.equal(
+  await scalar("SELECT count(*) FROM outbox WHERE status = 'sent'"),
+  "4",
+);
+
+await database.close();
 
 process.stdout.write("REL2_POSTGRES_ACCEPTANCE=PASS\n");
 

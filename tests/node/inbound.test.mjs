@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DurableInboundProcessor } from "../../src/agent_gateway/ingress/durableInboundProcessor.mjs";
+import { DurableInboundProcessor } from "../../src/agent_gateway/application/inboundProcessor.mjs";
 
 class MemoryInboundStore {
   constructor({ maxAttempts = 2 } = {}) {
@@ -51,25 +51,26 @@ class MemoryInboundStore {
   async markFailed(eventId, errorCode, { retryable = true } = {}) {
     const record = this.findById(eventId);
     record.errorCode = errorCode;
-    record.status = !retryable || record.attempts >= this.maxAttempts
-      ? "dead_letter"
-      : "failed";
+    record.status =
+      !retryable || record.attempts >= this.maxAttempts
+        ? "dead_letter"
+        : "failed";
   }
 
   async recoverInterrupted() {
     for (const record of this.records.values()) {
       if (record.status === "processing") {
-        record.status = record.attempts >= this.maxAttempts
-          ? "dead_letter"
-          : "failed";
+        record.status =
+          record.attempts >= this.maxAttempts ? "dead_letter" : "failed";
       }
     }
   }
 
   async claimNext() {
-    const record = [...this.records.values()].find((candidate) =>
-      ["received", "failed"].includes(candidate.status) &&
-      candidate.attempts < this.maxAttempts
+    const record = [...this.records.values()].find(
+      (candidate) =>
+        ["received", "failed"].includes(candidate.status) &&
+        candidate.attempts < this.maxAttempts,
     );
     if (!record) return null;
     record.status = "processing";

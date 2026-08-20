@@ -25,14 +25,14 @@ check_files
 if [[ $mode == --plan ]]; then
   printf 'target=%s/node_modules\n' "$ROOT"
   printf 'sdk=@larksuiteoapi/node-sdk@%s\n' "$EXPECTED_SDK_VERSION"
-  printf 'command=npm ci --ignore-scripts --no-audit --no-fund\n'
+  printf 'command=npm ci --omit=dev --ignore-scripts --no-audit --no-fund\n'
   printf 'impact=replace local node_modules only; no service or production configuration changes\n'
   exit 0
 fi
 
 if [[ $mode == --run ]]; then
   cd "$ROOT"
-  npm ci --ignore-scripts --no-audit --no-fund
+  npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 fi
 
 test -r "$ROOT/node_modules/@larksuiteoapi/node-sdk/package.json"

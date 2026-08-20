@@ -1,7 +1,5 @@
 # ScholarAIO 集成模型
 
-日期：2026-08-02
-
 ## 1. 上游事实
 
 本项目以 [ZimoLiao/scholaraio](https://github.com/ZimoLiao/scholaraio.git) 的当前设计为基础：
@@ -67,7 +65,7 @@ SCHOLARAIO_WORKSPACE_DIR=/srv/scholaraio/projects/<user-id>
 cwd=/srv/scholaraio/projects/<user-id>/<project-id>
 ```
 
-`SCHOLARAIO_WORKSPACE_DIR` 是本项目对 ScholarAIO `paths.workspace_dir` 的环境变量覆盖。服务器实现需要在 ScholarAIO `Config` 加载处增加这个覆盖并提供测试，其他路径仍由原始 `config.yaml` 解析。
+`SCHOLARAIO_WORKSPACE_DIR` 是本项目对 ScholarAIO `paths.workspace_dir` 的环境变量覆盖；启动时由 Gateway 为当前用户注入，其他路径仍由原始 `config.yaml` 解析。
 
 这样，对当前进程来说：
 

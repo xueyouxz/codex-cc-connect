@@ -41,7 +41,7 @@ fi
 
 for file in "$CONFIG_ROOT/stack.env" "$CONFIG_ROOT/gateway.env" \
   "$CONFIG_ROOT/postgres.env" "$CONFIG_ROOT/operations.env" \
-  "$CONFIG_ROOT/compose.yaml" "$LIBEXEC/stack.sh"; do
+  "$CONFIG_ROOT/compose.yaml" "$LIBEXEC/gateway-stack.sh"; do
   sudo test -r "$file" || fail PRODUCTION_RUNTIME_NOT_PREPARED
 done
 [[ $(sudo sed -n 's/^FEISHU_CONNECTION_ENABLED=//p' "$CONFIG_ROOT/gateway.env" | tail -n 1) == true ]] || fail PRODUCTION_FEISHU_NOT_ENABLED

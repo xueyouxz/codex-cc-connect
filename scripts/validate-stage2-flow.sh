@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-RUNNER="$ROOT/src/agent_gateway/contracts/stage2Flow.mjs"
+RUNNER="$ROOT/tests/acceptance/stage2Flow.mjs"
 
 case "${1:-}" in
   --check)

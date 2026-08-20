@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { TestDeliveryTransport, TestIngress } from "../../src/agent_gateway/testing/testIngress.mjs";
+import {
+  TestDeliveryTransport,
+  TestIngress,
+} from "../integration/testIngress.mjs";
 
 test("test ingress creates stable isolated identities and exposes deliveries", async () => {
   const submissions = [];
@@ -21,11 +24,18 @@ test("test ingress creates stable isolated identities and exposes deliveries", a
       markFailed: async () => undefined,
     },
     runManager: {
-      submit: async (event) => { submissions.push(event); return { status: "queued" }; },
+      submit: async (event) => {
+        submissions.push(event);
+        return { status: "queued" };
+      },
       cancel: async () => true,
     },
   });
-  await ingress.submit({ userKey: "test-user-one", eventKey: "event-one", text: "hello" });
+  await ingress.submit({
+    userKey: "test-user-one",
+    eventKey: "event-one",
+    text: "hello",
+  });
   assert.equal(submissions[0].destinationRef.startsWith("test:"), true);
   assert.equal(JSON.stringify(submissions[0]).includes("test-user-one"), false);
   await transport.send({
@@ -36,5 +46,8 @@ test("test ingress creates stable isolated identities and exposes deliveries", a
   assert.deepEqual(ingress.deliveries("test-user-one"), [
     { body: "done", idempotencyKey: "job-one" },
   ]);
-  assert.equal(await ingress.cancel({ conversationId: "conversation-one" }), true);
+  assert.equal(
+    await ingress.cancel({ conversationId: "conversation-one" }),
+    true,
+  );
 });

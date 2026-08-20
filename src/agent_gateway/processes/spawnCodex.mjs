@@ -28,7 +28,9 @@ export function spawnCodexTransport({
   const output = readline.createInterface({ input: child.stdout });
   output.on("line", (line) => events.emit("line", line));
   child.stderr.resume();
-  child.once("error", () => events.emit("exit", { errorCode: "CODEX_SPAWN_FAILED" }));
+  child.once("error", () =>
+    events.emit("exit", { errorCode: "CODEX_SPAWN_FAILED" }),
+  );
   child.once("exit", (code, signal) =>
     events.emit("exit", {
       errorCode: code === 0 ? null : "CODEX_PROCESS_EXITED",

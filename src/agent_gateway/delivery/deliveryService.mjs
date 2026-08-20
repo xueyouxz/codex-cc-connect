@@ -1,5 +1,12 @@
+import { errorCodeOf, recordCleanupFailure } from "../errors/errorCodes.mjs";
+
 export class DeliveryService {
-  constructor({ outboxStore, sender, progressIntervalMs = 1000, retryDelaySeconds = 5 }) {
+  constructor({
+    outboxStore,
+    sender,
+    progressIntervalMs = 1000,
+    retryDelaySeconds = 5,
+  }) {
     this.outboxStore = outboxStore;
     this.sender = sender;
     this.progressIntervalMs = progressIntervalMs;
@@ -34,7 +41,9 @@ export class DeliveryService {
           body: entry.text,
           idempotencyKey: `job:${entry.jobId}:progress`,
         })
-        .catch(() => undefined);
+        .catch((error) =>
+          recordCleanupFailure("delivery.progress_update", error),
+        );
     }, this.progressIntervalMs);
     entry.timer.unref?.();
     this.progress.set(event.jobId, entry);
@@ -66,7 +75,7 @@ export class DeliveryService {
       } catch (error) {
         await this.outboxStore.markFailed(
           message.id,
-          error?.errorCode ?? "DELIVERY_SEND_FAILED",
+          errorCodeOf(error, "DELIVERY_SEND_FAILED"),
           this.retryDelaySeconds,
         );
         this.scheduleRetry();

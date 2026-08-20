@@ -2,10 +2,25 @@
   "name": "codex-cc-connect",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
-    "contracts": "node src/agent_gateway/contracts/run.mjs",
-    "contracts:dry-run": "node src/agent_gateway/contracts/run.mjs --dry-run",
+    "contracts": "node tests/acceptance/run.mjs",
+    "contracts:dry-run": "node tests/acceptance/run.mjs --dry-run",
+    "dev:check": "bash scripts/dev.sh --check",
+    "dev:plan": "bash scripts/dev.sh --plan",
+    "dev:up": "bash scripts/dev.sh up",
+    "dev:smoke": "bash scripts/dev.sh smoke",
+    "dev:down": "bash scripts/dev.sh down",
+    "dev:clean": "bash scripts/dev.sh clean",
+    "install:check": "bash scripts/install.sh --check",
+    "install:plan": "bash scripts/install.sh --plan",
+    "migrate:check": "bash scripts/migrate.sh --check",
+    "migrate:plan": "bash scripts/migrate.sh --plan",
+    "config:check": "node tools/config-check.mjs",
+    "lint": "eslint eslint.config.js tools src tests",
+    "format:check": "prettier --check eslint.config.js \"tools/**/*.mjs\" \"src/**/*.mjs\" \"tests/**/*.mjs\"",
+    "quality": "npm run config:check && npm run lint && npm run format:check",
     "start": "node src/agent_gateway/index.mjs",
     "test": "node --test tests/node/*.test.mjs"
   },
@@ -13,6 +28,11 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@larksuiteoapi/node-sdk": "^1.73.0"
+    "@larksuiteoapi/node-sdk": "^1.73.0",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.1",
+    "prettier": "^3.6.2"
   }
 }

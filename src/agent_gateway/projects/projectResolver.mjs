@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { mapFileError, recordCleanupFailure } from "../errors/errorCodes.mjs";
 
 const SAFE_ID = /^[a-z][a-z0-9-]{2,63}$/;
 const EMPTY_PAPER_REFS = Object.freeze({ schema_version: 1, papers: [] });
@@ -41,13 +42,13 @@ export async function initializeProjectTree(projectPath) {
     );
   } catch (error) {
     if (error?.code !== "EEXIST") {
-      throw error;
+      throw mapFileError(error);
     }
-    try {
-      JSON.parse(await readFile(papersPath, "utf8"));
-    } catch {
-      throw new ProjectError("PROJECT_PAPER_REFS_INVALID");
-    }
+  }
+  try {
+    JSON.parse(await readFile(papersPath, "utf8"));
+  } catch {
+    throw new ProjectError("PROJECT_PAPER_REFS_INVALID");
   }
 }
 
@@ -67,7 +68,7 @@ export async function initializeProjectMetadata(projectPath, project) {
       mode: 0o640,
     });
   } catch (error) {
-    if (error?.code !== "EEXIST") throw error;
+    if (error?.code !== "EEXIST") throw mapFileError(error);
   }
 }
 
@@ -76,7 +77,11 @@ async function validateProjectTree(projectPath) {
     const papers = JSON.parse(
       await readFile(path.join(projectPath, "refs", "papers.json"), "utf8"),
     );
-    if (!papers || typeof papers !== "object" || !Array.isArray(papers.papers)) {
+    if (
+      !papers ||
+      typeof papers !== "object" ||
+      !Array.isArray(papers.papers)
+    ) {
       throw new Error("invalid papers");
     }
   } catch {
@@ -97,8 +102,7 @@ function normalizeStoredProject(row, projectsRoot) {
     displayName: row.display_name ?? row.displayName ?? null,
     relativePath,
     path: containedPath(projectsRoot, relativePath),
-    initializationStatus:
-      row.initialization_status ?? row.initializationStatus,
+    initializationStatus: row.initialization_status ?? row.initializationStatus,
   });
 }
 
@@ -139,7 +143,11 @@ export class ProjectResolver {
       await this.store.markReady(projectId);
       return Object.freeze({ ...project, initializationStatus: "ready" });
     } catch (error) {
-      await this.store.markFailed(projectId).catch(() => undefined);
+      await this.store
+        .markFailed(projectId)
+        .catch((cleanupError) =>
+          recordCleanupFailure("project.create.mark_failed", cleanupError),
+        );
       throw error instanceof ProjectError
         ? error
         : new ProjectError("PROJECT_INITIALIZATION_FAILED");
@@ -178,7 +186,11 @@ export class ProjectResolver {
       await this.store.markReady(projectId);
       return Object.freeze({ ...project, initializationStatus: "ready" });
     } catch (error) {
-      await this.store.markFailed(projectId).catch(() => undefined);
+      await this.store
+        .markFailed(projectId)
+        .catch((cleanupError) =>
+          recordCleanupFailure("project.import.mark_failed", cleanupError),
+        );
       throw error instanceof ProjectError
         ? error
         : new ProjectError("PROJECT_MIGRATION_FAILED");

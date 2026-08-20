@@ -3,11 +3,11 @@ set -euo pipefail
 
 case ${1:-} in
   --dry-run)
-    exec node src/agent_gateway/contracts/run.mjs --dry-run
+    exec node tests/acceptance/run.mjs --dry-run
     ;;
   --check)
-    node --check src/agent_gateway/contracts/codexCapabilities.mjs
-    node --check src/agent_gateway/contracts/run.mjs
+    node --check tests/acceptance/codexCapabilities.mjs
+    node --check tests/acceptance/run.mjs
     npm test >/dev/null
     printf '%s\n' 'PASS stage1 contract sources'
     ;;
@@ -17,7 +17,7 @@ case ${1:-} in
       exit 1
     }
     cd /app
-    exec node src/agent_gateway/contracts/run.mjs
+    exec node tests/acceptance/run.mjs
     ;;
   *)
     printf 'usage: %s --dry-run|--check|--run\n' "$0" >&2

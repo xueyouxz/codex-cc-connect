@@ -35,5 +35,8 @@ export async function loadConfiguredCodexModel(codexHome) {
 }
 
 export function codexModelArguments(model) {
-  return Object.freeze(["-c", `model=${JSON.stringify(validateCodexModel(model))}`]);
+  return Object.freeze([
+    "-c",
+    `model=${JSON.stringify(validateCodexModel(model))}`,
+  ]);
 }

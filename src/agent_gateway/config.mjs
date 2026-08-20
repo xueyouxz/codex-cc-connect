@@ -28,7 +28,11 @@ function requiredValue(environment, name) {
 function positiveInteger(environment, name, defaultValue) {
   const rawValue = environment[name] ?? String(defaultValue);
   const value = Number.parseInt(rawValue, 10);
-  if (!Number.isSafeInteger(value) || value <= 0 || String(value) !== rawValue) {
+  if (
+    !Number.isSafeInteger(value) ||
+    value <= 0 ||
+    String(value) !== rawValue
+  ) {
     throw new ConfigurationError(`CONFIG_${name}_INVALID`);
   }
   return value;
@@ -52,7 +56,11 @@ export function loadConfig(environment = process.env) {
     "FEISHU_CONNECTION_ENABLED",
     false,
   );
-  const testIngressEnabled = booleanValue(environment, "TEST_INGRESS_ENABLED", false);
+  const testIngressEnabled = booleanValue(
+    environment,
+    "TEST_INGRESS_ENABLED",
+    false,
+  );
   if (feishuConnectionEnabled && testIngressEnabled) {
     throw new ConfigurationError("CONFIG_INGRESS_MODES_CONFLICT");
   }
@@ -64,6 +72,12 @@ export function loadConfig(environment = process.env) {
       name: requiredValue(environment, "DATABASE_NAME"),
       user: requiredValue(environment, "DATABASE_USER"),
       credential: requiredValue(environment, "DATABASE_PASSWORD"),
+      poolMax: positiveInteger(environment, "DATABASE_POOL_MAX", 10),
+      connectionTimeoutMs: positiveInteger(
+        environment,
+        "DATABASE_CONNECTION_TIMEOUT_MS",
+        5000,
+      ),
     }),
     healthPort: positiveInteger(environment, "GATEWAY_HTTP_PORT", 8080),
     testIngressEnabled,
@@ -86,7 +100,11 @@ export function loadConfig(environment = process.env) {
         2,
       ),
       maxQueuedJobs: positiveInteger(environment, "MAX_QUEUED_JOBS", 20),
-      jobTimeoutSeconds: positiveInteger(environment, "JOB_TIMEOUT_SECONDS", 300),
+      jobTimeoutSeconds: positiveInteger(
+        environment,
+        "JOB_TIMEOUT_SECONDS",
+        300,
+      ),
       maxMessageCharacters: positiveInteger(
         environment,
         "MAX_MESSAGE_CHARACTERS",
@@ -110,7 +128,8 @@ function routingKey(value) {
   const decoded = Buffer.from(normalized, "base64");
   if (
     decoded.length !== 32 ||
-    decoded.toString("base64").replace(/=+$/, "") !== normalized.replace(/=+$/, "")
+    decoded.toString("base64").replace(/=+$/, "") !==
+      normalized.replace(/=+$/, "")
   ) {
     throw new ConfigurationError("CONFIG_FEISHU_ROUTING_KEY_INVALID");
   }

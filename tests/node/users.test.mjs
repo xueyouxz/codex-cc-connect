@@ -29,7 +29,10 @@ test("user store atomically creates or refreshes an external identity", async ()
     displayName: "User One",
   });
   assert.equal(user.id, "user-one");
-  assert.match(queries[0].sql, /ON CONFLICT \(external_identity_hash\) DO UPDATE/);
+  assert.match(
+    queries[0].sql,
+    /ON CONFLICT \(external_identity_hash\) DO UPDATE/,
+  );
 });
 
 test("conversation store creates and finds persisted bindings", async () => {
@@ -37,31 +40,44 @@ test("conversation store creates and finds persisted bindings", async () => {
     async query(sql, parameters) {
       if (sql.includes("INSERT INTO conversations")) {
         return {
-          rows: [{
-            id: parameters[0],
-            user_id: parameters[1],
-            project_id: parameters[2],
-            codex_thread_id: null,
-            codex_version: null,
-            process_state: "stopped",
-          }],
+          rows: [
+            {
+              id: parameters[0],
+              user_id: parameters[1],
+              project_id: parameters[2],
+              codex_thread_id: null,
+              codex_version: null,
+              process_state: "stopped",
+            },
+          ],
         };
       }
       return {
-        rows: [{
-          id: "conversation-one",
-          user_id: "user-one",
-          project_id: "project-one",
-          codex_thread_id: "thread-one",
-          codex_version: "0.146.0",
-          process_state: "running",
-        }],
+        rows: [
+          {
+            id: "conversation-one",
+            user_id: "user-one",
+            project_id: "project-one",
+            codex_thread_id: "thread-one",
+            codex_version: "0.146.0",
+            process_state: "running",
+          },
+        ],
       };
     },
   };
-  const store = new PostgresConversationStore(database, () => "conversation-one");
-  assert.equal((await store.create({ userId: "user-one", projectId: "project-one" })).id, "conversation-one");
-  assert.equal((await store.findLatestForUser("user-one")).threadId, "thread-one");
+  const store = new PostgresConversationStore(
+    database,
+    () => "conversation-one",
+  );
+  assert.equal(
+    (await store.create({ userId: "user-one", projectId: "project-one" })).id,
+    "conversation-one",
+  );
+  assert.equal(
+    (await store.findLatestForUser("user-one")).threadId,
+    "thread-one",
+  );
 });
 
 test("first use creates user, project, conversation and Codex process", async () => {

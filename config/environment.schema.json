@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agent Gateway environment",
+  "type": "object",
+  "required": [
+    "DATABASE_HOST",
+    "DATABASE_NAME",
+    "DATABASE_USER",
+    "DATABASE_PASSWORD",
+    "CODEX_BIN",
+    "CODEX_HOME",
+    "SCHOLARAIO_ROOT",
+    "SCHOLARAIO_CONFIG"
+  ],
+  "properties": {
+    "FEISHU_CONNECTION_ENABLED": { "enum": ["true", "false"] },
+    "TEST_INGRESS_ENABLED": { "enum": ["true", "false"] },
+    "DATABASE_PORT": { "pattern": "^[1-9][0-9]*$" },
+    "DATABASE_POOL_MAX": { "pattern": "^[1-9][0-9]*$" },
+    "DATABASE_CONNECTION_TIMEOUT_MS": { "pattern": "^[1-9][0-9]*$" },
+    "MAX_CONCURRENT_CODEX_PROCESSES": { "pattern": "^[1-9][0-9]*$" },
+    "MAX_QUEUED_JOBS": { "pattern": "^[1-9][0-9]*$" },
+    "JOB_TIMEOUT_SECONDS": { "pattern": "^[1-9][0-9]*$" },
+    "MAX_MESSAGE_CHARACTERS": { "pattern": "^[1-9][0-9]*$" }
+  },
+  "additionalProperties": true
+}

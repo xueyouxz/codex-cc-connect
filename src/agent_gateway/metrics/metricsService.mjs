@@ -30,7 +30,8 @@ export class MetricsService {
 
   async snapshot() {
     const jobs = await this.jobStore.metricsSnapshot();
-    const terminal = jobs.completed + jobs.failed + jobs.canceled + jobs.uncertain;
+    const terminal =
+      jobs.completed + jobs.failed + jobs.canceled + jobs.uncertain;
     const memory = process.memoryUsage();
     const usage = process.resourceUsage();
     return Object.freeze({

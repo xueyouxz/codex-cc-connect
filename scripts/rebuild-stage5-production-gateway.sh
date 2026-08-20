@@ -9,15 +9,20 @@ if [[ $mode != --check && $mode != --plan && $mode != --run ]]; then
 fi
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=lib/platform.sh
+source "$ROOT/scripts/lib/platform.sh"
 STACK_ENV=/etc/agent-gateway/stack.env
 COMPOSE_FILE=/etc/agent-gateway/compose.yaml
 GATEWAY_ENV=/etc/agent-gateway/gateway.env
 HEALTH_URL=http://127.0.0.1:18080
 SOURCE_HASH=$(
   {
-    sha256sum "$ROOT/package.json" "$ROOT/package-lock.json"
-    find "$ROOT/src/agent_gateway" -type f -print0 | sort -z | xargs -0 sha256sum
-  } | sha256sum | cut -c1-12
+    platform_sha256 "$ROOT/package.json"
+    platform_sha256 "$ROOT/package-lock.json"
+    while IFS= read -r -d '' file; do
+      platform_sha256 "$file"
+    done < <(find "$ROOT/src/agent_gateway" -type f -print0 | sort -z)
+  } | platform_sha256 /dev/stdin | cut -c1-12
 )
 IMAGE=localhost/agent-gateway:stage5-hotfix-$SOURCE_HASH
 

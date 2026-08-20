@@ -1,13 +1,13 @@
 schema_version: 1
 plan: plans/post-mvp-cleanup-plan.md
 previous_plan: plans/feishu-multi-user-agent-mvp.md
-plan_revision: 2026-08-17-post-mvp-cleanup-v1
+plan_revision: 2026-08-18-post-mvp-cleanup-v3
 environment: repository
-environment_class: L1
+environment_class: L0
 execution_mode: fast
-current_stage: DATA
-current_task: "DATA-1"
-current_status: iterating
+current_stage: RELEASE
+current_task: "RELEASE-4"
+current_status: completed
 test_resources:
   disposable_database: true
   disposable_projects: true
@@ -15,7 +15,7 @@ test_resources:
   production_changes_authorized: false
 current_blocker: null
 last_failed_step: null
-next_action: "编写 pg 驱动迁移 ADR，记录连接池、参数绑定、事务、错误映射、迁移顺序和回滚边界"
+next_action: "RELEASE-4 已完成；DOC-3 仍为条件任务，生产升级需另行审批"
 operator_required: false
 completed_tasks:
   - "BL-1"
@@ -26,7 +26,77 @@ completed_tasks:
   - "REL-2"
   - "REL-3"
   - "REL-4"
-blocked_tasks: []
+  - "DATA-1"
+  - "DATA-2"
+  - "DATA-3"
+  - "DATA-4"
+  - "ERR-1"
+  - "MOD-1"
+  - "MOD-2"
+  - "MOD-3"
+  - "MOD-4"
+  - "MOD-5"
+  - "OPS-1"
+  - "MOD-6"
+  - "OPS-2"
+  - "OPS-3"
+  - "OPS-4"
+  - "OPS-5"
+  - "OPS-6"
+  - "DOC-1"
+  - "RELEASE-1"
+  - "RELEASE-2"
+  - "DOC-2"
+  - "RELEASE-4"
+blocked_tasks:
+  - "RELEASE-3"
+skipped_tasks:
+  - "RELEASE-3"
+remaining_task_sequence:
+conditional_tasks:
+  - task: "DOC-3"
+    trigger: "替代 issue/plan 状态流已经可用并通过恢复测试"
+cleanup_progress:
+  reviewed_head: dacd8db0e6e1
+  completed_stages:
+    - BL
+    - REL
+    - DATA
+    - ERR
+    - MOD
+    - OPS
+    - DOC
+    - RELEASE
+  completed_task_count: 29
+  node_tests:
+    total: 135
+    passed: 135
+    failed: 0
+    duration_seconds: 9.97
+  database_revision: "005"
+  postgres_acceptance:
+    inbound_recovery: passed
+    terminal_outbox: passed
+    dispatch_capacity: passed
+    pg_adapter: passed
+    pg_adapter_rel_acceptance: passed
+    old_protocol_removed: passed
+  error_acceptance:
+    centralized_codes: passed
+    safe_user_messages: passed
+    cleanup_failures_recorded: passed
+    single_terminal_owner: passed
+  module_acceptance:
+    acceptance_moved: passed
+    test_entry_injected: passed
+    production_image_excludes_tests: passed
+    boundary_closure: passed
+    compatibility_wrappers_remaining: 0
+  cleanup_evidence_count: 30
+  remaining_known_risks:
+    - "长期入口仍保留少量 stage 命名兼容 wrapper，后续仅在替代入口验收和文档迁移完成后清理"
+    - "当前 CI workflow 已建立，真实 Linux runner 的执行结果待远端 push/PR 触发；本地等价门禁已通过"
+    - "Lark SDK dispatcher 测试结果正确，耗时存在波动；当前保留在全量 Node 回归中，不作为 OPS-3 阻塞"
 baseline:
   git_head: f51a40f34015
   git_branch: codex/post-mvp-cleanup
@@ -144,7 +214,7 @@ mvp_stage_approvals:
     approved_by: "zhangxueyou"
     approved_at: "2026-08-16T20:05:00+08:00"
     evidence: execution/evidence/6.6.md
-last_updated_at: "2026-08-17T23:33:20+08:00"
+last_updated_at: "2026-08-20T00:00:00+08:00"
 last_updated_by: "local-codex"
 mvp_notes:
   - "6.6：用户确认 CLOSE 并授权 Agent 提交当前 MVP 收尾变更；阶段 6 approved，MVP 完成。"

@@ -11,7 +11,7 @@ Environment=HOME=/home/aiagent
 Environment=XDG_RUNTIME_DIR=/run/user/1036
 Environment=DOCKER_HOST=unix:///run/user/1036/podman/podman.sock
 EnvironmentFile=/etc/agent-gateway/operations.env
-ExecStart=/usr/local/libexec/agent-gateway/backup-stage3.sh --run
+ExecStart=/usr/local/libexec/agent-gateway/backup.sh --run
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=7

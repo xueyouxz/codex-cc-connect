@@ -7,7 +7,6 @@ from tools.summarize_compose_config import summary_lines
 from tools.validate_handoff import (
     CONFIG_REQUIRED_SNIPPETS,
     GATEWAY_REQUIRED_SNIPPETS,
-    PROBE_REQUIRED_SNIPPETS,
     ROOT,
     configuration_errors,
     gateway_errors,
@@ -15,7 +14,6 @@ from tools.validate_handoff import (
     has_real_external_identifier,
     is_current_markdown_path,
     is_forbidden_sensitive_name,
-    probe_errors,
 )
 
 
@@ -108,16 +106,19 @@ class HandoffValidationTests(unittest.TestCase):
         self.assertFalse(is_forbidden_sensitive_name("postgres.env.example"))
 
     def test_only_current_markdown_paths_are_allowed(self) -> None:
-        self.assertTrue(is_current_markdown_path("docs/REQUIREMENTS.md"))
-        self.assertTrue(is_current_markdown_path("docs/CORE_INTERFACES.md"))
+        self.assertTrue(is_current_markdown_path("docs/PRODUCT_SCOPE.md"))
+        self.assertTrue(is_current_markdown_path("docs/ARCHITECTURE.md"))
         self.assertTrue(is_current_markdown_path("docs/DATA_DICTIONARY.md"))
-        self.assertTrue(is_current_markdown_path("docs/BACKUP_INVENTORY.md"))
-        self.assertTrue(is_current_markdown_path("docs/HOST_REBOOT_ACCEPTANCE.md"))
+        self.assertTrue(is_current_markdown_path("docs/runbooks/backup-restore.md"))
+        self.assertTrue(is_current_markdown_path("docs/integrations/lark.md"))
+        self.assertTrue(is_current_markdown_path("docs/MODULE_MIGRATION.md"))
+        self.assertTrue(is_current_markdown_path("docs/SCRIPT_INVENTORY.md"))
+        self.assertTrue(is_current_markdown_path("docs/adr/0001-postgres-driver.md"))
         self.assertTrue(is_current_markdown_path("plans/post-mvp-cleanup-checklist.md"))
         self.assertTrue(is_current_markdown_path("plans/post-mvp-cleanup-plan.md"))
         self.assertTrue(
             is_current_markdown_path(
-                "docs/CODEX_PROVIDER_TRANSPORT_TROUBLESHOOTING.md"
+                "docs/runbooks/provider-bridge.md"
             )
         )
         self.assertTrue(is_current_markdown_path("execution/evidence/-1.2.md"))
@@ -229,69 +230,6 @@ class ComposeSummaryTests(unittest.TestCase):
         self.assertNotIn("ZJUTVIS_API_KEY", output)
 
 
-class Stage0ProbeTests(unittest.TestCase):
-    def test_probe_files_match_required_contract(self) -> None:
-        for relative in PROBE_REQUIRED_SNIPPETS:
-            text = (ROOT / relative).read_text(encoding="utf-8")
-            self.assertEqual(probe_errors(relative, text), [], relative)
-
-    def test_probe_containerfile_does_not_embed_runtime_configuration(self) -> None:
-        text = (ROOT / "containers/stage0-probe.Containerfile").read_text(
-            encoding="utf-8"
-        )
-
-        self.assertNotIn("FEISHU_APP_ID", text)
-        self.assertNotIn("FEISHU_APP_SECRET", text)
-        self.assertNotIn("ZJUTVIS_API_KEY", text)
-        self.assertIn("ARG NODE_IMAGE=docker.io/library/node:22-bookworm-slim", text)
-        self.assertIn("FROM ${NODE_IMAGE}", text)
-
-    def test_prepare_script_does_not_start_compose(self) -> None:
-        text = (ROOT / "scripts/prepare-stage0-artifacts.sh").read_text(
-            encoding="utf-8"
-        )
-
-        self.assertIn("config -q", text)
-        self.assertIn('find "$SCHOLARAIO_TARGET" -mindepth 1', text)
-        self.assertIn("BLOCKED: PRELOAD_POSTGRES_IMAGE", text)
-        self.assertIn("BLOCKED: PRELOAD_NODE_IMAGE", text)
-        self.assertIn("podman build --pull=false", text)
-        self.assertNotIn("podman pull", text)
-        self.assertNotIn(" compose up", text)
-        self.assertNotIn("npm install", text)
-        self.assertNotIn("FEISHU_APP_SECRET", text)
-
-    def test_stage0_validation_has_dry_run_and_safety_guards(self) -> None:
-        text = (ROOT / "scripts/validate-stage0-compose.sh").read_text(
-            encoding="utf-8"
-        )
-
-        self.assertIn("--dry-run", text)
-        self.assertIn("--diagnose-network", text)
-        self.assertIn("EXPECTED_PROJECT=codex-cc-connect-test", text)
-        self.assertIn("EXPECTED_USER=aiagent", text)
-        self.assertIn("DOCKER_HOST=unix://$PODMAN_SOCKET", text)
-        self.assertIn("FEISHU_CONNECTION_ENABLED=false", text)
-        self.assertIn("trap cleanup EXIT INT TERM", text)
-        self.assertIn("compose down --remove-orphans", text)
-        self.assertIn('podman network create --internal "$CONTROL_NETWORK"', text)
-        self.assertIn("external: true", text)
-        self.assertIn('config["cniVersion"] = "0.4.0"', text)
-        self.assertIn('podman network inspect "$CONTROL_NETWORK"', text)
-        self.assertIn('podman healthcheck run "$container_id"', text)
-        self.assertNotIn(".State.Health", text)
-        self.assertIn('if "dnsname" in control_plugins:', text)
-        self.assertIn('if "dnsname" not in egress_plugins:', text)
-        self.assertIn("FAIL Codex exec category=%s exit=%s", text)
-        self.assertIn("rm -f /tmp/stage0-codex-exec.log", text)
-        self.assertIn("PASS runtime mount access", text)
-        self.assertIn("PASS restricted Codex provider config", text)
-        self.assertIn("BLOCKED: CODEX_PROVIDER_PLACEHOLDER", text)
-        self.assertIn("echo sandbox-runtime", text)
-        self.assertNotIn("systemctl stop ai-agent.service", text)
-        self.assertNotIn("systemctl restart ai-agent.service", text)
-
-
 class Stage1GatewayTests(unittest.TestCase):
     def test_gateway_files_match_required_contract(self) -> None:
         for relative in GATEWAY_REQUIRED_SNIPPETS:
@@ -309,7 +247,7 @@ class Stage1GatewayTests(unittest.TestCase):
         self.assertNotIn("ZJUTVIS_API_KEY", text)
         self.assertIn("FROM ${NODE_IMAGE}", text)
 
-    def test_gateway_package_allows_only_locked_feishu_sdk_dependency(self) -> None:
+    def test_gateway_package_allows_only_locked_runtime_dependencies(self) -> None:
         package = __import__("json").loads(
             (ROOT / "package.json").read_text(encoding="utf-8")
         )
@@ -319,14 +257,27 @@ class Stage1GatewayTests(unittest.TestCase):
 
         self.assertEqual(
             package.get("dependencies"),
-            {"@larksuiteoapi/node-sdk": "^1.73.0"},
+            {
+                "@larksuiteoapi/node-sdk": "^1.73.0",
+                "pg": "^8.23.0",
+            },
         )
-        self.assertNotIn("devDependencies", package)
+        self.assertEqual(
+            package.get("devDependencies"),
+            {
+                "eslint": "^9.39.1",
+                "prettier": "^3.6.2",
+            },
+        )
         self.assertEqual(package["engines"]["node"], ">=22")
         self.assertEqual(
             lock["packages"]["node_modules/@larksuiteoapi/node-sdk"]["version"],
             "1.73.0",
         )
+        prepare = (ROOT / "scripts/prepare-gateway-node-dependencies.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("npm ci --omit=dev --ignore-scripts", prepare)
 
     def test_initial_migration_contains_seven_domain_tables(self) -> None:
         text = (ROOT / "src/agent_gateway/persistence/migrations.mjs").read_text(
@@ -370,7 +321,7 @@ class Stage1GatewayTests(unittest.TestCase):
 
     def test_codex_capability_contracts_cover_three_required_areas(self) -> None:
         text = (
-            ROOT / "src/agent_gateway/contracts/codexCapabilities.mjs"
+            ROOT / "tests/acceptance/codexCapabilities.mjs"
         ).read_text(encoding="utf-8")
 
         self.assertIn("CONTRACT_PAPER_RESULT", text)

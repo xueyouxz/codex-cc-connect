@@ -13,19 +13,27 @@ class MemoryProjectStore {
   constructor() {
     this.projects = new Map();
   }
-  async userExists(userId) { return userId === "user-one"; }
+  async userExists(userId) {
+    return userId === "user-one";
+  }
   async reserve(project) {
     if (this.projects.has(project.id)) throw new Error("duplicate");
     this.projects.set(project.id, { ...project });
   }
-  async markReady(projectId) { this.projects.get(projectId).initializationStatus = "ready"; }
-  async markFailed(projectId) { this.projects.get(projectId).initializationStatus = "failed"; }
+  async markReady(projectId) {
+    this.projects.get(projectId).initializationStatus = "ready";
+  }
+  async markFailed(projectId) {
+    this.projects.get(projectId).initializationStatus = "failed";
+  }
   async resolve(userId, projectId) {
     const project = this.projects.get(projectId);
     return project?.userId === userId ? project : null;
   }
   async list(userId) {
-    return [...this.projects.values()].filter((project) => project.userId === userId);
+    return [...this.projects.values()].filter(
+      (project) => project.userId === userId,
+    );
   }
 }
 
@@ -40,7 +48,11 @@ test("long results are stored in the current project", async (context) => {
   });
   assert.equal(result.storedResult, "RESULT_FILE:outputs/job-one.md");
   assert.match(result.deliveryResult, /outputs\/job-one\.md/);
-  assert.equal((await readFile(path.join(projectPath, "outputs", "job-one.md"), "utf8")).length, 301);
+  assert.equal(
+    (await readFile(path.join(projectPath, "outputs", "job-one.md"), "utf8"))
+      .length,
+    301,
+  );
 });
 
 test("startup recovery resets persisted process state without deleting thread ids", async () => {
@@ -62,7 +74,10 @@ test("workspace migration copies checksummed content and preserves source", asyn
   const sourcePath = path.join(root, "workspace", "legacy");
   await writeFile(path.join(root, "placeholder"), "keep");
   await mkdir(path.join(sourcePath, "refs"), { recursive: true });
-  await writeFile(path.join(sourcePath, "refs", "papers.json"), '{"schema_version":1,"papers":[]}\n');
+  await writeFile(
+    path.join(sourcePath, "refs", "papers.json"),
+    '{"schema_version":1,"papers":[]}\n',
+  );
   await writeFile(path.join(sourcePath, "draft.md"), "original\n");
   const resolver = new ProjectResolver({
     projectsRoot: path.join(root, "projects"),
@@ -75,8 +90,19 @@ test("workspace migration copies checksummed content and preserves source", asyn
     sourcePath,
     displayName: "Legacy",
   });
-  assert.equal(await readFile(path.join(sourcePath, "draft.md"), "utf8"), "original\n");
-  assert.equal(await readFile(path.join(migrated.project.path, "draft.md"), "utf8"), "original\n");
-  assert.match(await readFile(path.join(migrated.project.path, "workspace.yaml"), "utf8"), /project-one/);
-  await assert.rejects(() => resolver.importExisting("user-one", "project-one", sourcePath));
+  assert.equal(
+    await readFile(path.join(sourcePath, "draft.md"), "utf8"),
+    "original\n",
+  );
+  assert.equal(
+    await readFile(path.join(migrated.project.path, "draft.md"), "utf8"),
+    "original\n",
+  );
+  assert.match(
+    await readFile(path.join(migrated.project.path, "workspace.yaml"), "utf8"),
+    /project-one/,
+  );
+  await assert.rejects(() =>
+    resolver.importExisting("user-one", "project-one", sourcePath),
+  );
 });

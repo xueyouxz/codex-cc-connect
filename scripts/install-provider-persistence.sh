@@ -19,6 +19,8 @@ AIAGENT_BIN_DIR=/home/aiagent/.local/bin
 AIAGENT_CODEX_LINK=$AIAGENT_BIN_DIR/codex
 CODEX_REAL_BIN=/lv_home/ai-agent/codex-npm/bin/codex
 REPOSITORY_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=lib/platform.sh
+source "$REPOSITORY_ROOT/scripts/lib/platform.sh"
 WRAPPER_SOURCE=$REPOSITORY_ROOT/scripts/codex-with-provider.sh
 
 fail() {
@@ -88,7 +90,10 @@ else
   printf '%s\n' 'PROVIDER_ENV_FILE=/etc/agent-gateway/provider.env' | sudo tee -a "$STACK_ENV_FILE" >/dev/null
 fi
 
-sudo stat -c 'provider_metadata=%U:%G %a %n' "$PROVIDER_ENV_FILE"
+printf 'provider_metadata=%s %s %s\n' \
+  "$(sudo bash -c 'source "$1"; platform_file_owner_group "$2"' bash "$REPOSITORY_ROOT/scripts/lib/platform.sh" "$PROVIDER_ENV_FILE")" \
+  "$(sudo bash -c 'source "$1"; platform_file_mode "$2"' bash "$REPOSITORY_ROOT/scripts/lib/platform.sh" "$PROVIDER_ENV_FILE")" \
+  "$PROVIDER_ENV_FILE"
 (
   cd /tmp
   sudo -u aiagent env -u ZJUTVIS_API_KEY HOME=/home/aiagent "$AIAGENT_CODEX_LINK" --version

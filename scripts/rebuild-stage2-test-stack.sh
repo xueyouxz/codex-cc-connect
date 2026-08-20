@@ -96,9 +96,15 @@ BEGIN { replaced = 0 }
   replaced = 1
   next
 }
+/^TEST_COMPONENTS_MODULE=/ {
+  print "TEST_COMPONENTS_MODULE=/app/tests/integration/testComponents.mjs"
+  replaced_components = 1
+  next
+}
 { print }
 END {
   if (!replaced) print "DATABASE_HOST=postgres"
+  if (!replaced_components) print "TEST_COMPONENTS_MODULE=/app/tests/integration/testComponents.mjs"
 }
 ' "$GATEWAY_ENV" >"$gateway_env_temp"
 sudo -n install --owner=root --group=aiagent --mode=0640 \

@@ -1,0 +1,8 @@
+# Local Docker Desktop override. Production keeps the k8s-file logging driver.
+services:
+  postgres:
+    logging:
+      driver: json-file
+  agent-gateway:
+    logging:
+      driver: json-file

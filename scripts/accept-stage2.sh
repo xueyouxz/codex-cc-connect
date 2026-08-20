@@ -94,13 +94,13 @@ STAGE2_GATEWAY_URL=http://127.0.0.1:18080 \
 
 STAGE2_GATEWAY_URL=http://127.0.0.1:18080 \
 STAGE2_ACCEPTANCE_STATE="$STATE_FILE" \
-  node src/agent_gateway/contracts/stage2Acceptance.mjs --prepare
+  node tests/acceptance/stage2Acceptance.mjs --prepare
 
 bash scripts/rebuild-stage2-test-stack.sh --run
 
 STAGE2_GATEWAY_URL=http://127.0.0.1:18080 \
 STAGE2_ACCEPTANCE_STATE="$STATE_FILE" \
-  node src/agent_gateway/contracts/stage2Acceptance.mjs --verify
+  node tests/acceptance/stage2Acceptance.mjs --verify
 
 (
   cd /tmp

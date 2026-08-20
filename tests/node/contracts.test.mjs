@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import test from "node:test";
 
-import { runTurn } from "../../src/agent_gateway/contracts/codexCapabilities.mjs";
+import { runTurn } from "../acceptance/codexCapabilities.mjs";
 
 class FakeManager extends EventEmitter {
   async send(conversationId) {
@@ -65,5 +65,7 @@ test("contract turn reports only stable failure diagnostics", async () => {
       "paper_search",
     ),
   );
-  assert.deepEqual(failures, [["paper_search", "responseStreamConnectionFailed", 503]]);
+  assert.deepEqual(failures, [
+    ["paper_search", "responseStreamConnectionFailed", 503],
+  ]);
 });

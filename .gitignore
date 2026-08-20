@@ -26,6 +26,10 @@ dist/
 build/
 local-private/
 execution/evidence/private/
+*.html
+*.html.pdf
+*.tmp
+*.swp
 deploy/compose.yaml
 deploy/inventory.toml
 deploy/versions.toml

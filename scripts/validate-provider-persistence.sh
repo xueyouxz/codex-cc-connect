@@ -12,6 +12,8 @@ esac
 
 EXPECTED_OPERATOR=${EXPECTED_OPERATOR:-zhangxueyou}
 REPOSITORY_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=lib/platform.sh
+source "$REPOSITORY_ROOT/scripts/lib/platform.sh"
 REBUILD_SCRIPT=$REPOSITORY_ROOT/scripts/rebuild-stage2-test-stack.sh
 PROVIDER_ENV_FILE=/etc/agent-gateway/provider.env
 STACK_ENV=/etc/agent-gateway/stack-test.env
@@ -50,8 +52,8 @@ fi
 
 sudo -v
 sudo test -f "$PROVIDER_ENV_FILE" || fail PROVIDER_ENV_FILE_UNAVAILABLE
-sudo test "$(sudo stat -c '%U:%G' "$PROVIDER_ENV_FILE")" = root:aiagent || fail PROVIDER_ENV_OWNER_INVALID
-sudo test "$(sudo stat -c '%a' "$PROVIDER_ENV_FILE")" = 640 || fail PROVIDER_ENV_MODE_INVALID
+sudo test "$(sudo bash -c 'source "$1"; platform_file_owner_group "$2"' bash "$REPOSITORY_ROOT/scripts/lib/platform.sh" "$PROVIDER_ENV_FILE")" = root:aiagent || fail PROVIDER_ENV_OWNER_INVALID
+sudo test "$(sudo bash -c 'source "$1"; platform_file_mode "$2"' bash "$REPOSITORY_ROOT/scripts/lib/platform.sh" "$PROVIDER_ENV_FILE")" = 640 || fail PROVIDER_ENV_MODE_INVALID
 sudo grep -qx 'PROVIDER_ENV_FILE=/etc/agent-gateway/provider.env' "$STACK_ENV" || fail PROVIDER_STACK_REFERENCE_INVALID
 
 bash "$REBUILD_SCRIPT" --run

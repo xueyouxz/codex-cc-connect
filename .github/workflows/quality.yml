@@ -1,0 +1,62 @@
+name: quality
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: npm ci
+      - name: JavaScript quality
+        run: npm run quality
+      - name: Node tests
+        run: npm test
+      - name: Python handoff tests
+        run: python3 -m unittest tests/test_handoff_tools.py
+      - name: Handoff validation
+        run: python3 tools/validate_handoff.py
+      - name: Contract dry-run
+        run: npm run contracts:dry-run
+      - name: Bash syntax
+        run: for file in scripts/*.sh scripts/lib/*.sh; do bash -n "$file"; done
+      - name: Install ShellCheck
+        run: sudo apt-get update && sudo apt-get install --yes shellcheck
+      - name: ShellCheck
+        run: |
+          find scripts -maxdepth 1 -type f -name '*.sh' \
+            -print0 |
+            xargs -0 shellcheck -x -S error
+          shellcheck -x -S error scripts/lib/*.sh
+      - name: Compose template parse
+        env:
+          COMPOSE_PROJECT_NAME: codex-cc-connect-ci
+          GATEWAY_ENV_FILE: /tmp/gateway.env
+          PROVIDER_ENV_FILE: /tmp/provider.env
+          POSTGRES_ENV_FILE: /tmp/postgres.env
+          GATEWAY_IMAGE: localhost/agent-gateway:ci
+          POSTGRES_DATA_ROOT: /tmp/postgres
+          SCHOLARAIO_ROOT: /tmp/scholaraio
+          CODEX_NPM_ROOT: /tmp/codex-npm
+          CODEX_HOME_ROOT: /tmp/codex-home
+          CODEX_CONFIG_FILE: /tmp/codex.toml
+          SCHOLARAIO_CONFIG_FILE: /tmp/scholaraio.yaml
+        run: |
+          touch "$GATEWAY_ENV_FILE" "$PROVIDER_ENV_FILE" "$POSTGRES_ENV_FILE" \
+            "$CODEX_CONFIG_FILE" "$SCHOLARAIO_CONFIG_FILE"
+          mkdir -p "$POSTGRES_DATA_ROOT" "$SCHOLARAIO_ROOT/data/libraries/papers" \
+            "$SCHOLARAIO_ROOT/projects" "$CODEX_NPM_ROOT" "$CODEX_HOME_ROOT"
+          docker compose -f deploy/compose.example.yaml config -q

@@ -13,18 +13,20 @@ test("job metrics aggregate only statuses and durations", async () => {
       assert.match(sql, /average_wait_seconds/);
       assert.doesNotMatch(sql, /prompt|result|destination/);
       return {
-        rows: [{
-          queued: "2",
-          active: "1",
-          completed: "8",
-          failed: "1",
-          canceled: "1",
-          uncertain: "0",
-          timed_out: "1",
-          average_wait_seconds: "2.5",
-          maximum_wait_seconds: "7",
-          average_run_seconds: "12.25",
-        }],
+        rows: [
+          {
+            queued: "2",
+            active: "1",
+            completed: "8",
+            failed: "1",
+            canceled: "1",
+            uncertain: "0",
+            timed_out: "1",
+            average_wait_seconds: "2.5",
+            maximum_wait_seconds: "7",
+            average_run_seconds: "12.25",
+          },
+        ],
       };
     },
   };
@@ -49,14 +51,23 @@ test("metrics snapshot contains resource values without user content", async (co
     jobStore: {
       async metricsSnapshot() {
         return {
-          queued: 1, active: 2, completed: 8, failed: 1,
-          canceled: 1, uncertain: 0, timedOut: 1,
-          averageWaitSeconds: 3, maximumWaitSeconds: 9, averageRunSeconds: 20,
+          queued: 1,
+          active: 2,
+          completed: 8,
+          failed: 1,
+          canceled: 1,
+          uncertain: 0,
+          timedOut: 1,
+          averageWaitSeconds: 3,
+          maximumWaitSeconds: 9,
+          averageRunSeconds: 20,
         };
       },
     },
     inspectRuntime: () => ({ activeProcessCount: 2, activeJobCount: 2 }),
-    bridge: { metrics: () => ({ enabled: true, requests: 4, responses2xx: 4 }) },
+    bridge: {
+      metrics: () => ({ enabled: true, requests: 4, responses2xx: 4 }),
+    },
     diskPath,
   });
   const snapshot = await service.snapshot();

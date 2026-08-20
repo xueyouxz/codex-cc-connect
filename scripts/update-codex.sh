@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+SCRIPT_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=lib/platform.sh
+source "$SCRIPT_ROOT/lib/platform.sh"
+
 PACKAGE_NAME=${CODEX_NPM_PACKAGE:-@openai/codex}
 NPM_BIN=${NPM_BIN:-npm}
 COMPOSE_BIN=${COMPOSE_BIN:-/usr/bin/docker}
@@ -73,7 +77,7 @@ verify_prefix_version() {
 }
 
 binary_checksum() {
-  sha256sum "$1/bin/codex" | awk '{print $1}'
+  platform_sha256 "$1/bin/codex"
 }
 
 check_command() {
@@ -120,7 +124,7 @@ test_command() {
   checksum=$(binary_checksum "$release")
   umask 077
   printf 'version=%s\nchecksum=%s\ntested_at=%s\n' \
-    "$resolved" "$checksum" "$(date --iso-8601=seconds)" >"$release/.contract-passed"
+    "$resolved" "$checksum" "$(platform_iso_timestamp)" >"$release/.contract-passed"
   printf 'PASS codex_test version=%s\n' "$resolved"
 }
 
@@ -142,7 +146,7 @@ require_apply_environment() {
   [[ $HEALTH_INTERVAL_SECONDS =~ ^[0-9]+$ ]] || fail HEALTH_INTERVAL_INVALID
   command -v "$COMPOSE_BIN" >/dev/null || fail COMPOSE_UNAVAILABLE
   command -v "$CURL_BIN" >/dev/null || fail CURL_UNAVAILABLE
-  command -v sha256sum >/dev/null || fail SHA256SUM_UNAVAILABLE
+  platform_sha256_available || fail SHA256SUM_UNAVAILABLE
 }
 
 compose() {
@@ -183,7 +187,7 @@ write_state() {
 CURRENT_VERSION=$current
 PREVIOUS_VERSION=$previous
 PREVIOUS_BACKUP=$backup
-APPLIED_AT=$(date --iso-8601=seconds)
+APPLIED_AT=$(platform_iso_timestamp)
 EOF
 }
 

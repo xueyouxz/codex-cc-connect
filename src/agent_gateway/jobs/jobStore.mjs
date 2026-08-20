@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { recordCleanupFailure } from "../errors/errorCodes.mjs";
 
 export class PostgresJobStore {
   constructor(
@@ -47,7 +48,9 @@ LIMIT 1
           const queued = await connection.query(
             "SELECT count(*) AS count FROM jobs WHERE status = 'queued'",
           );
-          if (Number.parseInt(queued.rows[0]?.count ?? "0", 10) >= maxQueuedJobs) {
+          if (
+            Number.parseInt(queued.rows[0]?.count ?? "0", 10) >= maxQueuedJobs
+          ) {
             throw Object.assign(new Error("MAX_QUEUED_JOBS_REACHED"), {
               errorCode: "MAX_QUEUED_JOBS_REACHED",
             });
@@ -64,14 +67,28 @@ RETURNING id, inbound_event_id, conversation_id, project_id, parent_job_id, prom
           destination_hash, destination_ref, status, timeout_seconds
 `,
           [
-            this.idFactory(), inboundEventId, conversationId, projectId,
-            parentJobId, prompt, destinationHash, destinationRef, timeoutSeconds,
+            this.idFactory(),
+            inboundEventId,
+            conversationId,
+            projectId,
+            parentJobId,
+            prompt,
+            destinationHash,
+            destinationRef,
+            timeoutSeconds,
           ],
         );
         await connection.query("COMMIT");
-        return Object.freeze({ created: true, job: normalizeJob(result.rows[0]) });
+        return Object.freeze({
+          created: true,
+          job: normalizeJob(result.rows[0]),
+        });
       } catch (error) {
-        await connection.query("ROLLBACK").catch(() => undefined);
+        await connection
+          .query("ROLLBACK")
+          .catch((cleanupError) =>
+            recordCleanupFailure("job_store.create.rollback", cleanupError),
+          );
         throw error;
       }
     });
@@ -155,7 +172,11 @@ RETURNING id
         await connection.query("COMMIT");
         return result.rows.length === 1;
       } catch (error) {
-        await connection.query("ROLLBACK").catch(() => undefined);
+        await connection
+          .query("ROLLBACK")
+          .catch((cleanupError) =>
+            recordCleanupFailure("job_store.cancel.rollback", cleanupError),
+          );
         throw error;
       }
     });
@@ -197,7 +218,11 @@ RETURNING id, inbound_event_id, conversation_id, project_id, parent_job_id, prom
         await connection.query("COMMIT");
         return result.rows[0] ? normalizeJob(result.rows[0]) : null;
       } catch (error) {
-        await connection.query("ROLLBACK").catch(() => undefined);
+        await connection
+          .query("ROLLBACK")
+          .catch((cleanupError) =>
+            recordCleanupFailure("job_store.claim.rollback", cleanupError),
+          );
         throw error;
       }
     });
@@ -207,11 +232,11 @@ RETURNING id, inbound_event_id, conversation_id, project_id, parent_job_id, prom
     await this.transition(jobId, "starting", "running");
   }
 
-  async finish(jobId, status, {
-    result = null,
-    errorCode = null,
-    outbox = null,
-  } = {}) {
+  async finish(
+    jobId,
+    status,
+    { result = null, errorCode = null, outbox = null } = {},
+  ) {
     await this.database.withConnection(async (connection) => {
       await connection.query("BEGIN");
       try {
@@ -235,7 +260,11 @@ WHERE id = $1
         await this.enqueueOutbox(connection, outbox);
         await connection.query("COMMIT");
       } catch (error) {
-        await connection.query("ROLLBACK").catch(() => undefined);
+        await connection
+          .query("ROLLBACK")
+          .catch((cleanupError) =>
+            recordCleanupFailure("job_store.finish.rollback", cleanupError),
+          );
         throw error;
       }
     });
@@ -278,7 +307,11 @@ VALUES ($1, NULL, 'uncertain', 'JOB_INTERRUPTED')
         await connection.query("COMMIT");
         return result.rows.map((row) => normalizeJob(row));
       } catch (error) {
-        await connection.query("ROLLBACK").catch(() => undefined);
+        await connection
+          .query("ROLLBACK")
+          .catch((cleanupError) =>
+            recordCleanupFailure("job_store.recover.rollback", cleanupError),
+          );
         throw error;
       }
     });
@@ -303,7 +336,11 @@ VALUES ($1, NULL, 'uncertain', 'JOB_INTERRUPTED')
         );
         await connection.query("COMMIT");
       } catch (error) {
-        await connection.query("ROLLBACK").catch(() => undefined);
+        await connection
+          .query("ROLLBACK")
+          .catch((cleanupError) =>
+            recordCleanupFailure("job_store.transition.rollback", cleanupError),
+          );
         throw error;
       }
     });
@@ -336,7 +373,10 @@ function normalizeJob(row) {
     destinationHash: row.destination_hash ?? row.destinationHash ?? null,
     destinationRef: row.destination_ref ?? row.destinationRef ?? null,
     status: row.status,
-    timeoutSeconds: Number.parseInt(row.timeout_seconds ?? row.timeoutSeconds, 10),
+    timeoutSeconds: Number.parseInt(
+      row.timeout_seconds ?? row.timeoutSeconds,
+      10,
+    ),
     errorCode: row.error_code ?? row.errorCode ?? null,
     result: row.result ?? null,
   });

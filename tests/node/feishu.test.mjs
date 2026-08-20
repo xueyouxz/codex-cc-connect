@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { FeishuAdapter, FeishuLongConnection } from "../../src/agent_gateway/feishu/feishuAdapter.mjs";
-import { normalizePrivateTextEvent } from "../../src/agent_gateway/feishu/feishuEvents.mjs";
-import { createFeishuRuntime } from "../../src/agent_gateway/feishu/feishuRuntime.mjs";
-import { PostgresInboundEventStore } from "../../src/agent_gateway/feishu/inboundEventStore.mjs";
+import {
+  FeishuAdapter,
+  FeishuLongConnection,
+} from "../../src/agent_gateway/integrations/lark/feishuAdapter.mjs";
+import { normalizePrivateTextEvent } from "../../src/agent_gateway/integrations/lark/feishuEvents.mjs";
+import { createFeishuRuntime } from "../../src/agent_gateway/integrations/lark/feishuRuntime.mjs";
+import { PostgresInboundEventStore } from "../../src/agent_gateway/persistence/inboundEventStore.mjs";
 import {
   createFeishuSdkClient,
   createFeishuSdkConnector,
-} from "../../src/agent_gateway/feishu/sdkConnector.mjs";
+} from "../../src/agent_gateway/integrations/lark/sdkConnector.mjs";
 
 function envelope(overrides = {}) {
   return {
@@ -114,12 +117,14 @@ test("PostgreSQL inbound store uses conflict-safe insertion", async () => {
       }
       if (sql.includes("attempts = attempts + 1")) {
         return {
-          rows: [{
-            id: "7",
-            status: "processing",
-            attempts: "1",
-            payload: normalizePrivateTextEvent(envelope()),
-          }],
+          rows: [
+            {
+              id: "7",
+              status: "processing",
+              attempts: "1",
+              payload: normalizePrivateTextEvent(envelope()),
+            },
+          ],
         };
       }
       return { rows: [] };
@@ -188,7 +193,11 @@ test("long connection and SDK connector remain injectable", async () => {
     connector: {
       async start(handler) {
         await handler({ test: true });
-        return { close: async () => { closed = true; } };
+        return {
+          close: async () => {
+            closed = true;
+          },
+        };
       },
     },
   });
@@ -243,7 +252,9 @@ test("production Feishu runtime wires inbound, sender and shutdown", async () =>
     },
     WSClient: class {
       async start() {}
-      close() { connectionClosed = true; }
+      close() {
+        connectionClosed = true;
+      }
     },
   };
   const runtime = await createFeishuRuntime({
@@ -289,7 +300,8 @@ test("official SDK dispatcher output is accepted by the adapter", async () => {
     inboundEventStore: {
       receive: async () => ({ accepted: true, eventId: "inbound-sdk" }),
       markProcessed: async (eventId) => marks.push(["processed", eventId]),
-      markFailed: async (eventId, errorCode) => marks.push(["failed", eventId, errorCode]),
+      markFailed: async (eventId, errorCode) =>
+        marks.push(["failed", eventId, errorCode]),
     },
     eventProcessor: async (event) => submissions.push(event),
   });
@@ -316,14 +328,23 @@ test("SDK factories expose stable failures", async () => {
     (error) => error.errorCode === "FEISHU_SDK_INVALID",
   );
   await assert.rejects(
-    () => createFeishuSdkConnector({
-      appId: "app-id",
-      appSecret: "app-secret",
-      loadSdk: async () => ({
-        EventDispatcher: class { register() { return this; } },
-        WSClient: class { async start() { throw new Error("failed"); } },
-      }),
-    }).start(() => undefined),
+    () =>
+      createFeishuSdkConnector({
+        appId: "app-id",
+        appSecret: "app-secret",
+        loadSdk: async () => ({
+          EventDispatcher: class {
+            register() {
+              return this;
+            }
+          },
+          WSClient: class {
+            async start() {
+              throw new Error("failed");
+            }
+          },
+        }),
+      }).start(() => undefined),
     (error) => error.errorCode === "FEISHU_CONNECTION_START_FAILED",
   );
 });

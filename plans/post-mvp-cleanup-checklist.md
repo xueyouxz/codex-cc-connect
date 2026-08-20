@@ -1,8 +1,8 @@
 # MVP 后清理与重构执行清单
 
-日期：2026-08-17
+日期：2026-08-18
 
-状态：已确认为范围输入，REL 可靠性阶段已完成，当前推进 `DATA-1`。当前任务、依赖、风险和验收顺序见 [执行计划](post-mvp-cleanup-plan.md)。
+状态：执行中。当前任务、完成数、风险和下一动作以 [`execution/status.yaml`](../execution/status.yaml) 为准。`MOD-1` 至 `MOD-5` 的第一批模块迁移和后续清理任务已按计划记录 evidence；任务依赖与验收顺序见 [执行计划](post-mvp-cleanup-plan.md)。
 
 ## 目标
 
@@ -14,14 +14,28 @@
 
 ## 当前基线
 
-- 生产源码约 5,500 行，`src/agent_gateway/` 当前有 42 个文件；多个文件少于 70 行。
-- `scripts/` 有 40 个脚本，大量名称仍绑定 `stage0` 至 `stage6`。
-- `execution/` 有 63 个状态和证据文件，主要用于已关闭的 MVP 实施过程。
+- `src/agent_gateway/` 当前有 47 个 `.mjs` 文件、约 4,613 行，其中 11 个是一行兼容 wrapper。
+- `scripts/` 有 40 个 Shell 脚本，其中 26 个名称仍绑定 `stage0` 至 `stage6`。
+- `execution/evidence/cleanup/` 有 18 个 cleanup evidence，与已完成任务一致。
 - `docs/` 有 16 份文档，部分内容仍描述阶段任务、切换前状态和一次性验收。
-- Node 测试共 109 项，`BL-3` 后全部通过。
-- GNU/BSD `stat` 兼容问题已修复。
-- Lark SDK dispatcher 测试结果通过，但耗时曾在约 0.30 至 58.19 秒之间波动。
+- Node 测试共 130 项，`MOD-5` evidence 记录全部通过。
+- PostgreSQL schema revision 为 `005`；REL 三组 disposable PostgreSQL 17 acceptance 已通过。
+- GNU/BSD 文件元数据 helper 已建立，`codex-with-provider.sh` 已迁移；其余长期脚本仍在 `OPS-1` 处理。
+- Lark SDK dispatcher 测试结果通过，最近一次约 67.45 秒，历史波动约 0.3 至 141 秒。
 - Python 交付工具测试 29 项通过，contract dry-run 通过。
+- ESLint/Prettier 当前只覆盖 3 个文件；CI workflow 尚不存在；本机未安装 ShellCheck。
+
+## 进度映射
+
+| 清单范围 | 执行任务 | 状态 | 证据 |
+|---|---|---|---|
+| 阶段 A：冻结基线 | `BL-1` 至 `BL-4` | 已完成 | `execution/evidence/cleanup/BL-*.md` |
+| 阶段 C：三个 P0 | `REL-1` 至 `REL-4` | 已完成 | `execution/evidence/cleanup/REL-*.md` |
+| PostgreSQL 驱动 | `DATA-1` 至 `DATA-4` | 已完成 | `execution/evidence/cleanup/DATA-1.md` 至 `DATA-4.md` |
+| 错误分类 | `ERR-1` | 已完成 | `execution/evidence/cleanup/ERR-1.md` |
+| 第一批源码与测试组织 | `MOD-1` 至 `MOD-5` | 已完成 | `execution/evidence/cleanup/MOD-*.md` |
+| 模块边界关闭 | `MOD-6` | 待执行 | `OPS-1` 完成后执行 |
+| 脚本、文档、发布 | `OPS`、`DOC`、`RELEASE` | 当前执行 `OPS-1` | 依赖前序任务 |
 
 ## 执行原则
 
@@ -76,7 +90,7 @@
 |---|---|
 | `plans/feishu-multi-user-agent-mvp.md` | 归档为 MVP 发布记录，不再作为当前执行计划 |
 | `plans/feishu-multi-user-agent-mvp.html` | 删除；Git 中不保留生成查看器 |
-| `execution/status.yaml` | MVP tag 后从主分支移除，后续工作使用新的 issue/plan |
+| `execution/status.yaml` | 只有替代 issue/plan 状态流通过恢复验收后才由 `DOC-3` 移除；此前继续作为唯一当前状态入口 |
 | `execution/evidence/*` | 汇总为一份 `docs/archive/MVP_COMPLETION.md`，原始证据由 tag 或外部归档保留 |
 | `docs/SERVER_REVALIDATION.md` | 归档；属于任务 `-1.3` 的一次性输入 |
 | `docs/UPLOAD_AND_HANDOFF.md` | 删除或归档；替换为通用安装和发布流程 |
@@ -125,18 +139,18 @@
 
 `src/agent_gateway/persistence/postgres.mjs` 自行实现 socket、SCRAM、协议消息、行解析和 SQL 字面量替换，维护成本和正确性风险较高。
 
-- [ ] 使用成熟的 `pg` 连接池替换自研 PostgreSQL 客户端。
-- [ ] 所有 SQL 使用驱动参数绑定，不再进行字符串参数替换。
-- [ ] 保留现有 store 行为和 transaction 语义，先做等价替换。
-- [ ] 增加连接失败、事务回滚、并发 claim、JSONB、bytea 和时间字段测试。
-- [ ] 删除自研协议测试，只保留模块接口和业务事务测试。
+- [x] 使用成熟的 `pg` 连接池替换自研 PostgreSQL 客户端。
+- [x] 所有 SQL 使用驱动参数绑定，不再进行字符串参数替换。
+- [x] 保留现有 store 行为和 transaction 语义，先做等价替换。
+- [x] 增加连接失败、事务回滚、并发 claim、JSONB、bytea 和时间字段测试。
+- [x] 删除自研协议测试，只保留模块接口和业务事务测试。
 
 ### P1：错误分类过宽
 
-- [ ] 不再把所有项目创建异常统一当作“项目不可用”；用户回复保持安全，内部保留稳定错误分类。
-- [ ] 为数据库、文件、Codex、配置和外部平台错误定义有限错误码集合。
-- [ ] 禁止空 `catch` 隐藏需要运维处理的失败；允许忽略的清理错误要明确记录原因。
-- [ ] 对 cancel、timeout、turn completion 的终态所有权继续使用单一原子入口。
+- [x] 不再把所有项目创建异常统一当作“项目不可用”；用户回复保持安全，内部保留稳定错误分类。
+- [x] 为数据库、文件、Codex、配置和外部平台错误定义有限错误码集合。
+- [x] 禁止空 `catch` 隐藏需要运维处理的失败；允许忽略的清理错误要明确记录原因。
+- [x] 对 cancel、timeout、turn completion 的终态所有权继续使用单一原子入口。
 
 验收：上述故障均有先失败后通过的自动化测试；生产可见语义不变。
 
@@ -187,24 +201,28 @@ tests/
 - [ ] 把 `inboundEventStore` 移出平台目录，放到 PostgreSQL stores。
 - [ ] 合并很薄的 user store 和 conversation 初始化代码，前提是不会混入项目路径或 Codex 生命周期。
 - [ ] 将 `resultFormatter` 合并进 delivery 模块，除非它继续作为独立可替换策略增长。
-- [ ] 将测试入口和验收 runner 移出生产源码目录。
+- [x] 将测试入口和验收 runner 移出生产源码目录。
 - [ ] stores 可以集中到少量按事务职责划分的文件，不为每张表建立公共模块。
+
+`MOD-2` 已关闭测试与生产源码分离。`MOD-3`、`MOD-4` 只完成第一批移动并保留 11 个兼容 wrapper；其余合并、迁移或明确保留理由由 `MOD-6` 逐项关闭。
 
 ### 保持独立的深模块
 
-- [ ] `ProjectResolver` 继续集中项目 ID、路径、安全校验和初始化规则。
-- [ ] Codex conversation 模块继续隐藏 CLI/app-server、thread、turn、cwd 和环境构造。
-- [ ] durable delivery 继续隐藏 outbox claim、重试和幂等。
-- [ ] Provider bridge 作为可选集成保留，不并入 Codex 核心流程。
+- [x] `ProjectResolver` 继续集中项目 ID、路径、安全校验和初始化规则。
+- [x] Codex conversation 模块继续隐藏 CLI/app-server、thread、turn、cwd 和环境构造。
+- [x] durable delivery 继续隐藏 outbox claim、重试和幂等。
+- [x] Provider bridge 作为可选集成保留，不并入 Codex 核心流程。
 
 ### 代码质量门禁
 
-- [ ] 增加 ESLint 和统一格式检查。
-- [ ] 选择 JSDoc + `tsc --checkJs`，或通过 ADR 决定是否迁移 TypeScript；不直接大规模改写。
-- [ ] 为配置增加结构化 schema 校验和 `config check` 命令。
-- [ ] 为公开错误码、job 状态和 normalized event 增加集中定义。
+- [x] 增加 ESLint 和统一格式检查。
+- [x] 选择 JSDoc + `tsc --checkJs`，或通过 ADR 决定是否迁移 TypeScript；不直接大规模改写。
+- [x] 为配置增加结构化 schema 校验和 `config check` 命令。
+- [ ] 为公开错误码、job 状态和 normalized event 增加集中定义；公开错误码已完成，job 状态和 normalized event 仍需关闭。
 - [ ] 删除未使用导出和仅为测试暴露的内部函数。
 - [ ] 测试只通过模块接口验证行为，重构后删除针对旧浅模块的重复测试。
+
+现有 lint/format 只覆盖 3 个文件，不等于全仓质量门禁；覆盖生产源码、测试、工具和 Shell 脚本的工作进入 `OPS-2`。
 
 ## 阶段 E：脚本和运维入口清理
 
@@ -223,6 +241,8 @@ tests/
 | `rebuild-stage5-production-gateway.sh` | `rebuild-gateway.sh` |
 | `diagnose-stage5-provider.sh` | `diagnose-provider.sh` |
 | `accept-stage6-host-reboot.sh` | `verify-host-recovery.sh` |
+
+当前 `OPS-1` 只处理长期入口和 `BL-2` 保护清单中的脚本。`scripts/lib/platform.sh` 已存在，且 `codex-with-provider.sh` 已使用它；其余固定路径、UID、checksum 和 GNU/BSD 调用必须先按脚本分类处理。`run-stage4-7-no-reboot.sh`、`resume-stage4-7-restore.sh`、stage0 probe 等历史入口不在本任务内修复，统一在 `OPS-4` 做引用归零后删除。
 
 ### 默认移除
 
@@ -245,11 +265,11 @@ tests/
 
 ### 仓库基础
 
-- [ ] 决定开源许可证并增加 `LICENSE`。
-- [ ] 将 `package.json` 的 `private` 设置与发布策略对齐，确定正式包名和版本策略。
-- [ ] 增加 `CONTRIBUTING.md`、`SECURITY.md` 和支持范围说明。
-- [ ] 增加 `.editorconfig`、lint、format、测试和敏感信息扫描配置。
-- [ ] 清理 `__pycache__`、生成 HTML、临时证据和服务器专用产物，补充 `.gitignore`。
+- [x] 决定采用 MIT 许可证并增加 `LICENSE`。
+- [x] `package.json` 保持 `private: true`，明确不发布 npm 包；源码和容器镜像按维护者批准的流程交付。
+- [x] 增加 `CONTRIBUTING.md`、`SECURITY.md` 和支持范围说明。
+- [x] 增加 `.editorconfig`、lint、format、测试和敏感信息扫描配置。
+- [x] 清理 `__pycache__`、生成 HTML、临时证据和服务器专用产物，补充 `.gitignore`。
 
 ### 五分钟本地启动
 
@@ -307,11 +327,14 @@ tests/
 1. 冻结 MVP tag、生产入口保护清单和归档策略。
 2. 先修复 macOS 基线测试，使本地测试恢复全绿。
 3. 修复 durable ingress、终态投递原子性和调度互斥三个 P0。
-4. 替换 PostgreSQL 自研协议并集中错误分类。
-5. 按业务链路重命名、移动和合并源码。
-6. 收敛脚本、修复可移植性并建立本地和服务器入口。
-7. 在代码和脚本名称稳定后重写文档和归档历史证据。
-8. 补齐开源、CI、安装和发布能力。
-9. TypeScript、HTTP、查询和队列框架只在 ADR 触发条件满足时实施。
+4. 先写 `pg` ADR 和类型兼容矩阵，再增加 adapter、切换生产入口、运行真实 PostgreSQL 验收，最后删除自研协议。
+5. 在数据库驱动稳定后集中错误分类，避免同时改动连接错误和全局业务错误边界。
+6. 完成第一批模块移动后，先用 `OPS-1` 的脚本分类和跨平台 helper 收敛长期入口。
+7. 执行 `MOD-6` 关闭旧 import、兼容 wrapper 和未迁移目标边界；未合并候选逐项记录保留理由。
+8. 在删除旧脚本和 wrapper 前建立 `OPS-2` 的全仓质量门禁和 Linux CI；慢测试单独分层。
+9. 先迁移长期运维入口，再按引用归零门禁删除历史 stage/fix/resume 脚本。
+10. 分开建立本地 `dev` 和服务器 `install/migrate` 入口；`RELEASE-2/3` 只做验收，不重复实现。
+11. 在代码和脚本名称稳定后重写文档、归档历史证据，再进行 clean checkout、升级、降级和回滚发布验收。
+12. TypeScript、HTTP、查询和队列框架只在 ADR 触发条件满足时实施。
 
-不建议先做目录重排。当前最优先的是补齐 durable ingress、终态投递原子性和调度互斥，否则重构只会移动已有风险。
+不建议继续扩大 `OPS-1`。当前最优先是完成长期/历史脚本分类，随后关闭 `MOD-6` 的实际模块边界，再建立删除前 CI 门禁。

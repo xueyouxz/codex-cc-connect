@@ -9,6 +9,8 @@ if [[ $mode != --check && $mode != --plan && $mode != --run ]]; then
 fi
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=lib/platform.sh
+source "$ROOT/scripts/lib/platform.sh"
 CONFIG_ROOT=/etc/agent-gateway
 LIBEXEC=/usr/local/libexec/agent-gateway
 IMAGE=localhost/agent-gateway:stage5-candidate
@@ -31,7 +33,7 @@ for file in \
   deploy/scholaraio-config.example.yaml \
   deploy/operations.env.example \
   deploy/systemd/agent-gateway-compose.service \
-  scripts/stack.sh; do
+  scripts/gateway-stack.sh; do
   [[ -r $ROOT/$file ]] || fail PRODUCTION_SOURCE_FILE_UNAVAILABLE
 done
 
@@ -168,8 +170,9 @@ sudo install -o root -g aiagent -m 0640 "$ROOT/deploy/compose.example.yaml" "$CO
 sudo install -o root -g aiagent -m 0640 "$work/codex.toml" "$CONFIG_ROOT/codex.toml"
 sudo install -o root -g aiagent -m 0640 "$ROOT/deploy/scholaraio-config.example.yaml" "$CONFIG_ROOT/scholaraio.yaml"
 sudo install -o root -g aiagent -m 0750 \
-  "$ROOT/scripts/stack.sh" "$ROOT/scripts/compose-pg-dump.sh" \
+  "$ROOT/scripts/gateway-stack.sh" "$ROOT/scripts/stack.sh" "$ROOT/scripts/compose-pg-dump.sh" \
   "$ROOT/scripts/compose-psql.sh" "$ROOT/scripts/compose-pg-restore.sh" \
+  "$ROOT/scripts/backup.sh" "$ROOT/scripts/restore.sh" \
   "$ROOT/scripts/backup-stage3.sh" "$ROOT/scripts/restore-stage3.sh" \
   "$LIBEXEC/"
 sudo install -o root -g root -m 0644 \
@@ -186,7 +189,10 @@ sudo systemctl daemon-reload
     EXPECTED_COMPOSE_PROJECT=codex-cc-connect \
     EXPECTED_FEISHU_CONNECTION_ENABLED=true \
     GATEWAY_HEALTH_URL=http://127.0.0.1:18080 \
-    "$LIBEXEC/stack.sh" --check config
+    "$LIBEXEC/gateway-stack.sh" --check config
 )
-sudo stat -c '%U:%G %a %n' "$STACK_ENV" "$GATEWAY_ENV" "$POSTGRES_ENV" "$OPERATIONS_ENV"
+for file in "$STACK_ENV" "$GATEWAY_ENV" "$POSTGRES_ENV" "$OPERATIONS_ENV"; do
+  printf '%s %s %s\n' "$(sudo bash -c 'source "$1"; platform_file_owner_group "$2"' bash "$ROOT/scripts/lib/platform.sh" "$file")" \
+    "$(sudo bash -c 'source "$1"; platform_file_mode "$2"' bash "$ROOT/scripts/lib/platform.sh" "$file")" "$file"
+done
 printf 'PASS stage5_production_prepared backup=%s image=%s\n' "$backup_dir" "$IMAGE"

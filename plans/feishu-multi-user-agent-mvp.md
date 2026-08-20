@@ -1,6 +1,6 @@
 # 飞书多用户 Codex Gateway 实施计划
 
-> 权威需求见 [REQUIREMENTS.md](../docs/REQUIREMENTS.md)，ScholarAIO 映射见 [SCHOLARAIO_INTEGRATION.md](../docs/SCHOLARAIO_INTEGRATION.md)，目标架构见 [ARCHITECTURE.md](../docs/ARCHITECTURE.md)，后续扩展见 [EXTENSIBILITY.md](../docs/EXTENSIBILITY.md)。
+> 当前范围见 [PRODUCT_SCOPE.md](../docs/PRODUCT_SCOPE.md)，ScholarAIO 映射见 [SCHOLARAIO_INTEGRATION.md](../docs/SCHOLARAIO_INTEGRATION.md)，目标架构见 [ARCHITECTURE.md](../docs/ARCHITECTURE.md)，后续扩展见 [ROADMAP.md](../docs/ROADMAP.md)。
 
 ## 操作主体
 
@@ -67,7 +67,7 @@
 
 | 顺序 | 操作主体 | 任务 | 目标 | 可验收结果 |
 |---:|---|---|---|---|
-| 0.1 | 用户操作 | 确认 `docs/REQUIREMENTS.md` 和 ScholarAIO 项目模型 | 冻结实现范围 | `projects/<user-id>/<project-id>`、每 conversation 一进程、共享 npm 版本和公网能力得到确认 |
+| 0.1 | 用户操作 | 确认 `docs/PRODUCT_SCOPE.md` 和 ScholarAIO 项目模型 | 冻结实现范围 | `projects/<user-id>/<project-id>`、每 conversation 一进程、共享 npm 版本和公网能力得到确认 |
 | 0.2 | Agent 操作 | 解析 Gateway checkout、镜像交付方式、Podman/Compose 版本兼容性、ScholarAIO root、Codex npm prefix、端口和初始全局上限 | 生成可执行 inventory | 明确 Ubuntu 22.04 上采用的 Podman 和 Compose provider；服务器实例配置无占位符；`aiagent` 无需遍历维护者 Home 或使用经批准的可读构建上下文；路径不覆盖当前数据 |
 | 0.3 | 用户操作 | 确认复用当前生产飞书 App，并冻结阶段 5 前的断开策略 | 保护当前消费者 | 新 Gateway 在阶段 5 前没有生产 App 真实凭据且不启动飞书连接；前置验收使用非飞书测试入口 |
 | 0.4 | 用户操作 | 写入测试 Gateway、PostgreSQL、ScholarAIO 和 Codex/Provider 配置 | 让测试配置位于仓库外 | 飞书连接保持禁用且没有生产 App 真实值；其他受限文件权限正确；仓库和日志不存在真实值 |

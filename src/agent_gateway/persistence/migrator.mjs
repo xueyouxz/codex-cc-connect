@@ -1,4 +1,5 @@
 import { MIGRATIONS } from "./migrations.mjs";
+import { recordCleanupFailure } from "../errors/errorCodes.mjs";
 
 const MIGRATION_LOCK_ID = 1172001;
 
@@ -10,7 +11,9 @@ export class MigrationRunner {
 
   async migrate() {
     return this.database.withConnection(async (connection) => {
-      await connection.query("SELECT pg_advisory_lock($1)", [MIGRATION_LOCK_ID]);
+      await connection.query("SELECT pg_advisory_lock($1)", [
+        MIGRATION_LOCK_ID,
+      ]);
       try {
         await connection.query(`
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -38,19 +41,27 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
             await connection.query("COMMIT");
             newlyApplied.push(migration.version);
           } catch (error) {
-            await connection.query("ROLLBACK").catch(() => undefined);
+            await connection
+              .query("ROLLBACK")
+              .catch((cleanupError) =>
+                recordCleanupFailure("migrator.rollback", cleanupError),
+              );
             throw error;
           }
         }
         return Object.freeze({
           applied: Object.freeze(newlyApplied),
           revision:
-            this.migrations.at(-1)?.version ?? appliedResult.rows.at(-1)?.version ?? "none",
+            this.migrations.at(-1)?.version ??
+            appliedResult.rows.at(-1)?.version ??
+            "none",
         });
       } finally {
         await connection
           .query("SELECT pg_advisory_unlock($1)", [MIGRATION_LOCK_ID])
-          .catch(() => undefined);
+          .catch((cleanupError) =>
+            recordCleanupFailure("migrator.advisory_unlock", cleanupError),
+          );
       }
     });
   }

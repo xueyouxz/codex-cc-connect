@@ -13,14 +13,20 @@ if [[ $phase != pre && $phase != post ]]; then
 fi
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+source "$ROOT/scripts/lib/platform.sh"
 EXPECTED_OPERATOR=${EXPECTED_OPERATOR:-zhangxueyou}
 HEALTH_URL=${HEALTH_URL:-http://127.0.0.1:18080}
-CONFIG_ROOT=/etc/agent-gateway
-BACKUP_ROOT=/lv_home/ai-agent/backups
-OLD_CONSUMER=ai-agent.service
-NEW_CONSUMER=agent-gateway-compose.service
-HEALTH_TIMER=agent-gateway-health.timer
-BACKUP_TIMER=agent-gateway-backup.timer
+CONFIG_ROOT=${CONFIG_ROOT:-/etc/agent-gateway}
+BACKUP_ROOT=${BACKUP_ROOT:-/lv_home/ai-agent/backups}
+AIAGENT_USER=${AIAGENT_USER:-aiagent}
+AIAGENT_GROUP=${AIAGENT_GROUP:-$AIAGENT_USER}
+AIAGENT_HOME=${AIAGENT_HOME:-/home/aiagent}
+AIAGENT_RUNTIME_DIR=${AIAGENT_RUNTIME_DIR:-/run/user/$(id -u "$AIAGENT_USER" 2>/dev/null || printf '0')}
+PODMAN_SOCKET=${PODMAN_SOCKET:-unix://$AIAGENT_RUNTIME_DIR/podman/podman.sock}
+OLD_CONSUMER=${OLD_CONSUMER:-ai-agent.service}
+NEW_CONSUMER=${NEW_CONSUMER:-agent-gateway-compose.service}
+HEALTH_TIMER=${HEALTH_TIMER:-agent-gateway-health.timer}
+BACKUP_TIMER=${BACKUP_TIMER:-agent-gateway-backup.timer}
 
 fail() {
   printf '%s\n' "$1" >&2
@@ -49,9 +55,9 @@ require_runtime() {
   done
   [[ $(active_state "$NEW_CONSUMER") == active ]] || fail NEW_CONSUMER_NOT_ACTIVE
   [[ $(active_state "$OLD_CONSUMER") != active ]] || fail CONSUMER_OVERLAP_DETECTED
-  sudo test -e /var/lib/systemd/linger/aiagent || fail AIAGENT_LINGER_NOT_ENABLED
+  sudo test -e "/var/lib/systemd/linger/$AIAGENT_USER" || fail AIAGENT_LINGER_NOT_ENABLED
   [[ $(systemctl --global is-enabled podman.socket 2>/dev/null || true) == enabled ]] || fail PODMAN_SOCKET_NOT_ENABLED
-  sudo test -S /run/user/1036/podman/podman.sock || fail PODMAN_SOCKET_NOT_LISTENING
+  sudo test -S "${PODMAN_SOCKET#unix://}" || fail PODMAN_SOCKET_NOT_LISTENING
   curl --fail --silent --show-error "$HEALTH_URL/health/ready" >/dev/null || fail NEW_GATEWAY_NOT_READY
 }
 
@@ -86,9 +92,9 @@ process.stdin.on("end", () => process.stdout.write(String(JSON.parse(body).jobs?
 outbox_summary() {
   (
     cd /tmp
-    sudo -u aiagent env \
-      HOME=/home/aiagent XDG_RUNTIME_DIR=/run/user/1036 \
-      DOCKER_HOST=unix:///run/user/1036/podman/podman.sock \
+    sudo -u "$AIAGENT_USER" env \
+      HOME="$AIAGENT_HOME" XDG_RUNTIME_DIR="$AIAGENT_RUNTIME_DIR" \
+      DOCKER_HOST="$PODMAN_SOCKET" \
       /usr/bin/docker compose --env-file "$CONFIG_ROOT/stack.env" \
       -f "$CONFIG_ROOT/compose.yaml" exec -T postgres sh -c \
       'exec psql --tuples-only --no-align --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --command="SELECT status || '\''='\'' || count(*) FROM outbox GROUP BY status ORDER BY status"'
@@ -150,9 +156,9 @@ read -rp '确认已安排维护窗口并准备宿主重启？输入 REBOOT_PREPA
 [[ $confirmation == REBOOT_PREPARE ]] || fail REBOOT_PREPARATION_NOT_CONFIRMED
 
 sudo -v
-timestamp=$(date -u +%Y%m%dT%H%M%SZ)
+timestamp=$(platform_compact_timestamp)
 unit_backup=$BACKUP_ROOT/stage6-reboot-units-$timestamp
-sudo install -d -o root -g aiagent -m 0750 "$unit_backup"
+sudo install -d -o root -g "$AIAGENT_GROUP" -m 0750 "$unit_backup"
 targets=(
   /etc/systemd/system/agent-gateway-health.service
   /etc/systemd/system/agent-gateway-health.timer
@@ -201,10 +207,10 @@ sudo systemctl enable "$NEW_CONSUMER"
 sudo systemctl enable --now "$HEALTH_TIMER" "$BACKUP_TIMER"
 sudo systemctl start agent-gateway-backup.service
 [[ $(systemctl show agent-gateway-backup.service -p Result --value) == success ]] || fail PRODUCTION_BACKUP_FAILED
-latest_backup=$(sudo find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -name 'gateway-*' -printf '%f\n' | sort | tail -n 1)
+latest_backup=$(sudo find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -name 'gateway-*' -print | sed 's#.*/##' | sort | tail -n 1)
 [[ -n $latest_backup ]] || fail PRODUCTION_BACKUP_NOT_FOUND
-sudo -u aiagent /bin/bash -c 'cd "$1" && sha256sum --check SHA256SUMS >/dev/null' \
-  -- "$BACKUP_ROOT/$latest_backup" || fail PRODUCTION_BACKUP_MANIFEST_INVALID
+sudo -u "$AIAGENT_USER" /bin/bash -c 'source "$1"; platform_sha256_manifest_check "$2/SHA256SUMS" "$2"' \
+  -- "$ROOT/scripts/lib/platform.sh" "$BACKUP_ROOT/$latest_backup" || fail PRODUCTION_BACKUP_MANIFEST_INVALID
 [[ $(unit_state "$NEW_CONSUMER") == enabled ]] || fail NEW_CONSUMER_NOT_ENABLED
 [[ $(unit_state "$OLD_CONSUMER") == disabled ]] || fail OLD_CONSUMER_NOT_DISABLED
 [[ $(active_state "$NEW_CONSUMER") == active ]] || fail NEW_CONSUMER_NOT_ACTIVE

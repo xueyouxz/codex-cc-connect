@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+SCRIPT_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=lib/platform.sh
+source "$SCRIPT_ROOT/lib/platform.sh"
+
 backup_stage=initialization
 trap 'status=$?; printf "BACKUP_FAILED stage=%s exit=%s\n" "$backup_stage" "$status" >&2; exit "$status"' ERR
 
@@ -28,7 +32,7 @@ for directory in "$SCHOLARAIO_ROOT/data" "$SCHOLARAIO_ROOT/projects" "$CODEX_HOM
 done
 command -v "$PG_DUMP_BIN" >/dev/null
 command -v tar >/dev/null
-command -v sha256sum >/dev/null
+platform_sha256_available || { printf '%s\n' 'SHA256_UNAVAILABLE' >&2; exit 1; }
 if [[ $mode == --check ]]; then trap - ERR; printf '%s\n' 'PASS backup_check'; exit 0; fi
 
 backup_id="gateway-$(date -u +%Y%m%dT%H%M%SZ)"
@@ -53,8 +57,10 @@ tar -C "$(dirname "$CODEX_NPM_PREFIX")" -czf "$temporary/codex-npm.tar.gz" "$(ba
 backup_stage=config_archive
 tar -C "$(dirname "$CONFIG_ROOT")" -czf "$temporary/config.tar.gz" "$(basename "$CONFIG_ROOT")"
 backup_stage=manifest
-printf 'schema_version=1\ncreated_at=%s\nretention_days=%s\n' "$(date --iso-8601=seconds)" "$RETENTION_DAYS" >"$temporary/backup.meta"
-(cd "$temporary" && sha256sum postgres.dump scholaraio.tar.gz codex-home.tar.gz codex-npm.tar.gz config.tar.gz backup.meta >SHA256SUMS)
+printf 'schema_version=1\ncreated_at=%s\nretention_days=%s\n' "$(platform_iso_timestamp)" "$RETENTION_DAYS" >"$temporary/backup.meta"
+(cd "$temporary" && : >SHA256SUMS && for file in postgres.dump scholaraio.tar.gz codex-home.tar.gz codex-npm.tar.gz config.tar.gz backup.meta; do
+  printf '%s  %s\n' "$(platform_sha256 "$file")" "$file"
+done >SHA256SUMS)
 backup_stage=publish
 mv "$temporary" "$target"
 trap - EXIT

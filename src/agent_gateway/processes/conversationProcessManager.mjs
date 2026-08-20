@@ -4,6 +4,7 @@ import { JsonRpcClient } from "./jsonRpc.mjs";
 import { normalizeCodexNotification } from "./codexEvents.mjs";
 import { validateCodexModel } from "./codexConfig.mjs";
 import { spawnCodexTransport } from "./spawnCodex.mjs";
+import { recordCleanupFailure } from "../errors/errorCodes.mjs";
 
 const RUNTIME_ENVIRONMENT_KEYS = Object.freeze([
   "PATH",
@@ -28,10 +29,7 @@ export class ConversationProcessError extends Error {
   }
 }
 
-export function buildCodexEnvironment(
-  sourceEnvironment,
-  projectEnvironment,
-) {
+export function buildCodexEnvironment(sourceEnvironment, projectEnvironment) {
   const environment = {};
   for (const key of RUNTIME_ENVIRONMENT_KEYS) {
     if (sourceEnvironment[key]) {
@@ -158,8 +156,16 @@ export class ConversationProcessManager extends EventEmitter {
       return this.inspect(conversationId);
     } catch (error) {
       this.sessions.delete(conversationId);
-      await client.close().catch(() => undefined);
-      await this.conversationStore?.markFailed(conversationId).catch(() => undefined);
+      await client
+        .close()
+        .catch((cleanupError) =>
+          recordCleanupFailure("conversation.open.close_client", cleanupError),
+        );
+      await this.conversationStore
+        ?.markFailed(conversationId)
+        .catch((cleanupError) =>
+          recordCleanupFailure("conversation.open.mark_failed", cleanupError),
+        );
       throw error;
     }
   }
@@ -232,7 +238,9 @@ export class ConversationProcessManager extends EventEmitter {
 
   async closeAll() {
     for (const conversationId of [...this.sessions.keys()]) {
-      await this.close(conversationId).catch(() => undefined);
+      await this.close(conversationId).catch((cleanupError) =>
+        recordCleanupFailure("conversation.close_all", cleanupError),
+      );
     }
   }
 
@@ -263,7 +271,12 @@ export class ConversationProcessManager extends EventEmitter {
     session.activeTurnId = null;
     await this.conversationStore
       ?.markFailed(session.conversationId)
-      .catch(() => undefined);
+      .catch((cleanupError) =>
+        recordCleanupFailure(
+          "conversation.process_exit.mark_failed",
+          cleanupError,
+        ),
+      );
     this.emit("event", {
       conversationId: session.conversationId,
       type: "process_exited",

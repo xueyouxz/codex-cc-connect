@@ -29,7 +29,10 @@ async function fixture() {
   const composeLog = path.join(root, "compose.log");
   await mkdir(bin, { recursive: true });
   await mkdir(path.join(prefix, "bin"), { recursive: true });
-  await executable(path.join(prefix, "bin/codex"), "#!/usr/bin/env bash\necho 'codex-cli 0.1.0'\n");
+  await executable(
+    path.join(prefix, "bin/codex"),
+    "#!/usr/bin/env bash\necho 'codex-cli 0.1.0'\n",
+  );
   await writeFile(
     stackEnv,
     `COMPOSE_PROJECT_NAME=codex-update-test\nCODEX_NPM_ROOT=${prefix}\n`,
@@ -106,29 +109,52 @@ async function run(arguments_, environment) {
 
 test("Codex update stages, tests, applies and rolls back a release", async () => {
   const state = await fixture();
-  assert.match((await run(["check", "latest"], state.environment)).stdout, /resolved_version=0\.2\.0/);
+  assert.match(
+    (await run(["check", "latest"], state.environment)).stdout,
+    /resolved_version=0\.2\.0/,
+  );
   await run(["install", "latest"], state.environment);
   await run(["test", "latest"], state.environment);
-  assert.match(await readFile(path.join(state.updates, "releases/0.2.0/.contract-passed"), "utf8"), /checksum=/);
+  assert.match(
+    await readFile(
+      path.join(state.updates, "releases/0.2.0/.contract-passed"),
+      "utf8",
+    ),
+    /checksum=/,
+  );
 
   await run(["apply", "latest"], state.environment);
-  assert.equal((await execFileAsync(path.join(state.prefix, "bin/codex"))).stdout.trim(), "codex-cli 0.2.0");
-  assert.match(await readFile(path.join(state.updates, "current.env"), "utf8"), /PREVIOUS_VERSION=0\.1\.0/);
+  assert.equal(
+    (await execFileAsync(path.join(state.prefix, "bin/codex"))).stdout.trim(),
+    "codex-cli 0.2.0",
+  );
+  assert.match(
+    await readFile(path.join(state.updates, "current.env"), "utf8"),
+    /PREVIOUS_VERSION=0\.1\.0/,
+  );
 
   await run(["rollback"], state.environment);
-  assert.equal((await execFileAsync(path.join(state.prefix, "bin/codex"))).stdout.trim(), "codex-cli 0.1.0");
+  assert.equal(
+    (await execFileAsync(path.join(state.prefix, "bin/codex"))).stdout.trim(),
+    "codex-cli 0.1.0",
+  );
   assert.match(await readFile(state.composeLog, "utf8"), /stop agent-gateway/);
-  assert.match(await readFile(state.composeLog, "utf8"), /force-recreate agent-gateway/);
+  assert.match(
+    await readFile(state.composeLog, "utf8"),
+    /force-recreate agent-gateway/,
+  );
 });
 
 test("Codex apply rejects candidates without a contract marker", async () => {
   const state = await fixture();
   await run(["install", "0.2.0"], state.environment);
-  await assert.rejects(
-    run(["apply", "0.2.0"], state.environment),
-    (error) => error.stderr.includes("CODEX_RELEASE_NOT_TESTED"),
+  await assert.rejects(run(["apply", "0.2.0"], state.environment), (error) =>
+    error.stderr.includes("CODEX_RELEASE_NOT_TESTED"),
   );
-  assert.equal((await execFileAsync(path.join(state.prefix, "bin/codex"))).stdout.trim(), "codex-cli 0.1.0");
+  assert.equal(
+    (await execFileAsync(path.join(state.prefix, "bin/codex"))).stdout.trim(),
+    "codex-cli 0.1.0",
+  );
 });
 
 test("Codex apply automatically restores the previous prefix on verification failure", async () => {
@@ -144,7 +170,10 @@ test("Codex apply automatically restores the previous prefix on verification fai
     }),
     (error) => error.stderr.includes("CODEX_APPLY_FAILED_ROLLED_BACK"),
   );
-  assert.equal((await execFileAsync(path.join(state.prefix, "bin/codex"))).stdout.trim(), "codex-cli 0.1.0");
+  assert.equal(
+    (await execFileAsync(path.join(state.prefix, "bin/codex"))).stdout.trim(),
+    "codex-cli 0.1.0",
+  );
 });
 
 test("Codex test removes a stale marker when the contract fails", async () => {
@@ -160,7 +189,9 @@ test("Codex test removes a stale marker when the contract fails", async () => {
       CODEX_UPDATE_TEST_COMMAND: failingContract,
     }),
   );
-  await assert.rejects(readFile(path.join(release, ".contract-passed"), "utf8"));
+  await assert.rejects(
+    readFile(path.join(release, ".contract-passed"), "utf8"),
+  );
 });
 
 test("Candidate runner rejects a FAIL line even when Compose returns zero", async () => {
@@ -168,7 +199,10 @@ test("Candidate runner rejects a FAIL line even when Compose returns zero", asyn
   const candidate = path.join(state.root, "candidate");
   const gatewayEnv = path.join(state.root, "gateway.env");
   await mkdir(path.join(candidate, "bin"), { recursive: true });
-  await executable(path.join(candidate, "bin/codex"), "#!/usr/bin/env bash\necho 'codex-cli 0.2.0'\n");
+  await executable(
+    path.join(candidate, "bin/codex"),
+    "#!/usr/bin/env bash\necho 'codex-cli 0.2.0'\n",
+  );
   await writeFile(gatewayEnv, "FEISHU_CONNECTION_ENABLED=false\n");
   await writeFile(
     state.stackEnv,
@@ -212,7 +246,10 @@ test("Candidate runner can reuse the running Gateway network namespace", async (
   const candidate = path.join(state.root, "candidate-running");
   const gatewayEnv = path.join(state.root, "gateway-running.env");
   await mkdir(path.join(candidate, "bin"), { recursive: true });
-  await executable(path.join(candidate, "bin/codex"), "#!/usr/bin/env bash\necho 'codex-cli 0.2.0'\n");
+  await executable(
+    path.join(candidate, "bin/codex"),
+    "#!/usr/bin/env bash\necho 'codex-cli 0.2.0'\n",
+  );
   await writeFile(gatewayEnv, "FEISHU_CONNECTION_ENABLED=false\n");
   await writeFile(
     state.stackEnv,
@@ -221,7 +258,7 @@ test("Candidate runner can reuse the running Gateway network namespace", async (
   const runningCompose = path.join(state.root, "running-compose");
   await executable(
     runningCompose,
-    "#!/usr/bin/env bash\n[[ \" $* \" == *\" ps -q agent-gateway \"* ]] && echo gateway-container\n",
+    '#!/usr/bin/env bash\n[[ " $* " == *" ps -q agent-gateway "* ]] && echo gateway-container\n',
   );
   const podman = path.join(state.root, "podman");
   await executable(
@@ -233,7 +270,7 @@ if [[ $1 == exec && " $* " == *" /tmp/codex-update-candidate-0.2.0/bin/codex --v
   echo 'codex-cli 0.2.0'
   exit 0
 fi
-if [[ $1 == exec && " $* " == *" node /app/src/agent_gateway/contracts/run.mjs "* ]]; then
+if [[ $1 == exec && " $* " == *" node /app/tests/acceptance/run.mjs "* ]]; then
   printf '%s\\n' 'PASS paper_search' 'PASS web_search' 'PASS project_file_create_modify_delete'
   exit 0
 fi

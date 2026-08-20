@@ -1,0 +1,17 @@
+.git
+.github
+docs
+plans
+execution
+deploy
+tests/node
+tests/test_handoff_tools.py
+scripts/*
+!scripts/validate-stage1-contracts.sh
+containers/*.Containerfile
+containers/gateway-test.Containerfile
+containers/stage0-probe
+*.log
+.env*
+!package.json
+!package-lock.json
